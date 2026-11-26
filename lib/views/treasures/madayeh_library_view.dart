@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -11,12 +12,30 @@ import '../../core/widgets/sacred_section_banner.dart';
 import '../../core/widgets/saint_icon_avatar.dart';
 import '../../providers/theme_provider.dart';
 
+List<Map<String, dynamic>> _parseMadayehJson(String raw) {
+  final list = jsonDecode(raw) as List;
+  return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+}
+
+String _normalizeArabicSearch(String input) {
+  return input
+      .replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '')
+      .replaceAll('أ', 'ا')
+      .replaceAll('إ', 'ا')
+      .replaceAll('آ', 'ا')
+      .replaceAll('ى', 'ي')
+      .replaceAll('ة', 'ه')
+      .trim()
+      .toLowerCase();
+}
+
 /// Katameros-Organized Coptic Orthodox Madayeh & Tamagid Reader («مدايح الشهداء والقديسين»):
+/// Complete 338+ authentic Coptic Orthodox Church praises across 205+ saints & 24 Arabic letters!
 /// Exact 3-level cascading selector bar right under the Neo-Coptic Banner:
-///   1) الحرف الأبجدي (أ، ب، ت، ج، ح، د، ر، س، ش، ص، ع، غ، ف، ق، ك، ل، م، ه، ي)
+///   1) الحرف الأبجدي (أ ← ي)
 ///   2) اسم الشهيد أو القديس (يُظهر عدد المدائح لو للقديس أكتر من مديح)
 ///   3) اسم المديح (للتنقل بين مدائح نفس القديس بسهولة)
-/// Plus authentic 2-column poetic couplets layout + Neo-Coptic Saint Portrait + Instant Search.
+/// Plus lazy-virtualized 2-column poetic couplets reader (60fps even on 600+ couplet epics!).
 class MadayehLibraryView extends StatefulWidget {
   const MadayehLibraryView({super.key});
 
@@ -25,11 +44,13 @@ class MadayehLibraryView extends StatefulWidget {
 }
 
 class _MadayehLibraryViewState extends State<MadayehLibraryView> {
+  static List<Map<String, dynamic>>? _cachedItems;
   static const List<String> _arabicAlphaOrder = [
     'أ', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص',
     'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'و', 'ي',
   ];
 
+  final ScrollController _readerScrollCtrl = ScrollController();
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
   bool _showSearch = false;
@@ -45,13 +66,28 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _readerScrollCtrl.dispose();
+    super.dispose();
+  }
+
+  void _scrollToTop() {
+    if (_readerScrollCtrl.hasClients) {
+      _readerScrollCtrl.jumpTo(0);
+    }
+  }
+
   Future<void> _load() async {
     try {
       await PatronSaintService.ensureLoaded();
-      final raw = await rootBundle.loadString('assets/data/madayeh_tamagid.json');
-      _items = (jsonDecode(raw) as List)
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
+      if (_cachedItems != null) {
+        _items = _cachedItems!;
+      } else {
+        final raw = await rootBundle.loadString('assets/data/madayeh_tamagid.json');
+        _items = await compute(_parseMadayehJson, raw);
+        _cachedItems = _items;
+      }
       if (_items.isNotEmpty) {
         _selectedLetter = 'الكل';
         _selectedSaint = '${_items.first['saint']}';
@@ -79,7 +115,6 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
     if (s.contains('أبو سيفين') || s.contains('مرقوريوس')) {
       return 'assets/images/saints/st_philopateer.jpg';
     }
-    // Check PatronSaintService catalog for any other matched portrait
     for (final ps in PatronSaintService.saints) {
       if (ps.shortName.length >= 4 && s.contains(ps.shortName)) {
         return PatronSaintService.getImageUrlForSaint(ps);
@@ -109,16 +144,19 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
     final safeLetter =
         letterOptions.contains(_selectedLetter) ? _selectedLetter : 'الكل';
 
-    // 2. Filter items by letter & optional search query
-    final q = _query.trim();
+    // 2. Filter items by letter & smart Arabic-normalized search query
+    final qNorm = _normalizeArabicSearch(_query);
     final letterFiltered = _items.where((item) {
       if (safeLetter != 'الكل' && '${item['letter']}' != safeLetter) {
         return false;
       }
-      if (q.isEmpty) return true;
-      return '${item['saint']}'.contains(q) ||
-          '${item['title']}'.contains(q) ||
-          '${item['refrain']}'.contains(q);
+      if (qNorm.isEmpty) return true;
+      final saintNorm = _normalizeArabicSearch('${item['saint']}');
+      final titleNorm = _normalizeArabicSearch('${item['title']}');
+      final refrainNorm = _normalizeArabicSearch('${item['refrain'] ?? ''}');
+      return saintNorm.contains(qNorm) ||
+          titleNorm.contains(qNorm) ||
+          refrainNorm.contains(qNorm);
     }).toList();
 
     // 3. Group unique saints under current letter/query (preserving order)
@@ -141,6 +179,8 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
             orElse: () => saintMadayeh.first,
           );
     final safeMadyhId = current == null ? '' : '${current['id']}';
+
+    final totalSaints = _items.map((e) => e['saint']).toSet().length;
 
     return Scaffold(
       backgroundColor: p.canvas,
@@ -197,11 +237,11 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
                     // Handcrafted Neo-Coptic Angels & Praises Banner
                     SacredSectionBanner(
                       imageAsset: 'assets/images/banner_madayeh.jpg',
-                      title: 'المدائح والتماجيد القبطية',
+                      title: 'المدائح والتماجيد القبطية الكاملة',
                       subtitle:
-                          '${_items.length} مديحاً وتمجيداً لـ ${_items.map((e) => e['saint']).toSet().length} قديساً وشهيداً — مرتبة بالحرف والقديس واسم المديح',
-                      badge: 'كنوز الكنيسة',
-                      height: 108,
+                          '${_items.length} مديحاً وتمجيداً كاملاً لـ $totalSaints قديساً وشهيداً — مرتبة بالحرف والقديس واسم المديح',
+                      badge: 'نصوص كنسية كاملة',
+                      height: 102,
                       margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                     ),
 
@@ -210,7 +250,14 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                         child: TextField(
                           autofocus: true,
-                          onChanged: (v) => setState(() => _query = v),
+                          onChanged: (v) {
+                            setState(() {
+                              _query = v;
+                              _selectedSaint = '';
+                              _selectedMadyhId = '';
+                            });
+                            _scrollToTop();
+                          },
                           style: GoogleFonts.cairo(color: p.ink, fontSize: 13),
                           decoration: const InputDecoration(
                             isDense: true,
@@ -260,6 +307,7 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
                                       _selectedSaint = '';
                                       _selectedMadyhId = '';
                                     });
+                                    _scrollToTop();
                                   },
                                 ),
                               ),
@@ -275,7 +323,7 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
                                           border: Border.all(color: p.border),
                                         ),
                                         child: Text(
-                                          'لا يوجد قديس بهذا الحرف',
+                                          'لا يوجد قديس مطابق',
                                           style: GoogleFonts.cairo(
                                               fontSize: 12, color: p.inkMuted),
                                         ),
@@ -307,12 +355,13 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
                                             _selectedSaint = v;
                                             _selectedMadyhId = '';
                                           });
+                                          _scrollToTop();
                                         },
                                       ),
                               ),
                             ],
                           ),
-                          // Dropdown 3: اسم المديح (always visible clearly so multi-madyh saints shine!)
+                          // Dropdown 3: اسم المديح
                           if (saintMadayeh.isNotEmpty) ...[
                             const SizedBox(height: 6),
                             LiturgicalDropdownBox<String>(
@@ -322,10 +371,11 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
                               dense: true,
                               value: safeMadyhId,
                               items: saintMadayeh.map((m) {
+                                final cCount = (m['couplets'] as List?)?.length ?? 0;
                                 return DropdownMenuItem<String>(
                                   value: '${m['id']}',
                                   child: Text(
-                                    '${m['title']}',
+                                    '${m['title']} ($cCount بيت)',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.cairo(
@@ -340,6 +390,7 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
                                 if (v == null) return;
                                 HapticFeedback.selectionClick();
                                 setState(() => _selectedMadyhId = v);
+                                _scrollToTop();
                               },
                             ),
                           ],
@@ -347,18 +398,17 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
                       ),
                     ),
 
-                    // 2-Column Traditional Poetic Couplets Reader
+                    // Lazy-Virtualized 2-Column Traditional Poetic Couplets Reader
                     Expanded(
                       child: current == null
                           ? Center(
                               child: Text('لا يوجد مديح مطابق للبحث.',
                                   style: GoogleFonts.cairo(color: p.inkMuted)),
                             )
-                          : _buildMadeyhCard(
+                          : _buildVirtualizedMadeyhReader(
                               context,
                               p,
                               current,
-                              saintMadayeh.length,
                               fontScale,
                             ),
                     ),
@@ -369,144 +419,235 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
     );
   }
 
-  Widget _buildMadeyhCard(
+  Widget _buildVirtualizedMadeyhReader(
     BuildContext context,
     AppPalette p,
     Map<String, dynamic> item,
-    int saintTotalPraises,
     double fontScale,
   ) {
-    final couplets = (item['couplets'] as List? ?? [])
-        .map((c) => List<String>.from((c as List).map((e) => '$e')))
-        .toList();
+    final rawCouplets = item['couplets'] as List? ?? const [];
+    final coupletCount = rawCouplets.length;
     final saintName = '${item['saint']}';
+    final title = '${item['title']}';
+    final refrain = '${item['refrain'] ?? ''}';
     final portraitUrl = _resolveSaintPortrait(saintName);
 
-    final fullPlain = StringBuffer()
-      ..writeln('$saintName — ${item['title']}')
-      ..writeln('المرد: ${item['refrain']}')
-      ..writeln();
-    for (final c in couplets) {
-      fullPlain.writeln('${c[0]}   •   ${c.length > 1 ? c[1] : ''}');
+    String buildFullPlain() {
+      final buf = StringBuffer()
+        ..writeln('$saintName — $title');
+      if (refrain.isNotEmpty) buf.writeln('المرد: $refrain');
+      buf.writeln();
+      for (final raw in rawCouplets) {
+        final pair = raw as List;
+        final a = pair.isNotEmpty ? '${pair[0]}' : '';
+        final b = pair.length > 1 ? '${pair[1]}' : '';
+        buf.writeln(b.isNotEmpty ? '$a   •   $b' : a);
+      }
+      return buf.toString();
     }
 
-    return ListView(
+    // itemCount: 1 (header) + coupletCount (virtualized rows) + 1 (footer actions)
+    return ListView.builder(
+      controller: _readerScrollCtrl,
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 36),
-      children: [
-        // Illuminated Saint & Praise Header Card with Neo-Coptic Icon Portrait
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: p.goldSoft,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: p.goldBorder),
-          ),
-          child: Column(
-            children: [
-              Row(
+      itemCount: coupletCount + 2,
+      itemBuilder: (context, index) {
+        // 0. Illuminated Saint & Praise Header Card
+        if (index == 0) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: p.goldSoft,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: p.goldBorder),
+              ),
+              child: Column(
                 children: [
-                  if (portraitUrl != null) ...[
-                    SaintIconAvatar(
-                      imageUrl: portraitUrl,
-                      size: 56,
-                      shape: SaintAvatarShape.arch,
-                    ),
-                    const SizedBox(width: 12),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: portraitUrl != null
-                          ? CrossAxisAlignment.start
-                          : CrossAxisAlignment.center,
-                      children: [
-                        Row(
-                          mainAxisAlignment: portraitUrl != null
-                              ? MainAxisAlignment.start
-                              : MainAxisAlignment.center,
+                  Row(
+                    children: [
+                      if (portraitUrl != null) ...[
+                        SaintIconAvatar(
+                          imageUrl: portraitUrl,
+                          size: 56,
+                          shape: SaintAvatarShape.arch,
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: portraitUrl != null
+                              ? CrossAxisAlignment.start
+                              : CrossAxisAlignment.center,
                           children: [
-                            CopticCross(size: 14, color: p.accent),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                saintName,
-                                textAlign: portraitUrl != null
-                                    ? TextAlign.start
-                                    : TextAlign.center,
-                                style: GoogleFonts.amiri(
-                                  fontSize: (20 + _localFontBoost * 0.4) *
-                                      fontScale.clamp(0.85, 1.3),
-                                  fontWeight: FontWeight.bold,
-                                  color: p.ink,
+                            Row(
+                              mainAxisAlignment: portraitUrl != null
+                                  ? MainAxisAlignment.start
+                                  : MainAxisAlignment.center,
+                              children: [
+                                CopticCross(size: 14, color: p.accent),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    saintName,
+                                    textAlign: portraitUrl != null
+                                        ? TextAlign.start
+                                        : TextAlign.center,
+                                    style: GoogleFonts.amiri(
+                                      fontSize: (20 + _localFontBoost * 0.4) *
+                                          fontScale.clamp(0.85, 1.3),
+                                      fontWeight: FontWeight.bold,
+                                      color: p.ink,
+                                    ),
+                                  ),
                                 ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '$title  •  $coupletCount بيت كامل',
+                              textAlign: portraitUrl != null
+                                  ? TextAlign.start
+                                  : TextAlign.center,
+                              style: GoogleFonts.cairo(
+                                fontSize: 11.8,
+                                fontWeight: FontWeight.w700,
+                                color: p.accent,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${item['title']}',
-                          textAlign: portraitUrl != null
-                              ? TextAlign.start
-                              : TextAlign.center,
-                          style: GoogleFonts.cairo(
-                            fontSize: 12.2,
-                            fontWeight: FontWeight.w700,
-                            color: p.accent,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
+                  if (refrain.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: p.surface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: p.border),
+                      ),
+                      child: Text(
+                        'المرد: $refrain',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.cairo(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: p.crimson,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
-              if ('${item['refrain'] ?? ''}'.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: p.border),
+            ),
+          );
+        }
+
+        // Last item: Share & Copy Actions
+        if (index == coupletCount + 1) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      Clipboard.setData(ClipboardData(text: buildFullPlain()));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('تم نسخ المديح كاملاً ($coupletCount بيت)',
+                              style: GoogleFonts.cairo()),
+                        ),
+                      );
+                    },
+                    icon: Icon(Icons.copy_rounded, size: 17, color: p.accent),
+                    label: Text('نسخ المديح',
+                        style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
                   ),
-                  child: Text(
-                    'المرد: ${item['refrain']}',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.cairo(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: p.crimson,
-                    ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      final preview = rawCouplets.take(4).map((raw) {
+                        final pair = raw as List;
+                        final a = pair.isNotEmpty ? '${pair[0]}' : '';
+                        final b = pair.length > 1 ? '${pair[1]}' : '';
+                        return b.isNotEmpty ? '$a — $b' : a;
+                      }).join('\n');
+                      BlessingPosterStudioSheet.show(
+                        context,
+                        title: saintName,
+                        bodyText: preview,
+                        reference: title,
+                      );
+                    },
+                    icon: const Icon(Icons.ios_share_rounded, size: 17),
+                    label: Text('مشاركة كبطاقة بركة',
+                        style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
                   ),
                 ),
               ],
-            ],
-          ),
-        ),
+            ),
+          );
+        }
 
-        const SizedBox(height: 12),
+        // Virtualized Poetic Couplet Row (1..coupletCount)
+        final cIdx = index - 1;
+        final pair = rawCouplets[cIdx] as List;
+        final rightHemistich = pair.isNotEmpty ? '${pair[0]}' : '';
+        final leftHemistich = pair.length > 1 ? '${pair[1]}' : '';
+        final isFirst = cIdx == 0;
+        final isLast = cIdx == coupletCount - 1;
+        final isAlt = cIdx.isOdd;
 
-        // 2-Column Rhythmic Poetic Couplets (Exact Katameros Traditional Layout!)
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        final borderRadius = BorderRadius.vertical(
+          top: isFirst ? const Radius.circular(18) : Radius.zero,
+          bottom: isLast ? const Radius.circular(18) : Radius.zero,
+        );
+
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: p.border),
+            color: isAlt ? p.surfaceSubtle : p.surface,
+            borderRadius: borderRadius,
+            border: Border(
+              left: BorderSide(color: p.border),
+              right: BorderSide(color: p.border),
+              top: isFirst ? BorderSide(color: p.border) : BorderSide.none,
+              bottom: isLast ? BorderSide(color: p.border) : BorderSide.none,
+            ),
           ),
-          child: Column(
-            children: List.generate(couplets.length, (idx) {
-              final pair = couplets[idx];
-              final rightHemistich = pair.isNotEmpty ? pair[0] : '';
-              final leftHemistich = pair.length > 1 ? pair[1] : '';
-              final isAlt = idx.isOdd;
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 11),
-                decoration: BoxDecoration(
-                  color: isAlt ? p.surfaceSubtle : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
+          child: leftHemistich.isEmpty
+              ? Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CopticCross(size: 10, color: p.gold.withValues(alpha: 0.75)),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        rightHemistich,
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.amiri(
+                          fontSize: (18.5 + _localFontBoost) *
+                              fontScale.clamp(0.85, 1.35),
+                          fontWeight: FontWeight.bold,
+                          color: p.crimson,
+                          height: 1.55,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    CopticCross(size: 10, color: p.gold.withValues(alpha: 0.75)),
+                  ],
+                )
+              : Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
@@ -544,50 +685,8 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
                     ),
                   ],
                 ),
-              );
-            }),
-          ),
-        ),
-
-        const SizedBox(height: 14),
-
-        // Clean Share & Copy Actions
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  Clipboard.setData(ClipboardData(text: fullPlain.toString()));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('تم نسخ المديح كاملاً', style: GoogleFonts.cairo()),
-                    ),
-                  );
-                },
-                icon: Icon(Icons.copy_rounded, size: 17, color: p.accent),
-                label: Text('نسخ المديح', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  BlessingPosterStudioSheet.show(
-                    context,
-                    title: saintName,
-                    bodyText: couplets.take(4).map((c) => '${c[0]} — ${c.length > 1 ? c[1] : ''}').join('\n'),
-                    reference: '${item['title']}',
-                  );
-                },
-                icon: const Icon(Icons.ios_share_rounded, size: 17),
-                label: Text('مشاركة كبطاقة بركة',
-                    style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
-        ),
-      ],
+        );
+      },
     );
   }
 }

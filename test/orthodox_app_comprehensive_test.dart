@@ -1060,17 +1060,37 @@ void main() {
       await st.setLastCleanedConfessionIso('2026-11-25');
       expect(st.getLastCleanedConfessionIso(), '2026-11-25');
 
-      // 5. Verify Expanded Madayeh Catalog (55+ praises, multi-madyh saints) & All 8 Bespoke Sacred Banners exist
+      // 5. Verify Complete Authentic Madayeh Catalog (330+ full praises, 200+ saints, 24 letters) & All 8 Bespoke Sacred Banners
       final madayehList =
           jsonDecode(File('assets/data/madayeh_tamagid.json').readAsStringSync()) as List;
-      expect(madayehList.length, greaterThanOrEqualTo(55));
+      expect(madayehList.length, greaterThanOrEqualTo(330));
       final madBySaint = <String, int>{};
+      final madLetters = <String>{};
+      int totalCouplets = 0;
       for (final m in madayehList) {
         final s = '${m['saint']}';
         madBySaint[s] = (madBySaint[s] ?? 0) + 1;
+        madLetters.add('${m['letter']}');
+        final couplets = m['couplets'] as List;
+        expect(couplets.length, greaterThanOrEqualTo(7),
+            reason: 'Every praise must be a complete text, not a stub: ${m['id']}');
+        totalCouplets += couplets.length;
       }
-      expect(madBySaint.values.where((c) => c >= 2).length, greaterThanOrEqualTo(10),
-          reason: 'Major saints must have multiple selectable praises');
+      expect(madBySaint.length, greaterThanOrEqualTo(200));
+      expect(madLetters.length, greaterThanOrEqualTo(24));
+      expect(totalCouplets, greaterThanOrEqualTo(15000));
+      expect(madBySaint['السيدة العذراء مريم'], greaterThanOrEqualTo(40));
+      expect(madBySaint.values.where((c) => c >= 2).length, greaterThanOrEqualTo(40),
+          reason: 'Major saints must have multiple complete selectable praises');
+
+      // 6. Verify Hardened Firestore Security Rules invariants (strict church approval, privacy isolation, zero confession notes)
+      final rulesSrc = File('firestore.rules').readAsStringSync();
+      expect(rulesSrc.contains('isRegisteredPriest'), isFalse,
+          reason: 'Pending/unapproved priests must NEVER be trusted to publish sessions');
+      expect(rulesSrc.contains('isApprovedPriest(request.auth.uid)'), isTrue);
+      expect(rulesSrc.contains('existsAfter(/databases/\$(database)/documents/confession_sessions/\$(sessionId)/attendees/\$(request.auth.uid))'), isTrue);
+      expect(rulesSrc.contains('resource.data.priestUid == request.auth.uid'), isTrue);
+      expect(rulesSrc.contains('validString(request.resource.data.attendeeName, 1, 120)'), isTrue);
 
       for (final img in const [
         'assets/images/banner_tasbeha.jpg',

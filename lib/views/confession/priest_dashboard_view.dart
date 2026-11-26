@@ -42,6 +42,7 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
   bool _issuingInvite = false;
   bool _editingProfile = false;
   bool _prefilledFromProfile = false;
+  bool _syncedApprovedCode = false;
   String _localCode = '';
   String _confessorsQuery = '';
   String _confessorsFilter = 'all'; // 'all' | 'due' | 'done'
@@ -379,8 +380,8 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
             _explainerRow(
               p,
               '١',
-              'كود أولاد الاعتراف (مثال: AB-4829) — ثابت لقدسك',
-              'يبعته قدسك لأولاده على جروب واتساب أو في الكنيسة. يدخلوا به على «مواعيد أبونا» فوراً من أول يوم، ولا يظهر حساب قدسك لأي غريب.',
+              'كود أولاد الاعتراف (مثال: AB-4829) — ثابت بعد التفعيل الكنسي',
+              'يتفعّل تلقائياً فور اعتماد حساب قدسك من الكنيسة أو بكود تزكية (KN-XXXX)، فيرسله قدسك لأولاده للدخول المباشر على مواعيد الاعتراف.',
             ),
             const SizedBox(height: 10),
             _explainerRow(
@@ -974,6 +975,13 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
         final isApproved = profile?.isVerifiedPublic ?? false;
         final isNeedsInfo = profile?.verificationStatus == PriestVerificationStatus.needsInfo;
 
+        if (isApproved && profile != null && !_syncedApprovedCode) {
+          _syncedApprovedCode = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _service.syncApprovedPrivateCode(profile);
+          });
+        }
+
         return Scaffold(
           backgroundColor: p.canvas,
           appBar: AppBar(
@@ -1058,8 +1066,51 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                           const SizedBox(height: 16),
                         ],
 
-                        if (profile != null) ...[
-                          // 2. CARD A: FIXED PRIVATE CODE FOR CONFESSION CHILDREN (WORKS IMMEDIATELY!)
+                        if (profile != null && !isApproved) ...[
+                          // STRICT CHURCH ACTIVATION GATE: No sessions/code/confessors until approved!
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: p.goldSoft,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: p.goldBorder, width: 1.2),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(Icons.verified_user_outlined, color: p.gold, size: 24),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'بانتظار التفعيل الكنسي لحساب قدسك',
+                                        style: GoogleFonts.amiri(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.bold,
+                                          color: p.ink,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'لحماية الشعب ومنع أي انتحال، لا تُفعّل صلاحية نشر مواعيد الاعتراف أو كود أولاد الاعتراف أو جدول المعترفين إلا بعد اعتماد الكنيسة أو إدخال كود التزكية (KN-XXXX) من أب كاهن موثّق بالأسفل.',
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 12,
+                                          color: p.inkSecondary,
+                                          height: 1.55,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          _buildPeerVouchAndVerificationCard(p, profile, false),
+                        ] else if (profile != null && isApproved) ...[
+                          // 2. CARD A: FIXED PRIVATE CODE FOR CONFESSION CHILDREN (ACTIVE AFTER APPROVAL)
                           _buildPrivateCodeCard(p, profile),
                           const SizedBox(height: 16),
 
@@ -1072,7 +1123,7 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                           const SizedBox(height: 18),
 
                           // 4. CARD C: PUBLIC DIRECTORY VERIFICATION & PEER-PRIEST VOUCHING
-                          _buildPeerVouchAndVerificationCard(p, profile, isApproved),
+                          _buildPeerVouchAndVerificationCard(p, profile, true),
                         ],
                       ],
                     ),
@@ -1113,7 +1164,7 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'كود أولاد اعتراف قدسك (ثابت ويعمل فوراً)',
+                      'كود أولاد اعتراف قدسك (مفعّل وموثّق ✓)',
                       style: GoogleFonts.cairo(fontSize: 13, fontWeight: FontWeight.bold, color: p.ink),
                     ),
                     Text(
@@ -2428,7 +2479,7 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
             ),
           ] else ...[
             Text(
-              'كود قدسك الخاص (${profile.privateCode}) شغال حالياً لأولادك علطول. أما للظهور في الدليل العام، قدسك تدخّل كود تزكية من أي أب كاهن موثّق:',
+              'لتفعيل حساب قدسك (نشر مواعيد الاعتراف، وكود أولاد الاعتراف ${profile.privateCode}، والظهور في الدليل العام)، قدسك تدخّل كود التزكية (KN-XXXX) من أي أب كاهن موثّق أو تنتظر اعتماد الكنيسة:',
               style: GoogleFonts.cairo(fontSize: 12, color: p.inkSecondary, height: 1.55),
             ),
             const SizedBox(height: 12),
@@ -2523,7 +2574,7 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                       style: GoogleFonts.amiri(fontSize: 22, fontWeight: FontWeight.bold, color: p.ink),
                     ),
                     Text(
-                      'بمجرد الحفظ يتجهّز كود أولاد الاعتراف الخاص بقدسك فوراً.',
+                      'بمجرد الحفظ يُرسل طلب التوثيق للكنيسة، ويمكن التفعيل الفوري بكود تزكية (KN-XXXX) من أب كاهن موثّق.',
                       style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
                     ),
                   ],
@@ -2604,7 +2655,7 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                   )
                 : const Icon(Icons.check_circle_outline_rounded, size: 19),
             label: Text(
-              existing == null ? 'حفظ وتجهيز كود أولاد الاعتراف فوراً' : 'حفظ التعديلات',
+              existing == null ? 'حفظ وإرسال طلب التوثيق الكنسي' : 'حفظ التعديلات',
               style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 14),
             ),
           ),

@@ -16,10 +16,7 @@ service cloud.firestore {
       return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
-    function isRegisteredPriest(uid) {
-      return exists(/databases/$(database)/documents/priests/$(uid));
-    }
-
+    // Strict Church Verification: ONLY priests approved by Church Admin OR Peer-Priest Vouch (`KN-XXXX`)
     function isApprovedPriest(uid) {
       return exists(/databases/$(database)/documents/priests/$(uid))
         && get(/databases/$(database)/documents/priests/$(uid)).data.verificationStatus == 'approved';
@@ -29,13 +26,14 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
-    // 0. Authorized Church / Diocese Verifiers (granted only via Firebase Console)
+    // 0. Authorized Church / Diocese Verifiers (granted ONLY via Firebase Console / Admin SDK)
     match /admins/{uid} {
       allow read: if isOwner(uid);
       allow write: if false;
     }
 
-    // 1. Public User Profiles (ONLY non-sensitive fields + private role & confessionFatherUid; ZERO confession notes!)
+    // 1. Public User Profiles (ONLY non-sensitive fields; ZERO confession notes ever!)
+    // Note: `role` is a UI-routing preference only and grants ZERO server privileges.
     match /users/{uid} {
       allow read: if isOwner(uid);
       allow create, update: if isOwner(uid)
@@ -84,14 +82,15 @@ service cloud.firestore {
       allow delete: if isSignedIn() && resource.data.authorUid == request.auth.uid;
     }
 
-    // 3. Verified Coptic Priests Directory & Dual-Code Trust Verification
+    // 3. Verified Coptic Priests Directory & Strict Church-Activated Trust System
     match /priests/{priestUid} {
-      // Public directory ONLY lists approved priests; private/pending readable only by owner or admin
-      allow read: if resource.data.verificationStatus == 'approved'
-        || isOwner(priestUid)
-        || isAdmin();
+      // Owner & Admin short-circuit safely even if profile doc does not exist yet;
+      // Public directory ONLY lists church-approved priests.
+      allow read: if isOwner(priestUid)
+        || isAdmin()
+        || (resource != null && resource.data.verificationStatus == 'approved');
 
-      // Priest creates profile (starts pending for Public Directory; private code works immediately!)
+      // New priest profile ALWAYS starts 'pending' — CANNOT self-approve!
       allow create: if isOwner(priestUid)
         && request.resource.data.priestUid == priestUid
         && request.resource.data.verificationStatus == 'pending'
@@ -100,7 +99,7 @@ service cloud.firestore {
         && validString(request.resource.data.church, 2, 120);
 
       allow update: if (
-        // Priest updating own profile or resubmitting after 'needs_info' (cannot self-approve without valid invite)
+        // Priest updating own profile or resubmitting after 'needs_info' (cannot self-approve!)
         isOwner(priestUid)
         && request.resource.data.priestUid == priestUid
         && validString(request.resource.data.displayName, 2, 80)
@@ -112,16 +111,20 @@ service cloud.firestore {
                  && request.resource.data.verificationStatus == 'pending')
            )
       ) || (
-        // Peer-Priest Vouching: atomic transaction redeeming an UNUSED invite code issued by an approved priest
+        // Peer-Priest Vouching: atomic transaction redeeming a VALID, UNEXPIRED, UNUSED invite code
+        // issued by an already-approved priest or Church Admin
         isOwner(priestUid)
+        && request.resource.data.priestUid == priestUid
         && request.resource.data.verificationStatus == 'approved'
         && ('vouchInviteCode' in request.resource.data)
         && validString(request.resource.data.vouchInviteCode, 5, 20)
         && exists(/databases/$(database)/documents/priest_invites/$(request.resource.data.vouchInviteCode))
         && get(/databases/$(database)/documents/priest_invites/$(request.resource.data.vouchInviteCode)).data.used == false
         && get(/databases/$(database)/documents/priest_invites/$(request.resource.data.vouchInviteCode)).data.issuerUid != priestUid
+        && (!('expiresAt' in get(/databases/$(database)/documents/priest_invites/$(request.resource.data.vouchInviteCode)).data)
+            || get(/databases/$(database)/documents/priest_invites/$(request.resource.data.vouchInviteCode)).data.expiresAt > request.time)
       ) || (
-        // Authorized Church/Diocese Verifier approving or requesting completion
+        // Authorized Church/Diocese Admin approving or requesting completion
         isAdmin()
         && request.resource.data.verificationStatus in ['pending', 'approved', 'needs_info']
       );
@@ -129,32 +132,46 @@ service cloud.firestore {
       allow delete: if isOwner(priestUid) || isAdmin();
 
       // 3d. Priest's Private Confessors Table & Return-Interval Schedule («جدول معترفين قدس أبونا»)
-      // STRICT PRIVACY: Priest has full control; each child can read ONLY his/her own return date & blessing!
+      // STRICT PRIVACY: Approved Priest manages own table; each member can ONLY read their own follow-up record.
       match /confession_children/{childId} {
-        allow read: if isOwner(priestUid)
+        allow get: if isOwner(priestUid)
+          || (isSignedIn() && (childId == request.auth.uid
+              || (resource != null && resource.data.attendeeUid == request.auth.uid)));
+        allow list: if isOwner(priestUid)
           || (isSignedIn() && resource.data.attendeeUid == request.auth.uid);
-        allow create, update, delete: if isOwner(priestUid)
+        allow create, update: if isOwner(priestUid)
+          && isApprovedPriest(priestUid)
           && validString(request.resource.data.fullName, 2, 80);
+        allow delete: if isOwner(priestUid)
+          && isApprovedPriest(priestUid);
       }
     }
 
-    // 3b. Private Fixed Priest Lookup Codes (`AB-XXXX`) — direct lookup by exact code only (not listable!)
+    // 3b. Private Fixed Priest Lookup Codes (`AB-XXXX`) — ONLY approved priests; anti-hijack ownership check!
     match /priest_codes/{code} {
       allow get: if true;
-      allow list: if false; // Prevents scraping private/unverified priests!
-      allow create, update: if isSignedIn()
+      allow list: if false; // Prevents scraping priest codes
+
+      allow create: if isSignedIn()
+        && isApprovedPriest(request.auth.uid)
         && request.resource.data.priestUid == request.auth.uid
         && request.resource.data.code == code;
-      allow delete: if isSignedIn() && resource.data.priestUid == request.auth.uid;
+
+      allow update: if isSignedIn()
+        && isApprovedPriest(request.auth.uid)
+        && resource.data.priestUid == request.auth.uid
+        && request.resource.data.priestUid == request.auth.uid
+        && request.resource.data.code == code;
+
+      allow delete: if isSignedIn()
+        && (resource.data.priestUid == request.auth.uid || isAdmin());
     }
 
-    // 3c. Peer-Priest Vouch Invites (`KN-XXXX`) — supports 1 priest OR multi-priest church group (up to 15)
+    // 3c. Peer-Priest Vouch Invites (`KN-XXXX`) — issued ONLY by approved priests or Church Admins
     match /priest_invites/{code} {
-      // Exact code lookup allowed for signed-in priests; issuer can list their own issued invites
       allow get: if isSignedIn();
       allow list: if isSignedIn() && resource.data.issuerUid == request.auth.uid;
 
-      // ONLY already-approved priests or admins can issue new vouch codes
       allow create: if isSignedIn()
         && (isApprovedPriest(request.auth.uid) || isAdmin())
         && request.resource.data.issuerUid == request.auth.uid
@@ -167,16 +184,19 @@ service cloud.firestore {
         && (!('usedCount' in request.resource.data)
             || request.resource.data.usedCount == 0);
 
-      // Single-use OR Multi-use atomic increment: redeemable ONCE per distinct signed-in priest
+      // Single-use OR Multi-use atomic redemption: unexpired, once per distinct signed-in priest
       allow update: if isSignedIn()
         && resource.data.used == false
         && resource.data.issuerUid != request.auth.uid
+        && request.resource.data.issuerUid == resource.data.issuerUid
+        && request.resource.data.code == resource.data.code
+        && (!('expiresAt' in resource.data) || resource.data.expiresAt > request.time)
+        && request.resource.data.usedByUid == request.auth.uid
         && (
           // Legacy single-use document (no maxUses field)
           (
             !('maxUses' in resource.data)
             && request.resource.data.used == true
-            && request.resource.data.usedByUid == request.auth.uid
           )
           ||
           // Multi-use / group invite document (1..15 brother priests)
@@ -188,6 +208,9 @@ service cloud.firestore {
             && (!('usedByUids' in resource.data) || !(request.auth.uid in resource.data.usedByUids))
             && request.resource.data.usedCount == resource.data.usedCount + 1
             && request.resource.data.maxUses == resource.data.maxUses
+            && request.resource.data.usedByUids is list
+            && request.auth.uid in request.resource.data.usedByUids
+            && request.resource.data.usedByUids.size() == (('usedByUids' in resource.data ? resource.data.usedByUids.size() : 0) + 1)
             && request.resource.data.used == (request.resource.data.usedCount >= resource.data.maxUses)
           )
         );
@@ -195,14 +218,13 @@ service cloud.firestore {
       allow delete: if isSignedIn() && (resource.data.issuerUid == request.auth.uid || isAdmin());
     }
 
-    // 4. Published Confession Sessions (Start time + optional End time + optional cap + instant close toggle)
+    // 4. Published Confession Sessions — STRICTLY church-approved priests only!
     match /confession_sessions/{sessionId} {
       allow read: if true;
 
-      // Any registered priest can publish sessions for his Private Code children &/or Public Directory
       allow create: if isSignedIn()
         && request.resource.data.priestUid == request.auth.uid
-        && isRegisteredPriest(request.auth.uid)
+        && isApprovedPriest(request.auth.uid)
         && validString(request.resource.data.dayLabelAr, 2, 60)
         && validString(request.resource.data.startTimeAr, 2, 40)
         && (!('endTimeAr' in request.resource.data)
@@ -213,10 +235,16 @@ service cloud.firestore {
         && request.resource.data.waitlistCount == 0;
 
       allow update: if (
+        // Approved Priest managing ONLY their own session (immutable priestUid!)
         isSignedIn()
+        && isApprovedPriest(request.auth.uid)
         && resource.data.priestUid == request.auth.uid
+        && request.resource.data.priestUid == resource.data.priestUid
       ) || (
+        // Signed-in attendee updating session counts ONLY inside an atomic attendance transaction
         isSignedIn()
+        && (exists(/databases/$(database)/documents/confession_sessions/$(sessionId)/attendees/$(request.auth.uid))
+            || existsAfter(/databases/$(database)/documents/confession_sessions/$(sessionId)/attendees/$(request.auth.uid)))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedCount', 'waitlistCount', 'updatedAt'])
         && request.resource.data.confirmedCount is int
         && request.resource.data.waitlistCount is int
@@ -228,51 +256,92 @@ service cloud.firestore {
         && request.resource.data.waitlistCount >= resource.data.waitlistCount - 1
       );
 
-      allow delete: if isSignedIn() && resource.data.priestUid == request.auth.uid;
+      allow delete: if isSignedIn()
+        && isApprovedPriest(request.auth.uid)
+        && resource.data.priestUid == request.auth.uid;
 
-      // 4b. Session Attendees (STRICT PRIVACY: readable ONLY by the Priest or the attendee himself)
+      // 4b. Session Attendees (STRICT PRIVACY & ANTI-TAMPERING)
+      // - Members can ONLY `get` their own attendance doc (NEVER `list` other attendees!)
+      // - Priest can `get` & `list` ONLY attendees of their own session
+      // - Members CANNOT write priest-only fields (`confessed`, `nextIntervalDays`, `nextDateIso`, `followUpNote`)
       match /attendees/{attendeeUid} {
-        allow read: if isOwner(attendeeUid)
-          || (isSignedIn() && get(/databases/$(database)/documents/confession_sessions/$(sessionId)).data.priestUid == request.auth.uid);
+        allow get: if isOwner(attendeeUid)
+          || (isSignedIn()
+              && get(/databases/$(database)/documents/confession_sessions/$(sessionId)).data.priestUid == request.auth.uid);
+
+        allow list: if isSignedIn()
+          && get(/databases/$(database)/documents/confession_sessions/$(sessionId)).data.priestUid == request.auth.uid;
 
         allow create: if isOwner(attendeeUid)
+          && request.resource.data.keys().hasOnly([
+               'attendeeUid', 'sessionId', 'priestUid', 'attendeeName',
+               'companionNames', 'queueNumber', 'status',
+               'dayLabelAr', 'startTimeAr', 'updatedAt'
+             ])
           && request.resource.data.attendeeUid == request.auth.uid
           && request.resource.data.sessionId == sessionId
-          && request.resource.data.status in ['confirmed', 'waitlist', 'cancelled']
-          && validString(request.resource.data.attendeeName, 1, 120);
-
-        allow update: if (
-          isOwner(attendeeUid)
-          && request.resource.data.attendeeUid == request.auth.uid
-          && request.resource.data.sessionId == sessionId
+          && request.resource.data.priestUid == get(/databases/$(database)/documents/confession_sessions/$(sessionId)).data.priestUid
           && request.resource.data.status in ['confirmed', 'waitlist', 'cancelled']
           && validString(request.resource.data.attendeeName, 1, 120)
+          && (!('queueNumber' in request.resource.data)
+              || (request.resource.data.queueNumber is int
+                  && request.resource.data.queueNumber >= 1
+                  && request.resource.data.queueNumber <= 500))
+          && (!('companionNames' in request.resource.data)
+              || (request.resource.data.companionNames is list
+                  && request.resource.data.companionNames.size() <= 5));
+
+        allow update: if (
+          // Attendee updating own registration / cancellation (cannot set priest-only fields or overwrite confessed=true)
+          isOwner(attendeeUid)
+          && !('confessed' in resource.data && resource.data.confessed == true)
+          && request.resource.data.keys().hasOnly([
+               'attendeeUid', 'sessionId', 'priestUid', 'attendeeName',
+               'companionNames', 'queueNumber', 'status',
+               'dayLabelAr', 'startTimeAr', 'updatedAt'
+             ])
+          && request.resource.data.attendeeUid == request.auth.uid
+          && request.resource.data.sessionId == sessionId
+          && request.resource.data.priestUid == resource.data.priestUid
+          && request.resource.data.status in ['confirmed', 'waitlist', 'cancelled']
+          && validString(request.resource.data.attendeeName, 1, 120)
+          && (!('queueNumber' in request.resource.data)
+              || (request.resource.data.queueNumber is int
+                  && request.resource.data.queueNumber >= 1
+                  && request.resource.data.queueNumber <= 500))
+          && (!('companionNames' in request.resource.data)
+              || (request.resource.data.companionNames is list
+                  && request.resource.data.companionNames.size() <= 5))
         ) || (
-          // Priest marks attendee as confessed ✓ and sets next confession return interval!
+          // Approved Priest owner marks attendee as confessed ✓ and sets next return interval
           isSignedIn()
+          && isApprovedPriest(request.auth.uid)
           && get(/databases/$(database)/documents/confession_sessions/$(sessionId)).data.priestUid == request.auth.uid
         );
 
-        allow delete: if isOwner(attendeeUid);
+        allow delete: if isOwner(attendeeUid)
+          && !('confessed' in resource.data && resource.data.confessed == true);
       }
     }
 
-    // 5. Privacy-First Priest In-App Notification Inbox
+    // 5. Privacy-First Priest In-App Notification Inbox (attendeeName max 120 matches family bookings)
     match /priest_notifications/{priestUid}/items/{itemId} {
       allow read, update, delete: if isOwner(priestUid);
 
       allow create: if isSignedIn()
+        && isApprovedPriest(priestUid)
         && request.resource.data.attendeeUid == request.auth.uid
         && request.resource.data.type in ['registered', 'waitlist', 'cancelled']
         && request.resource.data.read == false
-        && validString(request.resource.data.attendeeName, 1, 60);
+        && validString(request.resource.data.attendeeName, 1, 120);
     }
 
-    // 6. Altar Prayer Requests sent from Congregation to their Priest (STRICT PRIVACY: readable ONLY by the Priest!)
+    // 6. Altar Prayer Requests sent from Congregation to their Approved Priest (STRICT PRIVACY)
     match /priest_altar_requests/{priestUid}/items/{itemId} {
       allow read, update, delete: if isOwner(priestUid);
 
       allow create: if isSignedIn()
+        && isApprovedPriest(priestUid)
         && request.resource.data.senderUid == request.auth.uid
         && validString(request.resource.data.personName, 2, 80)
         && request.resource.data.category in ['sick', 'departed', 'travelers', 'distressed', 'thanksgiving']
@@ -282,7 +351,6 @@ service cloud.firestore {
 
     // 7. Free Live Multiplayer Friends Trivia Rooms (`trivia_rooms/{roomCode}`)
     match /trivia_rooms/{roomCode} {
-      // Anyone signed in can look up a room by exact 6-char code (not publicly scrapeable)
       allow get: if isSignedIn();
       allow list: if false;
 
@@ -294,7 +362,6 @@ service cloud.firestore {
         && request.resource.data.questionIndices.size() >= 3
         && request.resource.data.questionIndices.size() <= 20;
 
-      // Host controls room state (waiting -> playing -> finished)
       allow update: if isSignedIn()
         && resource.data.hostUid == request.auth.uid
         && request.resource.data.hostUid == resource.data.hostUid
@@ -302,7 +369,6 @@ service cloud.firestore {
 
       allow delete: if isSignedIn() && resource.data.hostUid == request.auth.uid;
 
-      // Players inside a room: readable by anyone in the room, writable ONLY by that player
       match /players/{playerUid} {
         allow read: if isSignedIn();
         allow create, update: if isOwner(playerUid)

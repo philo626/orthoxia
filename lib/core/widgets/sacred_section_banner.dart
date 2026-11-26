@@ -197,6 +197,8 @@ class LiturgicalDropdownBox<T> extends StatelessWidget {
             child: DropdownButton<T>(
               isExpanded: true,
               isDense: dense,
+              menuMaxHeight: 400,
+              borderRadius: BorderRadius.circular(14),
               dropdownColor: p.surface,
               value: value,
               icon: Icon(

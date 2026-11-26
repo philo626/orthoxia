@@ -393,7 +393,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
       ),
       (
         title: 'المدائح والتماجيد',
-        sub: '٥٧ مديحاً بالحرف والقديس',
+        sub: '٣٣٨ مديحاً كاملاً بالحرف والقديس',
         image: 'assets/images/banner_madayeh.jpg',
         onTap: () => Navigator.push(context, luxeRoute(const MadayehLibraryView())),
       ),

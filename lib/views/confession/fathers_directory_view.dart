@@ -7,15 +7,14 @@ import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../models/confession_models.dart';
 import 'my_father_schedule_view.dart';
 
-/// Fathers Directory («دليل الآباء الكهنة — اختيار أب الاعتراف» — Page 03/04):
-/// - Top Invite Banner: «مش لاقي أب اعترافك؟ ابعت لقدسه دعوة ينضم للتطبيق» + «مشاركة دعوة»
-/// - Instant Search by Priest Name across ALL churches
-/// - Optional Diocese & Church filters
-/// - Clear Priest Cards (Name + Church + Diocese) so similar names are never confused
-/// - Private choice saved cleanly with optional «أختار بعدين» skip
+/// Private Confession Father Linking Screen («الارتباط بأب اعترافي»):
+/// Private-Code & QR-Only Model (ZERO public directory, ZERO admin bottleneck!):
+/// - Congregation member links ONLY via Abouna's exact private code (`AB-XXXX`) or QR card.
+/// - Complete privacy: no stranger can browse or scrape priests; no fake accounts in a public list.
 class FathersDirectoryView extends StatefulWidget {
   final bool isFirstTimeFlow;
   final VoidCallback? onCompletedOrSkipped;
@@ -33,18 +32,12 @@ class FathersDirectoryView extends StatefulWidget {
 class _FathersDirectoryViewState extends State<FathersDirectoryView> {
   final ConfessionService _service = ConfessionService();
   final StorageService _storage = StorageService();
-  final TextEditingController _searchCtrl = TextEditingController();
-  final TextEditingController _churchFilterCtrl = TextEditingController();
   final TextEditingController _codeCtrl = TextEditingController();
 
-  String _selectedDiocese = 'كل الإيبارشيات';
-  bool _showOptionalFilters = false;
   bool _lookingUpCode = false;
 
   @override
   void dispose() {
-    _searchCtrl.dispose();
-    _churchFilterCtrl.dispose();
     _codeCtrl.dispose();
     super.dispose();
   }
@@ -155,7 +148,7 @@ class _FathersDirectoryViewState extends State<FathersDirectoryView> {
                 border: Border.all(color: p.border),
               ),
               child: Text(
-                'باختيار قدسه، سيظهر لك اختصار «مواعيد أبونا» مباشرة على صفحتك الرئيسية. هذا الاختيار خاص بك تماماً ولا يظهر لأي شخص آخر.',
+                'باختيار قدسه، هيظهرلك اختصار «مواعيد أبونا» مباشرة على صفحتك الرئيسية. هذا الاختيار خاص بك تماماً ولا يظهر لأي شخص آخر، ومذكرة اعترافك بتفضل مشفّرة على موبايلك بس.',
                 style: GoogleFonts.cairo(fontSize: 12, color: p.inkSecondary, height: 1.55),
               ),
             ),
@@ -175,9 +168,12 @@ class _FathersDirectoryViewState extends State<FathersDirectoryView> {
                   );
                 }
               },
-              icon: Icon(alreadySelected ? Icons.check_circle_rounded : Icons.how_to_reg_rounded, size: 19),
+              icon: Icon(
+                alreadySelected ? Icons.check_circle_rounded : Icons.how_to_reg_rounded,
+                size: 19,
+              ),
               label: Text(
-                alreadySelected ? 'مُختار حالياً — فتح مواعيد أبونا' : 'اختيار قدسه كأب اعترافي',
+                alreadySelected ? 'مُختار حالياً — فتح مواعيد أبونا' : 'تأكيد الارتباط بأب اعترافي',
                 style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 14),
               ),
             ),
@@ -191,6 +187,8 @@ class _FathersDirectoryViewState extends State<FathersDirectoryView> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final currentFatherUid = _storage.getConfessionFatherUid();
+    final currentFatherName = _storage.getConfessionFatherName();
+    final currentFatherChurch = _storage.getConfessionFatherChurch();
 
     return Scaffold(
       backgroundColor: p.canvas,
@@ -202,7 +200,7 @@ class _FathersDirectoryViewState extends State<FathersDirectoryView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'اختيار أب الاعتراف',
+              'الارتباط بأب اعترافي',
               style: GoogleFonts.amiri(
                 fontWeight: FontWeight.bold,
                 fontSize: 22,
@@ -211,7 +209,7 @@ class _FathersDirectoryViewState extends State<FathersDirectoryView> {
               ),
             ),
             Text(
-              'ابحث بالاسم أو الكنيسة في دليل الآباء الكهنة المعتمدين',
+              'ربط مباشر بالكود الخاص من قدس أبونا أو كارت الـ QR',
               style: GoogleFonts.cairo(fontSize: 11, color: p.inkMuted),
             ),
           ],
@@ -239,449 +237,290 @@ class _FathersDirectoryViewState extends State<FathersDirectoryView> {
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: Column(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 36),
             children: [
-              // 0. Quick Link by Abona's Private Code (AB-XXXX — works immediately!)
+              const SacredSectionBanner(
+                imageAsset: 'assets/images/banner_confession.jpg',
+                title: 'مواعيد أب اعترافك بخصوصية تامة',
+                subtitle: 'الربط يتم فقط بالكود الخاص من أبونا — بدون أي قوائم عامة',
+                badge: 'خصوصية الكنيسة',
+                height: 108,
+                margin: EdgeInsets.only(bottom: 14),
+              ),
+
+              // 1. Currently Linked Confession Father (if any)
+              if (currentFatherUid.isNotEmpty && currentFatherName.isNotEmpty) ...[
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: p.goldSoft,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: p.goldBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: p.surface,
+                          border: Border.all(color: p.goldBorder),
+                        ),
+                        child: Center(child: CopticCross(size: 20, color: p.accent)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'أب اعترافك الحالي',
+                              style: GoogleFonts.cairo(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                color: p.accent,
+                              ),
+                            ),
+                            Text(
+                              currentFatherName,
+                              style: GoogleFonts.amiri(
+                                fontSize: 19,
+                                fontWeight: FontWeight.bold,
+                                color: p.ink,
+                              ),
+                            ),
+                            if (currentFatherChurch.isNotEmpty)
+                              Text(
+                                currentFatherChurch,
+                                style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
+                              ),
+                          ],
+                        ),
+                      ),
+                      ElevatedButton(
+                        onPressed: () => Navigator.pushReplacement(
+                          context,
+                          luxeRoute(const MyFatherScheduleView()),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          minimumSize: const Size(0, 38),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        child: Text(
+                          'المواعيد',
+                          style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+
+              // 2. Primary Private Code Card (`AB-XXXX`)
               Container(
-                margin: const EdgeInsets.fromLTRB(16, 6, 16, 8),
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   color: p.surface,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: p.goldBorder, width: 1.2),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: p.goldBorder, width: 1.3),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.vpn_key_rounded, color: p.gold, size: 19),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'عندك كود أب اعترافك؟ (الربط السريع)',
-                            style: GoogleFonts.cairo(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: p.ink,
-                            ),
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: p.goldSoft,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: p.goldBorder),
                           ),
+                          child: Icon(Icons.vpn_key_rounded, color: p.gold, size: 22),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'اكتب الكود اللي بعتهولك أبونا في الكنيسة أو على جروب الاعتراف عشان تتابع مواعيده فوراً:',
-                      style: GoogleFonts.cairo(fontSize: 11, color: p.inkSecondary, height: 1.4),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
+                        const SizedBox(width: 12),
                         Expanded(
-                          child: TextField(
-                            controller: _codeCtrl,
-                            textCapitalization: TextCapitalization.characters,
-                            onSubmitted: (_) => _lookupByPrivateCode(),
-                            style: GoogleFonts.cairo(
-                              color: p.ink,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            decoration: const InputDecoration(
-                              hintText: 'مثال: AB-4829',
-                              isDense: true,
-                              prefixIcon: Icon(Icons.qr_code_rounded, size: 19),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: _lookingUpCode ? null : _lookupByPrivateCode,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: p.gold,
-                            foregroundColor: const Color(0xFF19130A),
-                            minimumSize: const Size(0, 44),
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
-                          child: _lookingUpCode
-                              ? const SizedBox(
-                                  width: 17,
-                                  height: 17,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Color(0xFF19130A),
-                                  ),
-                                )
-                              : Text(
-                                  'ربط',
-                                  style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 13),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'أدخل كود أب اعترافك الخاص',
+                                style: GoogleFonts.amiri(
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.bold,
+                                  color: p.ink,
                                 ),
+                              ),
+                              Text(
+                                'الكود اللي بعتهولك أبونا على جروب الكنيسة أو المكتوب على كارت الـ QR',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 11.5,
+                                  color: p.inkSecondary,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _codeCtrl,
+                      textCapitalization: TextCapitalization.characters,
+                      onSubmitted: (_) => _lookupByPrivateCode(),
+                      style: GoogleFonts.cairo(
+                        color: p.ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.4,
+                      ),
+                      decoration: const InputDecoration(
+                        hintText: 'مثال: AB-4829',
+                        prefixIcon: Icon(Icons.qr_code_rounded, size: 22),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: _lookingUpCode ? null : _lookupByPrivateCode,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: p.gold,
+                        foregroundColor: const Color(0xFF19130A),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: _lookingUpCode
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFF19130A),
+                              ),
+                            )
+                          : const Icon(Icons.link_rounded, size: 20),
+                      label: Text(
+                        'ربط بأب اعترافي',
+                        style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 14.5),
+                      ),
                     ),
                   ],
                 ),
               ),
 
-              // 1. Top Priest Invite Strip (Exact Page 03/04 UX)
+              const SizedBox(height: 14),
+
+              // 3. Privacy & Anti-Impersonation Guarantee Box
               Container(
-                margin: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
-                  color: p.goldSoft,
+                  color: p.surfaceSubtle,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: p.goldBorder),
+                  border: Border.all(color: p.border),
                 ),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: p.goldBorder),
-                      ),
-                      child: Icon(Icons.mail_outline_rounded, color: p.accent, size: 20),
-                    ),
-                    const SizedBox(width: 12),
+                    Icon(Icons.shield_outlined, color: p.sage, size: 22),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'مش لاقي أب اعترافك؟',
+                            'ليه الارتباط بالكود الخاص فقط؟',
                             style: GoogleFonts.cairo(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
                               color: p.ink,
                             ),
                           ),
+                          const SizedBox(height: 4),
                           Text(
-                            'ابعت لقدسه دعوة ينضم للتطبيق ويضيف مواعيد الخدمة.',
+                            '• حماية كاملة لخصوصية الآباء الكهنة — مفيش أي قائمة عامة ولا أي غريب يقدر يبحث عن أبونا.\n'
+                            '• أمان كامل للشعب — بترتبط بس بالأب الكاهن اللي تعرفه شخصياً وأخدت منه الكود أو صوّرت كارت الـ QR في الكنيسة.\n'
+                            '• كل فرد يشوف تسجيل حضوره هو بس، ومذكرة الاعتراف بتفضل محلية ومشفّرة على موبايلك ١٠٠٪.',
                             style: GoogleFonts.cairo(
-                              fontSize: 11.5,
+                              fontSize: 11.8,
                               color: p.inkSecondary,
-                              height: 1.4,
+                              height: 1.6,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    ElevatedButton(
-                      onPressed: _sharePriestInvite,
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(0, 38),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                      child: Text(
-                        'مشاركة دعوة',
-                        style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.bold),
-                      ),
-                    ),
                   ],
                 ),
               ),
 
-              // 2. Search by Priest Name + Optional Diocese/Church Filters
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
+              const SizedBox(height: 14),
+
+              // 4. Invite Your Confession Father Card
+              Container(
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: p.goldSoft,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: p.goldBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _searchCtrl,
-                        onChanged: (_) => setState(() {}),
-                        style: GoogleFonts.cairo(color: p.ink, fontSize: 13.5),
-                        decoration: const InputDecoration(
-                          hintText: 'ابحث باسم أبونا في كل الكنائس...',
-                          prefixIcon: Icon(Icons.search_rounded, size: 20),
+                    Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: p.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: p.goldBorder),
+                          ),
+                          child: Icon(Icons.mail_outline_rounded, color: p.accent, size: 20),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => setState(() => _showOptionalFilters = !_showOptionalFilters),
-                      child: Container(
-                        height: 48,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: _showOptionalFilters ? p.accent : p.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: _showOptionalFilters ? p.accent : p.border,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'أب اعترافك لسه مش على التطبيق؟',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: p.ink,
+                                ),
+                              ),
+                              Text(
+                                'ابعت لقدسه دعوة — أول ما يسجّل بيطلعله كود خاص + كارت QR في دقيقة واحدة بدون أي انتظار.',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 11.5,
+                                  color: p.inkSecondary,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.filter_list_rounded,
-                              size: 18,
-                              color: _showOptionalFilters ? p.onAccent : p.inkSecondary,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              'فلتر',
-                              style: GoogleFonts.cairo(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: _showOptionalFilters ? p.onAccent : p.ink,
-                              ),
-                            ),
-                          ],
-                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: _sharePriestInvite,
+                      icon: const Icon(Icons.share_rounded, size: 17),
+                      label: Text(
+                        'مشاركة دعوة لأب اعترافي',
+                        style: GoogleFonts.cairo(fontSize: 13, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],
-                ),
-              ),
-
-              if (_showOptionalFilters)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
-                  child: Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: p.surface,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: p.border),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            isExpanded: true,
-                            dropdownColor: p.surface,
-                            value: _selectedDiocese,
-                            items: [
-                              'كل الإيبارشيات',
-                              ...CopticDiocesesCatalog.dioceses,
-                            ]
-                                .map((d) => DropdownMenuItem(
-                                      value: d,
-                                      child: Text(
-                                        d,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.cairo(fontSize: 12.5, color: p.ink),
-                                      ),
-                                    ))
-                                .toList(),
-                            onChanged: (v) {
-                              if (v != null) setState(() => _selectedDiocese = v);
-                            },
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _churchFilterCtrl,
-                        onChanged: (_) => setState(() {}),
-                        style: GoogleFonts.cairo(color: p.ink, fontSize: 13),
-                        decoration: const InputDecoration(
-                          hintText: 'تصفية باسم الكنيسة (اختياري)...',
-                          prefixIcon: Icon(Icons.church_outlined, size: 19),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-              const SizedBox(height: 10),
-
-              // 3. Live Directory of Verified Priests
-              Expanded(
-                child: StreamBuilder<List<PriestProfile>>(
-                  stream: _service.watchApprovedPriests(),
-                  builder: (context, snap) {
-                    if (snap.connectionState == ConnectionState.waiting) {
-                      return Center(child: CircularProgressIndicator(color: p.accent, strokeWidth: 2));
-                    }
-
-                    final all = snap.data ?? [];
-                    final q = _searchCtrl.text.trim();
-                    final churchQ = _churchFilterCtrl.text.trim();
-
-                    final filtered = all.where((pr) {
-                      if (_selectedDiocese != 'كل الإيبارشيات' && pr.diocese != _selectedDiocese) {
-                        return false;
-                      }
-                      if (churchQ.isNotEmpty && !pr.church.contains(churchQ)) {
-                        return false;
-                      }
-                      if (q.isNotEmpty &&
-                          !pr.fullDisplayName.contains(q) &&
-                          !pr.displayName.contains(q) &&
-                          !pr.church.contains(q) &&
-                          !pr.diocese.contains(q)) {
-                        return false;
-                      }
-                      return true;
-                    }).toList();
-
-                    if (filtered.isEmpty) {
-                      return SingleChildScrollView(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          children: [
-                            const SizedBox(height: 18),
-                            Icon(Icons.church_outlined,
-                                size: 48, color: p.inkMuted.withValues(alpha: 0.45)),
-                            const SizedBox(height: 12),
-                            Text(
-                              all.isEmpty
-                                  ? 'الدليل بانتظار انضمام الآباء الكهنة المعتمدين'
-                                  : 'لم نجد أب كاهن مطابق لهذا البحث حالياً',
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.amiri(
-                                fontSize: 21,
-                                fontWeight: FontWeight.bold,
-                                color: p.ink,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'يمكنك مشاركة رابط الدعوة مع أب اعترافك الآن، أو الضغط على «أختار بعدين» والرجوع للدليل في أي وقت من صفحتك الرئيسية.',
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.cairo(
-                                fontSize: 13,
-                                color: p.inkSecondary,
-                                height: 1.55,
-                              ),
-                            ),
-                            const SizedBox(height: 18),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                ElevatedButton.icon(
-                                  onPressed: _sharePriestInvite,
-                                  icon: const Icon(Icons.share_rounded, size: 17),
-                                  label: Text('مشاركة دعوة لأبونا',
-                                      style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
-                                ),
-                                if (widget.isFirstTimeFlow) ...[
-                                  const SizedBox(width: 10),
-                                  OutlinedButton(
-                                    onPressed: () {
-                                      if (widget.onCompletedOrSkipped != null) {
-                                        widget.onCompletedOrSkipped!();
-                                      } else {
-                                        Navigator.pop(context);
-                                      }
-                                    },
-                                    child: Text('أختار بعدين',
-                                        style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
-                      );
-                    }
-
-                    return ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 36),
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 10),
-                      itemBuilder: (_, idx) {
-                        final pr = filtered[idx];
-                        final isSelected = pr.priestUid == currentFatherUid;
-                        return PressScale(
-                          scale: 0.985,
-                          onTap: () => _openPriestCard(pr),
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: isSelected ? p.goldSoft : p.surface,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: isSelected ? p.accent : p.border,
-                                width: isSelected ? 1.4 : 1,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: p.surfaceSubtle,
-                                    border: Border.all(color: p.goldBorder),
-                                  ),
-                                  child: Center(child: CopticCross(size: 19, color: p.accent)),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              pr.fullDisplayName,
-                                              style: GoogleFonts.amiri(
-                                                fontSize: 19.5,
-                                                fontWeight: FontWeight.bold,
-                                                color: p.ink,
-                                              ),
-                                            ),
-                                          ),
-                                          if (isSelected)
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                  horizontal: 8, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: p.accent,
-                                                borderRadius: BorderRadius.circular(12),
-                                              ),
-                                              child: Text(
-                                                'أب اعترافي',
-                                                style: GoogleFonts.cairo(
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: p.onAccent,
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                      Text(
-                                        pr.church,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.cairo(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: p.accent,
-                                        ),
-                                      ),
-                                      Text(
-                                        'إيبارشية: ${pr.diocese}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.cairo(
-                                          fontSize: 11.5,
-                                          color: p.inkMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Icon(Icons.chevron_left_rounded, color: p.inkMuted, size: 20),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
                 ),
               ),
             ],

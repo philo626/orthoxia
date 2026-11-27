@@ -1083,11 +1083,14 @@ void main() {
       expect(madBySaint.values.where((c) => c >= 2).length, greaterThanOrEqualTo(40),
           reason: 'Major saints must have multiple complete selectable praises');
 
-      // 6. Verify Hardened Firestore Security Rules invariants (strict church approval, privacy isolation, zero confession notes)
+      // 6. Verify Private-Code-Only Hardened Firestore Security Rules invariants (ZERO public directory, ZERO admin, strict privacy isolation)
       final rulesSrc = File('firestore.rules').readAsStringSync();
-      expect(rulesSrc.contains('isRegisteredPriest'), isFalse,
-          reason: 'Pending/unapproved priests must NEVER be trusted to publish sessions');
-      expect(rulesSrc.contains('isApprovedPriest(request.auth.uid)'), isTrue);
+      expect(rulesSrc.contains('allow read: if isOwner(priestUid);'), isTrue,
+          reason: 'Priest profiles must be 100% hidden from public directory scraping');
+      expect(rulesSrc.contains('match /admins/'), isFalse,
+          reason: 'Central admin bottleneck must be removed in Private-Code-Only model');
+      expect(rulesSrc.contains('allow list: if false;'), isTrue,
+          reason: 'priest_codes must never be listable');
       expect(rulesSrc.contains('existsAfter(/databases/\$(database)/documents/confession_sessions/\$(sessionId)/attendees/\$(request.auth.uid))'), isTrue);
       expect(rulesSrc.contains('resource.data.priestUid == request.auth.uid'), isTrue);
       expect(rulesSrc.contains('validString(request.resource.data.attendeeName, 1, 120)'), isTrue);

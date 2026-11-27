@@ -13,11 +13,11 @@ import '../../core/widgets/priest_qr_poster_sheet.dart';
 import '../../models/confession_models.dart';
 import '../onboarding/auth_view.dart';
 
-/// Priest Confessions & Dual-Code Trust Center («إدارة الاعترافات والأكواد»):
-/// Serves as Tab 2 of PriestNavigationShell (or standalone page):
-///   1) Fixed Private Confession Code (`AB-XXXX`) -> works IMMEDIATELY for Abona's own children!
+/// Priest Confessions & Private Code Center («إدارة الاعترافات والكود الخاص»):
+/// Private-Code & QR-Only Model (ZERO admin wait, ZERO public directory!):
+///   1) Fixed Private Confession Code (`AB-XXXX`) + Printable QR Card -> works IMMEDIATELY!
 ///   2) Open-Start-Time Confession Session Publisher + Live Attendee Lists + Privacy-First Inbox
-///   3) Peer-Priest Single-Use Vouch Codes (`KN-XXXX`) -> verified priests vouch for fellow priests!
+///   3) Abouna's Private Confessors Table («جدول معترفين قدس أبونا»)
 class PriestDashboardView extends StatefulWidget {
   final bool embeddedInShell;
   const PriestDashboardView({super.key, this.embeddedInShell = false});
@@ -31,18 +31,15 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
   final StorageService _storage = StorageService();
 
   final TextEditingController _nameCtrl = TextEditingController();
-  final TextEditingController _redeemVouchCtrl = TextEditingController();
 
   String _titlePrefix = 'القس';
   String _selectedDiocese = CopticDiocesesCatalog.dioceses.first;
   String _selectedChurch =
       CopticDiocesesCatalog.churchesFor(CopticDiocesesCatalog.dioceses.first).first;
   bool _submittingForm = false;
-  bool _redeemingVouch = false;
-  bool _issuingInvite = false;
   bool _editingProfile = false;
   bool _prefilledFromProfile = false;
-  bool _syncedApprovedCode = false;
+  bool _syncedPrivateCode = false;
   String _localCode = '';
   String _confessorsQuery = '';
   String _confessorsFilter = 'all'; // 'all' | 'due' | 'done'
@@ -86,7 +83,6 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _redeemVouchCtrl.dispose();
     super.dispose();
   }
 
@@ -148,206 +144,6 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
     );
   }
 
-  Future<void> _redeemVouchCode() async {
-    final raw = _redeemVouchCtrl.text.trim();
-    if (raw.isEmpty) return;
-    HapticFeedback.mediumImpact();
-    setState(() => _redeemingVouch = true);
-    final (ok, msg) = await _service.redeemPeerPriestInviteCode(raw);
-    if (!mounted) return;
-    setState(() {
-      _redeemingVouch = false;
-      if (ok) _redeemVouchCtrl.clear();
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg, style: GoogleFonts.cairo()), duration: const Duration(seconds: 4)),
-    );
-  }
-
-  Future<void> _issuePeerInvite(PriestProfile priest, {int maxUses = 1}) async {
-    HapticFeedback.mediumImpact();
-    setState(() => _issuingInvite = true);
-    final (invite, msg) = await _service.generatePeerPriestInviteCode(
-      priest,
-      maxUses: maxUses,
-    );
-    if (!mounted) return;
-    setState(() => _issuingInvite = false);
-
-    if (invite == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(msg, style: GoogleFonts.cairo())),
-      );
-      return;
-    }
-
-    final p = context.palette;
-    final isGroup = invite.maxUses > 1;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: p.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Row(
-          children: [
-            CopticCross(size: 18, color: p.gold),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                isGroup
-                    ? 'كود تزكية جماعي (${invite.maxUses} آباء كهنة)'
-                    : 'كود تزكية جديد لأب كاهن زميل',
-                style: GoogleFonts.amiri(fontSize: 21, fontWeight: FontWeight.bold, color: p.ink),
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              isGroup
-                  ? 'الكود ده قدسك تقدر تبعته في جروب آباء الكنيسة أو الإيبارشية — شغال لغاية ${invite.maxUses} آباء كهنة (لمدة ٧ أيام)، وكل أب كاهن يدخّله بيتوثّق حسابه علطول:'
-                  : 'الكود ده جديد ومخصّص لأب كاهن واحد (لمدة ٧ أيام). أول ما قدسه يدخّله بيتوثّق حسابه علطول ويتلغي الكود تلقائياً:',
-              style: GoogleFonts.cairo(fontSize: 12.5, color: p.inkSecondary, height: 1.55),
-            ),
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              decoration: BoxDecoration(
-                color: p.goldSoft,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: p.goldBorder),
-              ),
-              child: Text(
-                invite.code,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.cairo(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: p.ink,
-                  letterSpacing: 2.2,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton.icon(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: invite.code));
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('اتنسخ كود التزكية (${invite.code})', style: GoogleFonts.cairo())),
-              );
-            },
-            icon: Icon(Icons.copy_rounded, size: 17, color: p.accent),
-            label: Text('نسخ الكود', style: GoogleFonts.cairo(color: p.accent, fontWeight: FontWeight.bold)),
-          ),
-          ElevatedButton.icon(
-            onPressed: () {
-              Navigator.pop(ctx);
-              SharePlus.instance.share(
-                ShareParams(
-                  text: ConfessionService.buildPeerPriestVouchShareText(
-                    issuerName: priest.fullDisplayName,
-                    inviteCode: invite.code,
-                    maxUses: invite.maxUses,
-                  ),
-                ),
-              );
-            },
-            icon: const Icon(Icons.share_rounded, size: 17),
-            label: Text(
-              isGroup ? 'ابعته لجروب الآباء' : 'ابعته لقدسه على واتساب',
-              style: GoogleFonts.cairo(fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _openGroupPeerInvitePicker(PriestProfile priest) {
-    final p = context.palette;
-    int selectedCount = 5;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => Container(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(top: BorderSide(color: p.border)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(color: p.border, borderRadius: BorderRadius.circular(4)),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'دعوة أكتر من أب كاهن بكود واحد',
-                style: GoogleFonts.amiri(fontSize: 22, fontWeight: FontWeight.bold, color: p.ink),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'قدسك تختار عدد الآباء الكهنة اللي هيستخدموا الكود (مثلاً آباء كنيستك أو الإيبارشية)، وتبعت رسالة واحدة على واتساب للكل:',
-                style: GoogleFonts.cairo(fontSize: 12.5, color: p.inkSecondary, height: 1.5),
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [3, 5, 10, 15].map((cnt) {
-                  final sel = selectedCount == cnt;
-                  return ChoiceChip(
-                    selected: sel,
-                    selectedColor: p.gold,
-                    backgroundColor: p.surfaceSubtle,
-                    label: Text(
-                      '$cnt آباء كهنة',
-                      style: GoogleFonts.cairo(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.bold,
-                        color: sel ? const Color(0xFF19130A) : p.ink,
-                      ),
-                    ),
-                    onSelected: (_) => setSheet(() => selectedCount = cnt),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  _issuePeerInvite(priest, maxUses: selectedCount);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: p.sage,
-                  foregroundColor: Colors.white,
-                ),
-                icon: const Icon(Icons.groups_rounded, size: 20),
-                label: Text(
-                  'طلّع كود جماعي لـ $selectedCount آباء كهنة',
-                  style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 13.5),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   void _showCodesExplainerSheet() {
     final p = context.palette;
     showModalBottomSheet(
@@ -373,22 +169,22 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
             ),
             const SizedBox(height: 14),
             Text(
-              'كيف يعمل نظام الأكواد ببساطة؟',
+              'كيف يعمل الكود الخاص والـ QR ببساطة؟',
               style: GoogleFonts.amiri(fontSize: 23, fontWeight: FontWeight.bold, color: p.ink),
             ),
             const SizedBox(height: 12),
             _explainerRow(
               p,
               '١',
-              'كود أولاد الاعتراف (مثال: AB-4829) — ثابت بعد التفعيل الكنسي',
-              'يتفعّل تلقائياً فور اعتماد حساب قدسك من الكنيسة أو بكود تزكية (KN-XXXX)، فيرسله قدسك لأولاده للدخول المباشر على مواعيد الاعتراف.',
+              'كود أولاد الاعتراف (مثال: AB-4829) — خاص ويعمل فوراً',
+              'بمجرد حفظ اسم قدسك وكنيستك يتفعّل الكود وكارت الـ QR فوراً. ابعته لأولادك على جروب واتساب أو اطبع كارت الـ QR على باب المكتب.',
             ),
             const SizedBox(height: 10),
             _explainerRow(
               p,
               '٢',
-              'كود تزكية أب كاهن زميل (مثال: KN-7391) — لمرة واحدة',
-              'لو أب كاهن موثّق عايز يوثّق كاهن زميل عشان يظهر في الدليل العام، يضغط «إصدار كود تزكية» فيطلع كود جديد لمرة واحدة بس ويتلغي فور الاستخدام.',
+              'خصوصية ١٠٠٪ بدون دليل عام أو أدمن',
+              'حساب قدسك مخفي تماماً عن أي غريب ولا يظهر في أي بحث عام — محدش بيوصل لمواعيد قدسك غير أولادك اللي معاهم الكود بتاعك بس.',
             ),
           ],
         ),
@@ -972,11 +768,8 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
           _prefillForm(profile);
         }
 
-        final isApproved = profile?.isVerifiedPublic ?? false;
-        final isNeedsInfo = profile?.verificationStatus == PriestVerificationStatus.needsInfo;
-
-        if (isApproved && profile != null && !_syncedApprovedCode) {
-          _syncedApprovedCode = true;
+        if (profile != null && !_syncedPrivateCode) {
+          _syncedPrivateCode = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             _service.syncApprovedPrivateCode(profile);
           });
@@ -1061,56 +854,13 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
                       children: [
                         // 1. Setup/Edit Priest Profile Card (shown first time or when editing)
-                        if (profile == null || _editingProfile || isNeedsInfo) ...[
-                          _buildProfileFormCard(p, profile, isNeedsInfo),
+                        if (profile == null || _editingProfile) ...[
+                          _buildProfileFormCard(p, profile),
                           const SizedBox(height: 16),
                         ],
 
-                        if (profile != null && !isApproved) ...[
-                          // STRICT CHURCH ACTIVATION GATE: No sessions/code/confessors until approved!
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: p.goldSoft,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: p.goldBorder, width: 1.2),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(Icons.verified_user_outlined, color: p.gold, size: 24),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'بانتظار التفعيل الكنسي لحساب قدسك',
-                                        style: GoogleFonts.amiri(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.bold,
-                                          color: p.ink,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        'لحماية الشعب ومنع أي انتحال، لا تُفعّل صلاحية نشر مواعيد الاعتراف أو كود أولاد الاعتراف أو جدول المعترفين إلا بعد اعتماد الكنيسة أو إدخال كود التزكية (KN-XXXX) من أب كاهن موثّق بالأسفل.',
-                                        style: GoogleFonts.cairo(
-                                          fontSize: 12,
-                                          color: p.inkSecondary,
-                                          height: 1.55,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          _buildPeerVouchAndVerificationCard(p, profile, false),
-                        ] else if (profile != null && isApproved) ...[
-                          // 2. CARD A: FIXED PRIVATE CODE FOR CONFESSION CHILDREN (ACTIVE AFTER APPROVAL)
+                        if (profile != null) ...[
+                          // 2. CARD A: FIXED PRIVATE CODE & QR CARD (WORKS IMMEDIATELY!)
                           _buildPrivateCodeCard(p, profile),
                           const SizedBox(height: 16),
 
@@ -1122,8 +872,8 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                           _buildConfessorsTableCard(p),
                           const SizedBox(height: 18),
 
-                          // 4. CARD C: PUBLIC DIRECTORY VERIFICATION & PEER-PRIEST VOUCHING
-                          _buildPeerVouchAndVerificationCard(p, profile, true),
+                          // 4. CARD C: PRIVACY ASSURANCE, EDIT PROFILE & SHARE APP WITH PRIESTS
+                          _buildPrivacyAndProfileCard(p, profile),
                         ],
                       ],
                     ),
@@ -1164,7 +914,7 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'كود أولاد اعتراف قدسك (مفعّل وموثّق ✓)',
+                      'كود أولاد اعتراف قدسك (ثابت ويعمل فوراً ✓)',
                       style: GoogleFonts.cairo(fontSize: 13, fontWeight: FontWeight.bold, color: p.ink),
                     ),
                     Text(
@@ -2299,35 +2049,25 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
     );
   }
 
-  /// Card C: Public Directory Trust & Peer-Priest Single-Use Vouch Codes (`KN-XXXX`)
-  Widget _buildPeerVouchAndVerificationCard(
-    AppPalette p,
-    PriestProfile profile,
-    bool isApproved,
-  ) {
+  /// Card C: Privacy Guarantee, Profile Edit & Share App with Fellow Priests
+  Widget _buildPrivacyAndProfileCard(AppPalette p, PriestProfile profile) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: p.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: isApproved ? p.sage.withValues(alpha: 0.45) : p.border),
+        border: Border.all(color: p.sage.withValues(alpha: 0.4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(
-                isApproved ? Icons.verified_rounded : Icons.verified_user_outlined,
-                color: isApproved ? p.sage : p.gold,
-                size: 22,
-              ),
+              Icon(Icons.shield_outlined, color: p.sage, size: 22),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  isApproved
-                      ? 'حساب قدسك موثّق في الدليل العام ✓'
-                      : 'التوثيق والظهور في الدليل العام (اختياري)',
+                  'حساب قدسك خاص بأولادك فقط ✓',
                   style: GoogleFonts.amiri(fontSize: 19, fontWeight: FontWeight.bold, color: p.ink),
                 ),
               ),
@@ -2340,182 +2080,11 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
               ),
             ],
           ),
-          if (isApproved) ...[
-            if (profile.vouchedByName.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(
-                  'مُوثّق بتزكية: ${profile.vouchedByName}',
-                  style: GoogleFonts.cairo(fontSize: 11.5, color: p.sage, fontWeight: FontWeight.w600),
-                ),
-              ),
-            Text(
-              'قدسك تقدر تدعو وتوثّق أب كاهن واحد أو مجموعة آباء كهنة مع بعض (جروب آباء الكنيسة أو الإيبارشية) بكود واحد شغال لغاية ١٥ أب كاهن لمدة ٧ أيام.',
-              style: GoogleFonts.cairo(fontSize: 12, color: p.inkSecondary, height: 1.5),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: _issuingInvite ? null : () => _issuePeerInvite(profile, maxUses: 1),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: p.sage,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-                    ),
-                    icon: _issuingInvite
-                        ? const SizedBox(
-                            width: 15,
-                            height: 15,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Icon(Icons.person_add_alt_1_rounded, size: 18),
-                    label: Text(
-                      'دعوة أب كاهن',
-                      style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 12.2),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: _issuingInvite ? null : () => _openGroupPeerInvitePicker(profile),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: p.gold,
-                      foregroundColor: const Color(0xFF19130A),
-                      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-                    ),
-                    icon: const Icon(Icons.groups_rounded, size: 19),
-                    label: Text(
-                      'أكتر من أب كاهن',
-                      style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 12.2),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            StreamBuilder<List<PriestVouchInvite>>(
-              stream: _service.watchMyIssuedInvites(),
-              builder: (_, snap) {
-                final invites = snap.data ?? [];
-                if (invites.isEmpty) return const SizedBox.shrink();
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'أكواد التزكية اللي قدسك طلّعتها (${invites.length}):',
-                      style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.bold, color: p.inkMuted),
-                    ),
-                    const SizedBox(height: 6),
-                    ...invites.take(8).map((inv) {
-                      final statusText = inv.isFullyUsed
-                          ? (inv.usedByNames.isNotEmpty
-                              ? 'استخدمه: ${inv.usedByNames.join('، ')}'
-                              : 'اكتمل استخدامه ✓')
-                          : (inv.isExpired
-                              ? 'منتهي الصلاحية'
-                              : (inv.maxUses > 1
-                                  ? 'جماعي: استخدمه ${inv.usedCount} من ${inv.maxUses} آباء'
-                                  : 'متاح لأب كاهن واحد'));
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 6),
-                        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: p.surfaceSubtle,
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(color: p.border),
-                        ),
-                        child: Row(
-                          children: [
-                            Text(
-                              inv.code,
-                              style: GoogleFonts.cairo(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: p.ink,
-                                letterSpacing: 1.1,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                statusText,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.cairo(
-                                  fontSize: 11,
-                                  color: inv.isFullyUsed
-                                      ? p.sage
-                                      : (inv.isExpired ? p.danger : p.inkSecondary),
-                                ),
-                              ),
-                            ),
-                            if (!inv.isFullyUsed && !inv.isExpired)
-                              IconButton(
-                                tooltip: 'مشاركة الكود مع الآباء',
-                                visualDensity: VisualDensity.compact,
-                                icon: Icon(Icons.share_rounded, size: 17, color: p.accent),
-                                onPressed: () => SharePlus.instance.share(
-                                  ShareParams(
-                                    text: ConfessionService.buildPeerPriestVouchShareText(
-                                      issuerName: profile.fullDisplayName,
-                                      inviteCode: inv.code,
-                                      maxUses: inv.maxUses,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      );
-                    }),
-                  ],
-                );
-              },
-            ),
-          ] else ...[
-            Text(
-              'لتفعيل حساب قدسك (نشر مواعيد الاعتراف، وكود أولاد الاعتراف ${profile.privateCode}، والظهور في الدليل العام)، قدسك تدخّل كود التزكية (KN-XXXX) من أي أب كاهن موثّق أو تنتظر اعتماد الكنيسة:',
-              style: GoogleFonts.cairo(fontSize: 12, color: p.inkSecondary, height: 1.55),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _redeemVouchCtrl,
-                    textCapitalization: TextCapitalization.characters,
-                    style: GoogleFonts.cairo(color: p.ink, fontSize: 14, fontWeight: FontWeight.bold),
-                    decoration: const InputDecoration(
-                      hintText: 'كود التزكية (مثال: KN-7391)',
-                      prefixIcon: Icon(Icons.verified_outlined, size: 19),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: _redeemingVouch ? null : _redeemVouchCode,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: p.gold,
-                    foregroundColor: const Color(0xFF19130A),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-                  ),
-                  child: _redeemingVouch
-                      ? const SizedBox(
-                          width: 17,
-                          height: 17,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF19130A)),
-                        )
-                      : Text('توثيق', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
-                ),
-              ],
-            ),
-          ],
+          const SizedBox(height: 4),
+          Text(
+            'حساب قدسك مخفي تماماً عن البحث العام والغرباء — لا يرى مواعيدك ولا يسجّل فيها إلا أولادك اللي بعتلهم الكود الخاص (${profile.privateCode}) أو صوّروا كارت الـ QR في الكنيسة. وكل ابن يشوف حضوره هو بس، ومذكرة الاعتراف بتفضل محلية ومشفّرة على موبايله.',
+            style: GoogleFonts.cairo(fontSize: 12, color: p.inkSecondary, height: 1.55),
+          ),
           const SizedBox(height: 12),
           const Divider(height: 1),
           const SizedBox(height: 10),
@@ -2539,7 +2108,7 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
             ),
             icon: const Icon(Icons.send_rounded, size: 17),
             label: Text(
-              'ابعت التطبيق لأكتر من أب كاهن (جروب آباء الكنيسة)',
+              'ابعت التطبيق لآباء الكنيسة (جروب الآباء)',
               style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold),
             ),
           ),
@@ -2548,13 +2117,13 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
     );
   }
 
-  Widget _buildProfileFormCard(AppPalette p, PriestProfile? existing, bool isNeedsInfo) {
+  Widget _buildProfileFormCard(AppPalette p, PriestProfile? existing) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: p.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: isNeedsInfo ? p.gold : p.goldBorder, width: 1.2),
+        border: Border.all(color: p.goldBorder, width: 1.2),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2570,11 +2139,11 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                     Text(
                       existing == null
                           ? 'تجهيز بطاقة قدسك وكود الاعتراف'
-                          : (isNeedsInfo ? 'مطلوب استكمال بيانات قدسك' : 'تعديل بيانات قدسك'),
+                          : 'تعديل بيانات قدسك',
                       style: GoogleFonts.amiri(fontSize: 22, fontWeight: FontWeight.bold, color: p.ink),
                     ),
                     Text(
-                      'بمجرد الحفظ يُرسل طلب التوثيق للكنيسة، ويمكن التفعيل الفوري بكود تزكية (KN-XXXX) من أب كاهن موثّق.',
+                      'بمجرد الحفظ يتجهّز كود أولاد الاعتراف وكارت الـ QR فوراً بدون أي انتظار.',
                       style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
                     ),
                   ],
@@ -2582,21 +2151,6 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
               ),
             ],
           ),
-          if (isNeedsInfo && (existing?.adminFeedback.isNotEmpty ?? false)) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: p.goldSoft,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: p.goldBorder),
-              ),
-              child: Text(
-                'ملاحظة المراجعة: ${existing!.adminFeedback}',
-                style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold, color: p.ink),
-              ),
-            ),
-          ],
           const SizedBox(height: 14),
           Row(
             children: ['القس', 'القمص'].map((prefix) {
@@ -2655,7 +2209,7 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                   )
                 : const Icon(Icons.check_circle_outline_rounded, size: 19),
             label: Text(
-              existing == null ? 'حفظ وإرسال طلب التوثيق الكنسي' : 'حفظ التعديلات',
+              existing == null ? 'حفظ وتجهيز كود أولاد الاعتراف فوراً' : 'حفظ التعديلات',
               style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 14),
             ),
           ),

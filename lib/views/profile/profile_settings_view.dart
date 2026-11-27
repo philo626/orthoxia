@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import '../../core/services/confession_service.dart';
 import '../../core/services/firebase_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/patron_saint_service.dart';
@@ -11,7 +10,6 @@ import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/saint_icon_avatar.dart';
 import '../../providers/theme_provider.dart';
-import '../confession/admin_priest_review_view.dart';
 import '../confession/fathers_directory_view.dart';
 import '../confession/my_father_schedule_view.dart';
 import '../conscience/conscience_exam_view.dart';
@@ -32,21 +30,6 @@ class ProfileSettingsView extends StatefulWidget {
 class _ProfileSettingsViewState extends State<ProfileSettingsView> {
   final StorageService _storage = StorageService();
   final FirebaseService _firebase = FirebaseService();
-  final ConfessionService _confession = ConfessionService();
-  bool _isAdminVerifier = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkAdminStatus();
-  }
-
-  Future<void> _checkAdminStatus() async {
-    final ok = await _confession.isCurrentUserAdmin();
-    if (mounted && ok) {
-      setState(() => _isAdminVerifier = true);
-    }
-  }
 
   void _guardPersonalSection(String title, Widget destination) {
     final p = context.palette;
@@ -982,31 +965,6 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
                           );
                         },
                       ),
-                      if (_isAdminVerifier) ...[
-                        Divider(color: p.border, height: 1),
-                        ListTile(
-                          leading: Icon(Icons.verified_rounded, color: p.sage),
-                          title: Text(
-                            'مراجعة وتفعيل صفة الآباء الكهنة (المسؤول)',
-                            style: GoogleFonts.cairo(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: p.sage,
-                            ),
-                          ),
-                          subtitle: Text(
-                            'اعتماد طلبات توثيق الكهنة في الإيبارشيات',
-                            style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkMuted),
-                          ),
-                          trailing: Icon(Icons.chevron_left_rounded, color: p.sage),
-                          onTap: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const AdminPriestReviewView(),
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),

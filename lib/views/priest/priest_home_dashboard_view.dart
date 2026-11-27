@@ -353,7 +353,7 @@ class _PriestHomeDashboardViewState extends State<PriestHomeDashboardView> {
                     final displayCode = (prof?.privateCode.isNotEmpty ?? false)
                         ? prof!.privateCode
                         : _localCode;
-                    final isVerified = prof?.isVerifiedPublic ?? false;
+                    final hasActiveProfile = prof != null;
 
                     return Container(
                       padding: const EdgeInsets.all(15),
@@ -392,12 +392,12 @@ class _PriestHomeDashboardViewState extends State<PriestHomeDashboardView> {
                                           ),
                                         ),
                                         const SizedBox(width: 6),
-                                        if (isVerified)
-                                          Icon(Icons.verified_rounded, size: 16, color: p.sage),
+                                        if (hasActiveProfile)
+                                          Icon(Icons.lock_outline_rounded, size: 15, color: p.sage),
                                       ],
                                     ),
                                     Text(
-                                      'يبعته قدسك لأولاده فيدخلوا به على مواعيدك فوراً',
+                                      'خاص بأولادك فقط — مخفي عن الغرباء ويعمل فوراً',
                                       style: GoogleFonts.cairo(fontSize: 11, color: p.inkMuted),
                                     ),
                                   ],

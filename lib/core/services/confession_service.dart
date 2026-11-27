@@ -200,25 +200,23 @@ class ConfessionService {
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
-      // Publish private lookup card under priest_codes/{code} ONLY once church-approved!
-      if (nextStatus == 'approved') {
-        try {
-          await db.collection('priest_codes').doc(privateCode).set({
-            'code': privateCode,
-            'priestUid': uid,
-            'titlePrefix': safePrefix,
-            'displayName': safeName,
-            'fullDisplayName': fullDisplay,
-            'church': safeChurch,
-            'diocese': safeDiocese,
-            'updatedAt': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true));
-        } catch (e) {
-          if (kDebugMode) debugPrint('priest_codes sync warning: $e');
-        }
+      // Publish private lookup card under priest_codes/{code} IMMEDIATELY (Private-Code-Only model; NO public directory!)
+      try {
+        await db.collection('priest_codes').doc(privateCode).set({
+          'code': privateCode,
+          'priestUid': uid,
+          'titlePrefix': safePrefix,
+          'displayName': safeName,
+          'fullDisplayName': fullDisplay,
+          'church': safeChurch,
+          'diocese': safeDiocese,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (e) {
+        if (kDebugMode) debugPrint('priest_codes sync warning: $e');
       }
 
-      // Sync non-sensitive role marker to user profile (UI routing preference only; grants zero server permissions)
+      // Sync non-sensitive role marker to user profile (UI routing preference only; zero confession notes!)
       try {
         await db.collection('users').doc(uid).set({
           'displayName': fullDisplay,
@@ -230,9 +228,7 @@ class ConfessionService {
 
       return (
         true,
-        nextStatus == 'approved'
-            ? 'تم حفظ وتحديث بيانات قدسك بنجاح ✓'
-            : 'تم حفظ بيانات قدسك بنجاح! لتفعيل كود أولاد الاعتراف ($privateCode) ونشر المواعيد، يُرجى إدخال كود التزكية (KN-XXXX) من أب كاهن موثّق أو انتظار التفعيل من الكنيسة.'
+        'تم حفظ بيانات قدسك وتفعيل كود أولاد الاعتراف ($privateCode) بنجاح ✓ — يمكنك مشاركته ونشر مواعيد الاعتراف فوراً.'
       );
     } catch (e) {
       if (kDebugMode) debugPrint('submitOrUpdatePriestVerification err: $e');
@@ -473,12 +469,11 @@ class ConfessionService {
     }
   }
 
-  /// Publishes/updates `priest_codes/{code}` ONLY for church-approved priests.
-  /// Safe to call idempotently when an admin activates a priest remotely.
+  /// Ensures `priest_codes/{code}` is published & synced for the signed-in priest.
   Future<void> syncApprovedPrivateCode(PriestProfile profile) async {
     final db = _db;
     final uid = currentUid;
-    if (db == null || uid == null || !profile.isVerifiedPublic || profile.priestUid != uid) {
+    if (db == null || uid == null || profile.priestUid != uid) {
       return;
     }
     final code = profile.privateCode.isNotEmpty
@@ -645,12 +640,6 @@ class ConfessionService {
     if (db == null || uid == null) {
       return (false, 'من فضلك سجّل دخول واتأكد من النت الأول.');
     }
-    if (!priest.isVerifiedPublic) {
-      return (
-        false,
-        'لا يمكن نشر مواعيد الاعتراف قبل تفعيل حساب قدسك من الكنيسة أو عبر كود التزكية (KN-XXXX).',
-      );
-    }
 
     final weeks = repeatWeeks.clamp(1, 4);
     final safeStart = SecurityGuardService.sanitizeText(startTimeAr, maxLength: 40, allowNewlines: false);
@@ -691,9 +680,7 @@ class ConfessionService {
       }
       return (
         true,
-        priest.isVerifiedPublic
-            ? 'اتنشر الميعاد بنجاح لأولاد قدسك.'
-            : 'اتنشر الميعاد بنجاح لأولاد قدسك المرتبطين بكود (${priest.privateCode}).'
+        'اتنشر الميعاد بنجاح لأولاد قدسك المرتبطين بكود (${priest.privateCode}) ✓'
       );
     } catch (e) {
       if (kDebugMode) debugPrint('publishConfessionSession err: $e');

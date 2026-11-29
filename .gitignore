@@ -61,6 +61,7 @@ GoogleService-Info.plist
 *.aab
 .tmp/
 
-# Widget Preview & local agent helpers
+# Widget Preview & local agent/firebase helpers
 .widget_preview/
 .agents/
+.firebase/

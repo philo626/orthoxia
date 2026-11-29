@@ -99,7 +99,7 @@ void main() {
       expect(easter2026.day, 12);
 
       final movable = CopticCalendarService.getMovableFeastsForYear(2026);
-      expect(movable.length, 8);
+      expect(movable.length, greaterThanOrEqualTo(20));
       expect(CopticCalendarService.copticMonths.length, 13);
 
       // Verify CopticFastService & AiTheologyService markdown cleaner

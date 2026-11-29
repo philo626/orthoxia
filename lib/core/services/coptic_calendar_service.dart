@@ -47,10 +47,17 @@ class CopticCalendarService {
   /// automatically advance to the next liturgical day.
   static bool isAfterVespers([DateTime? now]) => (now ?? DateTime.now()).hour >= 17;
 
+  static bool isGregorianLeapYear(int year) =>
+      (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
+
+  /// A Coptic year Y is a leap year (6 days in Nasie) when Y % 4 == 3.
+  static bool isCopticLeapYear(int copticYear) => copticYear % 4 == 3;
+
   static DateTime effectiveLiturgicalDate([DateTime? now]) {
     final dt = now ?? DateTime.now();
-    final base = DateTime(dt.year, dt.month, dt.day);
-    return dt.hour >= 17 ? base.add(const Duration(days: 1)) : base;
+    final baseUtc = DateTime.utc(dt.year, dt.month, dt.day);
+    final shifted = dt.hour >= 17 ? baseUtc.add(const Duration(days: 1)) : baseUtc;
+    return DateTime(shifted.year, shifted.month, shifted.day);
   }
 
   /// Returns today's active Coptic liturgical date (automatically advances at 5:00 PM Vespers).
@@ -170,23 +177,23 @@ class CopticCalendarService {
 
   static CopticDate fromGregorian(DateTime date) {
     final gYear = date.year;
-    final isNextGregorianLeap = ((gYear + 1) % 4 == 0 && (gYear + 1) % 100 != 0) || ((gYear + 1) % 400 == 0);
-    final newYearDay = isNextGregorianLeap ? 12 : 11;
-    final copticNewYear = DateTime(gYear, 9, newYearDay);
+    final targetUtc = DateTime.utc(gYear, date.month, date.day);
+    final newYearDay = isGregorianLeapYear(gYear + 1) ? 12 : 11;
+    final copticNewYearUtc = DateTime.utc(gYear, 9, newYearDay);
 
     int copticYear;
-    DateTime startOfCopticYear;
+    DateTime startOfCopticYearUtc;
 
-    if (!date.isBefore(copticNewYear)) {
+    if (!targetUtc.isBefore(copticNewYearUtc)) {
       copticYear = gYear - 283;
-      startOfCopticYear = copticNewYear;
+      startOfCopticYearUtc = copticNewYearUtc;
     } else {
       copticYear = gYear - 284;
-      final isCurrentGregorianLeap = (gYear % 4 == 0 && gYear % 100 != 0) || (gYear % 400 == 0);
-      startOfCopticYear = DateTime(gYear - 1, 9, isCurrentGregorianLeap ? 12 : 11);
+      startOfCopticYearUtc =
+          DateTime.utc(gYear - 1, 9, isGregorianLeapYear(gYear) ? 12 : 11);
     }
 
-    final diffDays = date.difference(startOfCopticYear).inDays;
+    final diffDays = targetUtc.difference(startOfCopticYearUtc).inDays;
     final cMonth = (diffDays ~/ 30) + 1;
     final cDay = (diffDays % 30) + 1;
 
@@ -198,25 +205,193 @@ class CopticCalendarService {
       month: safeMonth,
       year: copticYear,
       monthName: monthName,
-      seasonName: getSeasonName(safeMonth, cDay),
-      fastingNote: getFastingNote(safeMonth, cDay, date.weekday),
+      seasonName: getSeasonNameForDate(date, safeMonth, cDay),
+      fastingNote: getFastingNoteForDate(date, safeMonth, cDay),
     );
+  }
+
+  /// Converts a Coptic (copticYear, copticMonth, copticDay) to its exact Gregorian DateTime.
+  static DateTime fromCopticYear(int copticYear, int copticMonth, int copticDay) {
+    final startGregYear = copticYear + 283;
+    final newYearDay = isGregorianLeapYear(startGregYear + 1) ? 12 : 11;
+    final startUtc = DateTime.utc(startGregYear, 9, newYearDay);
+    final safeMonth = copticMonth.clamp(1, 13);
+    final maxDay = safeMonth == 13 ? (isCopticLeapYear(copticYear) ? 6 : 5) : 30;
+    final safeDay = copticDay.clamp(1, maxDay);
+    final offsetDays = (safeMonth - 1) * 30 + (safeDay - 1);
+    final resUtc = startUtc.add(Duration(days: offsetDays));
+    return DateTime(resUtc.year, resUtc.month, resUtc.day);
+  }
+
+  /// Finds the exact Gregorian date of (copticMonth, copticDay) inside `gregorianYear`,
+  /// automatically handling leap-year shifts (e.g. Epiphany 11 Toba = Jan 20 in leap years).
+  static DateTime copticDayInGregorianYear(
+      int copticMonth, int copticDay, int gregorianYear) {
+    final candidate1 = fromCopticYear(gregorianYear - 284, copticMonth, copticDay);
+    if (candidate1.year == gregorianYear) return candidate1;
+    return fromCopticYear(gregorianYear - 283, copticMonth, copticDay);
+  }
+
+  /// Returns the next upcoming Gregorian occurrence (today or later) of a Coptic (month, day).
+  static DateTime nextGregorianOccurrence(int copticMonth, int copticDay,
+      [DateTime? from]) {
+    final now = from ?? DateTime.now();
+    final todayUtc = DateTime.utc(now.year, now.month, now.day);
+    for (int y = now.year; y <= now.year + 5; y++) {
+      final cand = copticDayInGregorianYear(copticMonth, copticDay, y);
+      final check = fromGregorian(cand);
+      if (copticMonth == 13 && copticDay == 6 && check.day != 6) continue;
+      final candUtc = DateTime.utc(cand.year, cand.month, cand.day);
+      if (!candUtc.isBefore(todayUtc)) return cand;
+    }
+    return copticDayInGregorianYear(copticMonth, copticDay, now.year + 1);
+  }
+
+  /// Official Coptic Orthodox Paramon dates before Nativity or Epiphany:
+  /// - Feast on Tue/Wed/Thu/Fri/Sat -> 1 day Paramon
+  /// - Feast on Sunday -> 2 days Paramon (Friday & Saturday)
+  /// - Feast on Monday -> 3 days Paramon (Friday, Saturday & Sunday)
+  static List<DateTime> computeParamonDates(DateTime feastDate) {
+    final feastUtc = DateTime.utc(feastDate.year, feastDate.month, feastDate.day);
+    final int count;
+    if (feastUtc.weekday == DateTime.monday) {
+      count = 3;
+    } else if (feastUtc.weekday == DateTime.sunday) {
+      count = 2;
+    } else {
+      count = 1;
+    }
+    return [
+      for (int i = count; i >= 1; i--)
+        () {
+          final d = feastUtc.subtract(Duration(days: i));
+          return DateTime(d.year, d.month, d.day);
+        }(),
+    ];
+  }
+
+  /// Exact Computus-aware Coptic liturgical season name for any Gregorian date.
+  static String getSeasonNameForDate(DateTime date, int month, int day) {
+    final targetUtc = DateTime.utc(date.year, date.month, date.day);
+    final easter = computeOrthodoxEaster(date.year);
+    final easterUtc = DateTime.utc(easter.year, easter.month, easter.day);
+
+    final jonahStartUtc = easterUtc.subtract(const Duration(days: 69));
+    final jonahPassoverUtc = easterUtc.subtract(const Duration(days: 66));
+    final greatLentStartUtc = easterUtc.subtract(const Duration(days: 55));
+    final palmSundayUtc = easterUtc.subtract(const Duration(days: 7));
+    final pentecostUtc = easterUtc.add(const Duration(days: 49));
+    final apostlesFastStartUtc = easterUtc.add(const Duration(days: 50));
+    final apostlesFeast = copticDayInGregorianYear(11, 5, date.year);
+    final apostlesFeastUtc =
+        DateTime.utc(apostlesFeast.year, apostlesFeast.month, apostlesFeast.day);
+
+    if (!targetUtc.isBefore(jonahStartUtc) &&
+        !targetUtc.isAfter(jonahPassoverUtc)) {
+      return targetUtc == jonahPassoverUtc
+          ? 'فصح يونان النبي'
+          : 'صوم نينوى (يونان النبي)';
+    }
+    if (!targetUtc.isBefore(greatLentStartUtc) && targetUtc.isBefore(palmSundayUtc)) {
+      return 'الصوم الأربعيني المقدس (الصوم الكبير)';
+    }
+    if (!targetUtc.isBefore(palmSundayUtc) && targetUtc.isBefore(easterUtc)) {
+      return targetUtc == palmSundayUtc
+          ? 'أحد الشعانين وبداية البصخة المقدسة'
+          : 'أسبوع البصخة المقدسة (أسبوع الآلام)';
+    }
+    if (!targetUtc.isBefore(easterUtc) && !targetUtc.isAfter(pentecostUtc)) {
+      return targetUtc == easterUtc
+          ? 'عيد القيامة المجيد (الخماسين المقدسة)'
+          : (targetUtc == pentecostUtc
+              ? 'عيد العنصرة (حلول الروح القدس)'
+              : 'أيام الخماسين المقدسة المفرحة');
+    }
+    if (!targetUtc.isBefore(apostlesFastStartUtc) &&
+        targetUtc.isBefore(apostlesFeastUtc)) {
+      return 'فترة صوم الآباء الرسل';
+    }
+    if (targetUtc == apostlesFeastUtc) {
+      return 'عيد الآباء الرسل (بطرس وبولس)';
+    }
+
+    return getSeasonName(month, day);
+  }
+
+  /// Exact Computus & Paramon-aware fasting note for any Gregorian date.
+  static String getFastingNoteForDate(DateTime date, int month, int day) {
+    final targetUtc = DateTime.utc(date.year, date.month, date.day);
+    final easter = computeOrthodoxEaster(date.year);
+    final easterUtc = DateTime.utc(easter.year, easter.month, easter.day);
+
+    final nativityFeast = DateTime(date.year, 1, 7);
+    final epiphanyFeast = copticDayInGregorianYear(5, 11, date.year);
+    final isNativity = (date.month == 1 && date.day == 7) ||
+        (isGregorianLeapYear(date.year) && date.month == 1 && date.day == 8);
+    if (isNativity) return 'عيد الميلاد المجيد (لا صوم اليوم)';
+    if (date.month == epiphanyFeast.month && date.day == epiphanyFeast.day) {
+      return 'عيد الغطاس المجيد (لا صوم اليوم)';
+    }
+
+    final natParamon = computeParamonDates(nativityFeast);
+    if (natParamon.any((d) => d.month == date.month && d.day == date.day)) {
+      return 'برامون عيد الميلاد (صوم درجة أولى بدون سمك)';
+    }
+    final epiParamon = computeParamonDates(epiphanyFeast);
+    if (epiParamon.any((d) => d.month == date.month && d.day == date.day)) {
+      return 'برامون عيد الغطاس (صوم درجة أولى بدون سمك)';
+    }
+
+    final jonahStartUtc = easterUtc.subtract(const Duration(days: 69));
+    final jonahEndUtc = easterUtc.subtract(const Duration(days: 67));
+    if (!targetUtc.isBefore(jonahStartUtc) && !targetUtc.isAfter(jonahEndUtc)) {
+      return 'صوم نينوى (يونان النبي) — بدون سمك';
+    }
+
+    final greatLentStartUtc = easterUtc.subtract(const Duration(days: 55));
+    if (!targetUtc.isBefore(greatLentStartUtc) && targetUtc.isBefore(easterUtc)) {
+      final rem = easterUtc.difference(targetUtc).inDays;
+      return rem <= 6
+          ? 'صوم أسبوع البصخة المقدسة (بدون سمك)'
+          : 'الصوم الكبير المقدس (صوم نباتي بدون سمك)';
+    }
+
+    final pentecostUtc = easterUtc.add(const Duration(days: 49));
+    if (!targetUtc.isBefore(easterUtc) && !targetUtc.isAfter(pentecostUtc)) {
+      return 'أيام الخماسين المقدسة (فرح بالقيامة — لا صوم)';
+    }
+
+    final apostlesFastStartUtc = easterUtc.add(const Duration(days: 50));
+    final apostlesFeast = copticDayInGregorianYear(11, 5, date.year);
+    final apostlesFeastUtc =
+        DateTime.utc(apostlesFeast.year, apostlesFeast.month, apostlesFeast.day);
+    if (!targetUtc.isBefore(apostlesFastStartUtc) &&
+        targetUtc.isBefore(apostlesFeastUtc)) {
+      return 'صوم الآباء الرسل الأطهار';
+    }
+
+    return getFastingNote(month, day, targetUtc.weekday);
   }
 
   static String getSeasonName(int month, int day) {
     if (month == 1 && day <= 16) return 'فترة النيروز وعيد الشهداء';
     if (month == 1 && day >= 17 && day <= 19) return 'عيد الصليب المجيد';
     if (month == 3 && day >= 16) return 'صوم الميلاد المجيد';
+    if (month == 4 && day == 29) return 'عيد الميلاد المجيد';
     if (month == 4) return 'الشهر المريمي (تسبحة كيهك "٧ و٤")';
+    if (month == 5 && day == 11) return 'عيد الغطاس المجيد (الظهور الإلهي)';
     if (month == 5 && day <= 13) return 'فترة أعياد الميلاد والغطاس وعرس قانا الجليل';
-    if (month == 7 || month == 8) return 'رحلة الصوم الكبير والقيامة';
-    if (month == 9) return 'فترة الخماسين المقدسة';
-    if (month == 10 || (month == 11 && day <= 5)) return 'فترة صوم الآباء الرسل';
-    if (month == 12 && day <= 16) return 'صوم وإعلان صعود جسد السيدة العذراء';
+    if (month == 7 && day == 10) return 'عيد الصليب المجيد';
+    if (month == 7 && day == 29) return 'عيد البشارة المجيد';
+    if (month == 11 && day == 5) return 'عيد الآباء الرسل (بطرس وبولس)';
+    if (month == 12 && day <= 15) return 'صوم السيدة العذراء مريم';
+    if (month == 12 && day == 16) return 'عيد إعلان صعود جسد السيدة العذراء';
     return 'الطقس السنوي المعتاد';
   }
 
   static String getFastingNote(int month, int day, int weekday) {
+    if (month == 4 && day == 29) return 'عيد الميلاد المجيد (لا صوم اليوم)';
+    if (month == 5 && day == 11) return 'عيد الغطاس المجيد (لا صوم اليوم)';
     if ((month == 3 && day >= 16) || (month == 4 && day <= 28)) {
       return 'صوم الميلاد المجيد';
     }
@@ -430,7 +605,8 @@ class CopticCalendarService {
     return results;
   }
 
-  /// Exact Orthodox Alexandrian Computus for Coptic Resurrection Sunday (عيد القيامة المجيد)
+  /// Exact Orthodox Alexandrian Computus for Coptic Resurrection Sunday (عيد القيامة المجيد).
+  /// Uses UTC arithmetic to guarantee zero Egypt/global Daylight Saving Time off-by-one errors.
   static DateTime computeOrthodoxEaster(int gregorianYear) {
     final a = gregorianYear % 4;
     final b = gregorianYear % 7;
@@ -439,55 +615,216 @@ class CopticCalendarService {
     final e = (2 * a + 4 * b - d + 34) % 7;
     final month = ((d + e + 114) ~/ 31); // Julian month (3=March, 4=April)
     final day = ((d + e + 114) % 31) + 1; // Julian day
-    // Convert Julian to Gregorian (+13 days for 1900-2099)
-    return DateTime(gregorianYear, month, day).add(const Duration(days: 13));
+    final century = gregorianYear ~/ 100;
+    final julianOffset = century - (century ~/ 4) - 2; // 13 days for 1900-2099
+    final easterUtc =
+        DateTime.utc(gregorianYear, month, day).add(Duration(days: julianOffset));
+    return DateTime(easterUtc.year, easterUtc.month, easterUtc.day);
   }
 
-  /// Calculates all major Coptic Orthodox Movable Feasts & Fasts automatically for any year!
+  /// Calculates the exact duration (in days) of the Apostles' Fast for a given Gregorian year.
+  /// Always between 15 and 49 days depending on the date of Orthodox Easter.
+  static int apostlesFastDurationForYear(int year) {
+    final easter = computeOrthodoxEaster(year);
+    final startUtc =
+        DateTime.utc(easter.year, easter.month, easter.day).add(const Duration(days: 50));
+    final feast = copticDayInGregorianYear(11, 5, year);
+    final feastUtc = DateTime.utc(feast.year, feast.month, feast.day);
+    return feastUtc.difference(startUtc).inDays;
+  }
+
+  static DateTime _shiftDays(DateTime base, int days) {
+    final u = DateTime.utc(base.year, base.month, base.day).add(Duration(days: days));
+    return DateTime(u.year, u.month, u.day);
+  }
+
+  static String _formatParamonNote(List<DateTime> dates) {
+    if (dates.length == 1) {
+      return 'يوم واحد (${dates.first.day} يناير) • صوم درجة أولى بدون سمك';
+    }
+    return '${dates.length} أيام (من ${dates.first.day} إلى ${dates.last.day} يناير) • صوم درجة أولى بدون سمك';
+  }
+
+  /// Calculates ALL canonical Coptic Orthodox Movable & Annual Feasts & Fasts for any year,
+  /// sorted chronologically with exact Paramon rules, leap-year adjustments, Holy Week
+  /// Annunciation rule, and exact Apostles' Fast duration!
   static List<Map<String, dynamic>> getMovableFeastsForYear(int year) {
     final easter = computeOrthodoxEaster(year);
-    return [
+    final isLeap = isGregorianLeapYear(year);
+    final nativity = DateTime(year, 1, 7);
+    final nativityParamon = computeParamonDates(nativity);
+    final epiphany = copticDayInGregorianYear(5, 11, year);
+    final epiphanyParamon = computeParamonDates(epiphany);
+    final annunciation = copticDayInGregorianYear(7, 29, year);
+    final lazarusSat = _shiftDays(easter, -8);
+    final annunciationInHolyWeek =
+        !DateTime.utc(annunciation.year, annunciation.month, annunciation.day)
+                .isBefore(DateTime.utc(lazarusSat.year, lazarusSat.month, lazarusSat.day)) &&
+            !DateTime.utc(annunciation.year, annunciation.month, annunciation.day)
+                .isAfter(DateTime.utc(easter.year, easter.month, easter.day));
+    final apostlesDays = apostlesFastDurationForYear(year);
+    final apostlesFeast = copticDayInGregorianYear(11, 5, year);
+    final virginFastStart = copticDayInGregorianYear(12, 1, year);
+    final virginFeast = copticDayInGregorianYear(12, 16, year);
+    final nayrouz = copticDayInGregorianYear(1, 1, year);
+    final crossFeast = copticDayInGregorianYear(1, 17, year);
+    final nativityFastStart = copticDayInGregorianYear(3, 16, year);
+
+    final items = <Map<String, dynamic>>[
       {
-        'name': 'بداية صوم يونان (نينوى)',
-        'date': easter.subtract(const Duration(days: 69)),
+        'name': 'برامون عيد الميلاد المجيد',
+        'date': nativityParamon.first,
         'type': 'fast',
+        'note': _formatParamonNote(nativityParamon),
+      },
+      {
+        'name': 'عيد الميلاد المجيد',
+        'date': nativity,
+        'type': 'major_feast',
+        'note': isLeap
+            ? '٢٨ و٢٩ كيهك (سنة كبيسة) • لا يُصام حتى لو وافق أربعاء أو جمعة'
+            : '٢٩ كيهك • عيد سيدي كبير لا يُصام حتى لو وافق أربعاء أو جمعة',
+      },
+      {
+        'name': 'برامون عيد الغطاس المجيد',
+        'date': epiphanyParamon.first,
+        'type': 'fast',
+        'note': _formatParamonNote(epiphanyParamon),
+      },
+      {
+        'name': 'عيد الغطاس المجيد (الظهور الإلهي)',
+        'date': epiphany,
+        'type': 'major_feast',
+        'note': isLeap
+            ? '١١ طوبة (٢٠ يناير في السنة الكبيسة) • صلاة اللقان ولا يُصام مطلقاً'
+            : '١١ طوبة • صلاة اللقان ولا يُصام حتى لو وافق أربعاء أو جمعة',
+      },
+      {
+        'name': 'بداية صوم نينوى (يونان النبي — ٣ أيام)',
+        'date': _shiftDays(easter, -69),
+        'type': 'fast',
+        'note': 'الإثنين والثلاثاء والأربعاء • صوم درجة أولى بدون سمك',
+      },
+      {
+        'name': 'فصح يونان النبي',
+        'date': _shiftDays(easter, -66),
+        'type': 'feast',
+        'note': 'الخميس التالي لصوم نينوى',
       },
       {
         'name': 'بداية الصوم الكبير المقدس (٥٥ يوماً)',
-        'date': easter.subtract(const Duration(days: 55)),
+        'date': _shiftDays(easter, -55),
         'type': 'fast',
+        'note': 'أسبوع الاستعداد + ٤٠ يوماً + أسبوع الآلام • درجة أولى بدون سمك',
+      },
+      {
+        'name': 'عيد البشارة المجيد (٢٩ برمهات)',
+        'date': annunciation,
+        'type': annunciationInHolyWeek ? 'fast' : 'major_feast',
+        'note': annunciationInHolyWeek
+            ? 'ملاحظة طقسية: لا يُحتفل به هذا العام لوقوعه بين سبت لعازر وعيد القيامة (أسبوع الآلام)'
+            : 'عيد سيدي كبير (رأس الأعياد) • طقس فرايحي مع الالتزام بالصوم الكبير بدون سمك',
+      },
+      {
+        'name': 'سبت لعازر',
+        'date': lazarusSat,
+        'type': 'feast',
+        'note': 'نهاية الصوم الأربعيني المقدس وبداية أسبوع البصخة مساءً',
       },
       {
         'name': 'أحد الشعانين (دخول السيد المسيح أورشليم)',
-        'date': easter.subtract(const Duration(days: 7)),
+        'date': _shiftDays(easter, -7),
+        'type': 'major_feast',
+        'note': 'عيد سيدي كبير • طقس شعانيني فرايحي ثم تبدأ البصخة المقدسة مساءً',
+      },
+      {
+        'name': 'خميس العهد الكبير',
+        'date': _shiftDays(easter, -3),
         'type': 'feast',
+        'note': 'عيد سيدي صغير • صلاة اللقان وتأسيس سر الإفخارستيا',
       },
       {
         'name': 'الجمعة العظيمة المقدسة',
-        'date': easter.subtract(const Duration(days: 2)),
+        'date': _shiftDays(easter, -2),
         'type': 'fast',
+        'note': 'أقدس أيام أسبوع الآلام • صوم انقطاعي كامل حتى المساء',
+      },
+      {
+        'name': 'سبت الفرح (سبت النور / أبو غالمسيس)',
+        'date': _shiftDays(easter, -1),
+        'type': 'fast',
+        'note': 'سفر الرؤيا بالكامل وترقب بهجة القيامة المجيدة',
       },
       {
         'name': 'عيد القيامة المجيد (إخرستوس أنستي)',
         'date': easter,
         'type': 'major_feast',
+        'note': 'عيد الأعياد وبداية الخماسين المقدسة (٥٠ يوماً فرح بدون صوم)',
+      },
+      {
+        'name': 'أحد توما (أحد التجديد)',
+        'date': _shiftDays(easter, 7),
+        'type': 'feast',
+        'note': 'عيد سيدي صغير • ثامن أيام القيامة المجيدة',
       },
       {
         'name': 'عيد الصعود المجيد',
-        'date': easter.add(const Duration(days: 39)),
-        'type': 'feast',
+        'date': _shiftDays(easter, 39),
+        'type': 'major_feast',
+        'note': 'عيد سيدي كبير • اليوم الأربعون للقيامة المجيدة',
       },
       {
         'name': 'عيد العنصرة (حلول الروح القدس)',
-        'date': easter.add(const Duration(days: 49)),
+        'date': _shiftDays(easter, 49),
         'type': 'major_feast',
+        'note': 'عيد سيدي كبير • صلاة السجدة وختام الخماسين المقدسة',
       },
       {
-        'name': 'بداية صوم الآباء الرسل',
-        'date': easter.add(const Duration(days: 50)),
+        'name': 'بداية صوم الآباء الرسل الأطهار',
+        'date': _shiftDays(easter, 50),
         'type': 'fast',
+        'note': 'مدته هذا العام $apostlesDays يوماً (درجة ثانية — بالسمك عدا الأربعاء والجمعة)',
+      },
+      {
+        'name': 'عيد الآباء الرسل (بطرس وبولس)',
+        'date': apostlesFeast,
+        'type': 'feast',
+        'note': '٥ أبيب • صلاة اللقان وختام صوم الآباء الرسل',
+      },
+      {
+        'name': 'بداية صوم السيدة العذراء مريم (١٥ يوماً)',
+        'date': virginFastStart,
+        'type': 'fast',
+        'note': '١ مسرى • صوم درجة ثانية (يُسمح بالسمك عدا الأربعاء والجمعة)',
+      },
+      {
+        'name': 'عيد صعود جسد السيدة العذراء',
+        'date': virginFeast,
+        'type': 'feast',
+        'note': '١٦ مسرى • ختام صوم ونهضة العذراء مريم',
+      },
+      {
+        'name': 'عيد النيروز (رأس السنة القبطية)',
+        'date': nayrouz,
+        'type': 'feast',
+        'note': '١ توت • بداية سنة ${year - 283} للشهداء (طقس فرايحي حتى ١٦ توت)',
+      },
+      {
+        'name': 'عيد الصليب المجيد (١٧ توت)',
+        'date': crossFeast,
+        'type': 'feast',
+        'note': '١٧ توت • ٣ أيام بالطقس الشعانيني الفرايحي',
+      },
+      {
+        'name': 'بداية صوم الميلاد المجيد (٤٣ يوماً)',
+        'date': nativityFastStart,
+        'type': 'fast',
+        'note': '١٦ هاتور • ٤٠ يوماً + ٣ أيام جبل المقطم (درجة ثانية بالسمك عدا الأربعاء والجمعة)',
       },
     ];
+
+    items.sort((a, b) => (a['date'] as DateTime).compareTo(b['date'] as DateTime));
+    return items;
   }
 
   /// Searches all saints across the entire year

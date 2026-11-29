@@ -80,6 +80,15 @@ class StorageService {
     await _prefs?.setString('patron_saint_id', saintId);
   }
 
+  // User Gregorian Birthday (for «اتولدت إمتى؟ — قديسين يوم ميلادك القبطي», 100% local)
+  String getUserBirthDateIso() {
+    return _prefs?.getString('user_birth_date_iso_v1') ?? '';
+  }
+
+  Future<void> setUserBirthDateIso(String isoDate) async {
+    await _prefs?.setString('user_birth_date_iso_v1', isoDate.trim());
+  }
+
   // Account Role ('member' = فرد من الشعب, 'priest' = أب كاهن)
   String getUserRole() => _prefs?.getString('user_role_v1') ?? 'member';
   bool isPriestRole() => getUserRole() == 'priest';

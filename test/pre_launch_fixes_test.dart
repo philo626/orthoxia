@@ -2,10 +2,15 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:orthodox_app/core/services/coptic_calendar_service.dart';
+import 'package:orthodox_app/core/services/coptic_fast_service.dart';
 import 'package:orthodox_app/core/services/fcm_push_service.dart';
 import 'package:orthodox_app/core/services/firebase_service.dart';
+import 'package:orthodox_app/core/services/patron_saint_service.dart';
 import 'package:orthodox_app/core/services/response_learning_service.dart';
 import 'package:orthodox_app/core/services/storage_service.dart';
+import 'package:orthodox_app/views/synaxarium/coptic_birthday_saints_view.dart';
 import 'package:orthodox_app/views/treasures/sermons_library_view.dart';
 import 'package:orthodox_app/providers/audio_provider.dart';
 import 'package:orthodox_app/providers/bible_provider.dart';
@@ -20,6 +25,9 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
+
   group('Pre-Launch Fixes Verification', () {
     test('Complete 9-day Holy Week Pascha has zero English leaks and all 22 chapters of Revelation', () {
       final raw = File('assets/data/tasbeha_pascha_complete.json').readAsStringSync();
@@ -180,6 +188,8 @@ void main() {
       await tester.runAsync(() async {
         SharedPreferences.setMockInitialValues({'notification_prompt_shown_v1': true});
         await StorageService().init();
+        await CopticCalendarService.ensureLectionaryLoaded();
+        await PatronSaintService.ensureLoaded();
       });
 
       await tester.pumpWidget(
@@ -212,6 +222,127 @@ void main() {
       expect(find.text('المرشد الآبائي'), findsNothing);
       expect(find.textContaining('جهّزلي خدمة'), findsNothing);
       expect(find.textContaining('أول مرة أزور'), findsNothing);
+    });
+
+    test('Coptic Calendar, Leap Years, Paramon & Fasts rules are 100% canonical', () {
+      // 1. Leap year Coptic date precision (zero DST bugs!)
+      final nasie6 = CopticCalendarService.fromGregorian(DateTime(2023, 9, 11));
+      expect(nasie6.month, 13);
+      expect(nasie6.day, 6);
+      expect(nasie6.year, 1739);
+
+      final nayrouzLeap = CopticCalendarService.fromGregorian(DateTime(2023, 9, 12));
+      expect(nayrouzLeap.month, 1);
+      expect(nayrouzLeap.day, 1);
+      expect(nayrouzLeap.year, 1740);
+
+      final nativityLeap = CopticCalendarService.fromGregorian(DateTime(2024, 1, 7));
+      expect(nativityLeap.month, 4);
+      expect(nativityLeap.day, 28);
+      expect(nativityLeap.year, 1740);
+
+      final epiphanyLeap = CopticCalendarService.copticDayInGregorianYear(5, 11, 2024);
+      expect(epiphanyLeap, DateTime(2024, 1, 20));
+
+      final summerAssumption = CopticCalendarService.fromGregorian(DateTime(2026, 8, 22));
+      expect(summerAssumption.month, 12);
+      expect(summerAssumption.day, 16);
+      expect(summerAssumption.year, 1742);
+
+      // 2. Orthodox Easter Computus across 5 years + Apostles' Fast durations
+      expect(CopticCalendarService.computeOrthodoxEaster(2024), DateTime(2024, 5, 5));
+      expect(CopticCalendarService.computeOrthodoxEaster(2025), DateTime(2025, 4, 20));
+      expect(CopticCalendarService.computeOrthodoxEaster(2026), DateTime(2026, 4, 12));
+      expect(CopticCalendarService.computeOrthodoxEaster(2027), DateTime(2027, 5, 2));
+      expect(CopticCalendarService.computeOrthodoxEaster(2028), DateTime(2028, 4, 16));
+      expect(CopticCalendarService.apostlesFastDurationForYear(2026), 41);
+      expect(CopticCalendarService.apostlesFastDurationForYear(2027), 21);
+
+      // 3. Jan 7, 2026 IS A WEDNESDAY — Christmas MUST NEVER be marked as fasting!
+      final xmas2026Wed = CopticFastService.getTodayFastStatus(DateTime(2026, 1, 7));
+      expect(xmas2026Wed.isFastingToday, isFalse);
+      expect(xmas2026Wed.title, contains('عيد الميلاد'));
+
+      // Leap-year Christmas (Jan 7, 2024 = 28 Kiahk) MUST NEVER be marked as Paramon!
+      final xmas2024Leap = CopticFastService.getTodayFastStatus(DateTime(2024, 1, 7));
+      expect(xmas2024Leap.isFastingToday, isFalse);
+
+      // Christmas 2026 Paramon = 1 day ONLY (Tue Jan 6, NOT Jan 5!)
+      final xmasParamon2026 = CopticFastService.getTodayFastStatus(DateTime(2026, 1, 6));
+      expect(xmasParamon2026.isFastingToday, isTrue);
+      expect(xmasParamon2026.fishAllowed, isFalse);
+      expect(xmasParamon2026.title, contains('برامون عيد الميلاد'));
+
+      final jan5Normal = CopticFastService.getTodayFastStatus(DateTime(2026, 1, 5));
+      expect(jan5Normal.isFastingToday, isTrue);
+      expect(jan5Normal.fishAllowed, isTrue); // Monday normal Nativity fast allows fish
+
+      // Epiphany 2026 is Monday Jan 19 -> 3-day Paramon (Jan 16, 17, 18) without fish!
+      for (final day in [16, 17, 18]) {
+        final epiPar = CopticFastService.getTodayFastStatus(DateTime(2026, 1, day));
+        expect(epiPar.isFastingToday, isTrue);
+        expect(epiPar.fishAllowed, isFalse);
+        expect(epiPar.title, contains('برامون عيد الغطاس'));
+      }
+      final epi2026 = CopticFastService.getTodayFastStatus(DateTime(2026, 1, 19));
+      expect(epi2026.isFastingToday, isFalse);
+      expect(epi2026.title, contains('عيد الغطاس'));
+
+      // Epiphany 2024 (leap year = Jan 20)
+      final epi2024 = CopticFastService.getTodayFastStatus(DateTime(2024, 1, 20));
+      expect(epi2024.isFastingToday, isFalse);
+
+      // Wednesday inside Holy 50 Days (Apr 15, 2026) -> NO fasting & accurate season!
+      final holy50Wed = CopticFastService.getTodayFastStatus(DateTime(2026, 4, 15));
+      expect(holy50Wed.isFastingToday, isFalse);
+      final holy50Coptic = CopticCalendarService.fromGregorian(DateTime(2026, 4, 15));
+      expect(holy50Coptic.seasonName, contains('الخماسين'));
+      expect(holy50Coptic.fastingNote, contains('لا صوم'));
+
+      // Apostles' Fast exact countdown (June 15, 2026 -> July 12, 2026 = 27 days)
+      final apostlesMid = CopticFastService.getTodayFastStatus(DateTime(2026, 6, 15));
+      expect(apostlesMid.isFastingToday, isTrue);
+      expect(apostlesMid.fishAllowed, isTrue);
+      expect(apostlesMid.daysToNextFeast, 27);
+
+      // Annunciation 2026 (Apr 7) falls during Holy Week -> carries liturgical note!
+      final feasts2026 = CopticCalendarService.getMovableFeastsForYear(2026);
+      final ann2026 = feasts2026.firstWhere(
+        (f) => '${f['name']}'.contains('عيد البشارة'),
+      );
+      expect('${ann2026['note']}', contains('أسبوع الآلام'));
+
+      // Canonical 7 Coptic fasts catalog
+      expect(CopticFastService.canonicalCopticFasts.length, 7);
+    });
+
+    testWidgets('CopticBirthdaySaintsView computes exact Coptic birthday and shows matching Synaxarium saints', (tester) async {
+      await tester.runAsync(() async {
+        SharedPreferences.setMockInitialValues({});
+        await StorageService().init();
+        await CopticCalendarService.ensureLectionaryLoaded();
+        await PatronSaintService.ensureLoaded();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: CopticBirthdaySaintsView(
+              initialBirthDate: DateTime(1998, 1, 7),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('اتولدت إمتى؟'), findsOneWidget);
+      // Jan 7, 1998 = 29 Kiahk 1714 AM!
+      expect(find.textContaining('29 كيهك 1714 للشهداء'), findsOneWidget);
+      await tester.drag(find.byType(ListView), const Offset(0, -350));
+      await tester.pump();
+      expect(find.textContaining('قديسين وتذكارات يوم 29 كيهك'), findsOneWidget);
     });
   });
 }

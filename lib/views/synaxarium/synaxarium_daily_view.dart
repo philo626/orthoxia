@@ -8,7 +8,9 @@ import '../../core/services/coptic_calendar_service.dart';
 import '../../core/services/speech_pronunciation_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
+import '../../core/widgets/luxe_widgets.dart';
 import '../../providers/theme_provider.dart';
+import 'coptic_birthday_saints_view.dart';
 
 /// Pure Day-by-Day Coptic Orthodox Synaxarium ("اليوم بيومه").
 /// Automatically displays today's exact liturgical commemorations and rolls over
@@ -58,13 +60,15 @@ class _SynaxariumDailyViewState extends State<SynaxariumDailyView> {
     if (widget.initialMonth != null && widget.initialDay != null) {
       final m = widget.initialMonth!.clamp(1, 13);
       final d = widget.initialDay!.clamp(1, m == 13 ? 6 : 30);
+      final matchedGreg =
+          CopticCalendarService.copticDayInGregorianYear(m, d, now.year);
       _activeDate = CopticDate(
         day: d,
         month: m,
         year: live.year,
         monthName: CopticCalendarService.copticMonths[m - 1],
-        seasonName: CopticCalendarService.getSeasonName(m, d),
-        fastingNote: CopticCalendarService.getFastingNote(m, d, now.weekday),
+        seasonName: CopticCalendarService.getSeasonNameForDate(matchedGreg, m, d),
+        fastingNote: CopticCalendarService.getFastingNoteForDate(matchedGreg, m, d),
       );
     } else {
       _activeDate = live;
@@ -232,6 +236,56 @@ class _SynaxariumDailyViewState extends State<SynaxariumDailyView> {
                         ],
                       ),
                     ],
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // Birthday Saints Discovery Banner («اتولدت إمتى؟»)
+                InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => Navigator.push(
+                    context,
+                    luxeRoute(const CopticBirthdaySaintsView()),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: p.accentSoft,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: p.accent.withValues(alpha: 0.45)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.cake_rounded, color: p.accent, size: 22),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'اتولدت إمتى؟ اعرف قديسين يوم ميلادك القبطي',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: p.ink,
+                                ),
+                              ),
+                              Text(
+                                'اكتب تاريخ ميلادك وشوف تاريخك القبطي والقديسين اللي في نفس اليوم',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 11,
+                                  color: p.inkMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_left_rounded,
+                            color: p.accent, size: 20),
+                      ],
+                    ),
                   ),
                 ),
 

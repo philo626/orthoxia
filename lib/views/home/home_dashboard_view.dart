@@ -41,6 +41,7 @@ import '../profile/profile_settings_view.dart';
 import '../search/global_search_view.dart';
 import '../spiritual_tracker/communion_readiness_view.dart';
 import '../spiritual_tracker/spiritual_tracker_view.dart';
+import '../synaxarium/coptic_birthday_saints_view.dart';
 import '../synaxarium/my_patron_saint_view.dart';
 import '../synaxarium/synaxarium_daily_view.dart';
 import '../treasures/church_history_view.dart';
@@ -436,6 +437,15 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
       (
         title: 'حياتي الروحية والخدمة',
         items: [
+          (
+            title: 'اتولدت إمتى؟ قديسين يوم ميلادك',
+            sub: 'اعرف تاريخ ميلادك القبطي وقديسين السنكسار في يومك',
+            icon: Icons.cake_rounded,
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(context, luxeRoute(const CopticBirthdaySaintsView()));
+            },
+          ),
           (
             title: 'المسبحة القبطية',
             sub: 'صلاة يسوع وعداد المطانيات',
@@ -1186,6 +1196,20 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                               context,
                               luxeRoute(const LearnResponseView()),
                             ),
+                          ),
+                          Divider(height: 1, color: p.border, indent: 58),
+                          _sanctuaryMenuRow(
+                            p: p,
+                            icon: Icons.cake_rounded,
+                            title: 'اتولدت إمتى؟ • قديسين يوم ميلادك',
+                            subtitle: 'اكتب تاريخ ميلادك واعرف يومك القبطي وقديسين السنكسار في نفس التاريخ',
+                            onTap: () async {
+                              await Navigator.push(
+                                context,
+                                luxeRoute(const CopticBirthdaySaintsView()),
+                              );
+                              if (mounted) setState(() {});
+                            },
                           ),
                         ],
                       ),

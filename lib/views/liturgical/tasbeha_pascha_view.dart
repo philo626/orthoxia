@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/coptic_calendar_service.dart';
+import '../../core/services/coptic_fast_service.dart';
 import '../../core/services/speech_pronunciation_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
@@ -1171,26 +1172,110 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
     );
   }
 
-  // ==================== TAB 3: ALL COPTIC FEASTS & MOVABLE CALCULATOR ====================
+  // ==================== TAB 3: ALL COPTIC FEASTS, FASTS & MOVABLE CALCULATOR ====================
   Widget _buildFeastsTab(AppPalette p, List<Map<String, dynamic>> movable) {
     final filteredFixed =
         _fixedFeasts.where((f) => f['group'] == _feastFilter).toList();
+    final todayFast = CopticFastService.getTodayFastStatus();
+    final apostlesDays =
+        CopticCalendarService.apostlesFastDurationForYear(_selectedYear);
+    final isLeapSelected = CopticCalendarService.isGregorianLeapYear(_selectedYear);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 95),
       children: [
+        // Live Today's Fasting Status Card
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: todayFast.isFastingToday
+                ? p.crimson.withValues(alpha: 0.10)
+                : p.accentSoft,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: todayFast.isFastingToday
+                  ? p.crimson.withValues(alpha: 0.45)
+                  : p.accent.withValues(alpha: 0.45),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                todayFast.isFastingToday
+                    ? Icons.nights_stay_rounded
+                    : Icons.auto_awesome_rounded,
+                color: todayFast.isFastingToday ? p.crimson : p.accent,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'النهاردة: ${todayFast.title}',
+                            style: GoogleFonts.cairo(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: p.ink,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: p.surfaceElevated,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: p.border),
+                          ),
+                          child: Text(
+                            !todayFast.isFastingToday
+                                ? 'فطار'
+                                : (todayFast.fishAllowed ? 'صوم بسمك' : 'نباتي بدون سمك'),
+                            style: GoogleFonts.cairo(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: todayFast.isFastingToday ? p.crimson : p.accent,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      todayFast.abstinenceGuide,
+                      style: GoogleFonts.cairo(
+                        fontSize: 11.5,
+                        color: p.inkMuted,
+                        height: 1.45,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
         SizedBox(
           height: 38,
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
-              _feastPill(p, 'movable', 'حاسبة الأعياد والأصوام المتحركة'),
+              _feastPill(p, 'movable', 'حاسبة السنة ($_selectedYear)'),
+              const SizedBox(width: 8),
+              _feastPill(p, 'fasts', 'الأصوام الكنسية (٧)'),
               const SizedBox(width: 8),
               _feastPill(p, 'major', 'السيدية الكبرى (٧)'),
               const SizedBox(width: 8),
               _feastPill(p, 'minor', 'السيدية الصغرى (٧)'),
               const SizedBox(width: 8),
-              _feastPill(p, 'saints', 'أعياد العذراء والقديسين'),
+              _feastPill(p, 'saints', 'العذراء والقديسين'),
             ],
           ),
         ),
@@ -1203,32 +1288,85 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: p.accent.withValues(alpha: 0.4)),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Column(
               children: [
-                IconButton(
-                  onPressed: () => setState(() => _selectedYear--),
-                  icon: Icon(Icons.chevron_right_rounded, color: p.accent),
-                ),
-                Column(
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'حاسبة الأعياد والأصوام القبطية',
-                      style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkMuted),
+                    IconButton(
+                      tooltip: 'السنة السابقة',
+                      onPressed: () => setState(() => _selectedYear--),
+                      icon: Icon(Icons.chevron_right_rounded, color: p.accent),
                     ),
-                    Text(
-                      'سنة $_selectedYear ميلادية',
-                      style: GoogleFonts.amiri(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: p.ink,
-                      ),
+                    Column(
+                      children: [
+                        Text(
+                          'التقويم الكنسي الكامل للأعياد والأصوام',
+                          style: GoogleFonts.cairo(
+                              fontSize: 11.5, color: p.inkMuted),
+                        ),
+                        Text(
+                          'سنة $_selectedYear ميلادية${isLeapSelected ? " (كبيسة)" : ""}',
+                          style: GoogleFonts.amiri(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: p.ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                    IconButton(
+                      tooltip: 'السنة التالية',
+                      onPressed: () => setState(() => _selectedYear++),
+                      icon: Icon(Icons.chevron_left_rounded, color: p.accent),
                     ),
                   ],
                 ),
-                IconButton(
-                  onPressed: () => setState(() => _selectedYear++),
-                  icon: Icon(Icons.chevron_left_rounded, color: p.accent),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: p.accentSoft,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        'مدة صوم الرسل سنة $_selectedYear: $apostlesDays يوماً',
+                        style: GoogleFonts.cairo(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: p.accent,
+                        ),
+                      ),
+                    ),
+                    if (_selectedYear != DateTime.now().year)
+                      GestureDetector(
+                        onTap: () =>
+                            setState(() => _selectedYear = DateTime.now().year),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: p.surfaceMuted,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: p.border),
+                          ),
+                          child: Text(
+                            'رجوع لسنة ${DateTime.now().year}',
+                            style: GoogleFonts.cairo(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: p.ink,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -1239,6 +1377,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
             final coptic = CopticCalendarService.fromGregorian(dt);
             final isMajor = f['type'] == 'major_feast';
             final isFast = f['type'] == 'fast';
+            final note = '${f['note'] ?? ''}'.trim();
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(14),
@@ -1253,12 +1392,18 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                 ),
               ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    isMajor
-                        ? Icons.auto_awesome_rounded
-                        : (isFast ? Icons.nights_stay_rounded : Icons.church_rounded),
-                    color: isFast ? p.crimson : p.accent,
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(
+                      isMajor
+                          ? Icons.auto_awesome_rounded
+                          : (isFast
+                              ? Icons.nights_stay_rounded
+                              : Icons.church_rounded),
+                      color: isFast ? p.crimson : p.accent,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -1276,7 +1421,8 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                         const SizedBox(height: 2),
                         Text(
                           _formatArabicDate(dt),
-                          style: GoogleFonts.cairo(fontSize: 12, color: p.inkMuted),
+                          style: GoogleFonts.cairo(
+                              fontSize: 12, color: p.inkMuted),
                         ),
                         Text(
                           'الموافق قبطياً: ${coptic.formatted}',
@@ -1286,6 +1432,17 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                             color: p.accent,
                           ),
                         ),
+                        if (note.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            note,
+                            style: GoogleFonts.cairo(
+                              fontSize: 11,
+                              color: p.inkMuted,
+                              height: 1.45,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -1293,6 +1450,117 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
               ),
             );
           }),
+        ] else if (_feastFilter == 'fasts') ...[
+          for (final fast in CopticFastService.canonicalCopticFasts)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: p.surfaceElevated,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: (fast['degree'] ?? '').contains('أولى')
+                      ? p.crimson.withValues(alpha: 0.45)
+                      : p.border,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.nights_stay_rounded,
+                        size: 18,
+                        color: (fast['degree'] ?? '').contains('أولى')
+                            ? p.crimson
+                            : p.accent,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '${fast['name']}',
+                          style: GoogleFonts.amiri(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w700,
+                            color: p.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: (fast['degree'] ?? '').contains('أولى')
+                              ? p.crimson.withValues(alpha: 0.14)
+                              : p.accentSoft,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${fast['degree']}',
+                          style: GoogleFonts.cairo(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: (fast['degree'] ?? '').contains('أولى')
+                                ? p.crimson
+                                : p.accent,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: p.surfaceMuted,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'المدة: ${fast['duration']}',
+                          style: GoogleFonts.cairo(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: p.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'السمك: ${fast['fish']}',
+                    style: GoogleFonts.cairo(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: p.accent,
+                    ),
+                  ),
+                  Text(
+                    'الموعد: ${fast['timing']}',
+                    style: GoogleFonts.cairo(
+                      fontSize: 11.5,
+                      color: p.inkMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    '${fast['meaning']}',
+                    style: GoogleFonts.cairo(
+                      fontSize: 12.5,
+                      color: p.inkMuted,
+                      height: 1.55,
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ] else ...[
           for (final f in filteredFixed)
             Container(
@@ -1321,7 +1589,8 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                         ),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: p.accentSoft,
                           borderRadius: BorderRadius.circular(8),

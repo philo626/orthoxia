@@ -12,6 +12,7 @@ import '../../core/widgets/blessing_poster_studio_sheet.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../core/widgets/saint_icon_avatar.dart';
+import 'coptic_birthday_saints_view.dart';
 
 /// Museum-Grade Coptic Patron Saint Sanctuary («شفيعي الشخصي»):
 /// Features bespoke Neo-Coptic Iconography framing, daily message & practical spiritual step,
@@ -432,6 +433,19 @@ class _MyPatronSaintViewState extends State<MyPatronSaintView> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'اتولدت إمتى؟ قديسين يوم ميلادك',
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                luxeRoute(const CopticBirthdaySaintsView()),
+              );
+              if (mounted) {
+                setState(() => _selectedSaintId = _storage.getPatronSaintId());
+              }
+            },
+            icon: Icon(Icons.cake_rounded, color: p.accent, size: 20),
+          ),
           TextButton.icon(
             onPressed: _openSaintPickerSheet,
             icon: Icon(Icons.collections_outlined, color: p.accent, size: 18),

@@ -928,7 +928,7 @@ class _HymnDetailViewState extends State<HymnDetailView>
               spacing: 8,
               runSpacing: 8,
               children: [
-                if (_activeHymn.exactYoutube)
+                if (_activeHymn.hasVerifiedYoutube)
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: p.crimson,

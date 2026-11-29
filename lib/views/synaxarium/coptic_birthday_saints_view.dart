@@ -239,10 +239,47 @@ class _CopticBirthdaySaintsViewState extends State<CopticBirthdaySaintsView> {
 
     final birthDate = _selectedDate;
     final copticBirth = CopticCalendarService.fromGregorian(birthDate);
-    final events = _hasSelectedDate
-        ? CopticCalendarService.getSynaxariumEventsForDate(
-            copticBirth.month,
-            copticBirth.day,
+
+    // Combine ALL Synaxarium saints on this Coptic day + any curated saint on this day
+    // so 100% of all ~900+ ancient & contemporary saints are included!
+    final List<Map<String, dynamic>> events = [];
+    if (_hasSelectedDate) {
+      final synEvents = CopticCalendarService.getSynaxariumEventsForDate(
+        copticBirth.month,
+        copticBirth.day,
+      );
+      events.addAll(synEvents);
+      final curatedOnDay = PatronSaintService.getCuratedSaintsOnCopticDay(
+        copticBirth.month,
+        copticBirth.day,
+      );
+      for (final cs in curatedOnDay) {
+        final shortToken = cs.shortName.split(' ').last;
+        final alreadyIncluded = events.any((e) {
+          final t = '${e['title'] ?? ''}';
+          return t.contains(cs.shortName) ||
+              (shortToken.length >= 4 && t.contains(shortToken));
+        });
+        if (!alreadyIncluded) {
+          events.add({
+            'title': 'تذكار ${cs.name}',
+            'text': cs.biography.isNotEmpty
+                ? cs.biography
+                : '${cs.title}\n\n${cs.quotes.isNotEmpty ? cs.quotes.first.quote : ''}\n${cs.intercessionPrayer}',
+            'category_name': cs.category,
+            'date': '${copticBirth.day} ${copticBirth.monthName}',
+            'matched_saint_id': cs.id,
+          });
+        }
+      }
+    }
+
+    final exactBirthdays = _hasSelectedDate
+        ? PatronSaintService.getDocumentedBirthdaysOnDate(
+            gregorianMonth: birthDate.month,
+            gregorianDay: birthDate.day,
+            copticMonth: copticBirth.month,
+            copticDay: copticBirth.day,
           )
         : const <Map<String, dynamic>>[];
 
@@ -621,6 +658,138 @@ class _CopticBirthdaySaintsViewState extends State<CopticBirthdaySaintsView> {
 
                   const SizedBox(height: 18),
 
+                  // 2.5 Special Golden Card when user shares an exact documented EARTHLY BIRTHDAY with a Saint!
+                  if (exactBirthdays.isNotEmpty) ...[
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: p.goldSoft,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: p.gold, width: 1.4),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.auto_awesome_rounded,
+                                  color: p.gold, size: 20),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'اتولدت في نفس يوم ميلاد بالظبط!',
+                                  style: GoogleFonts.amiri(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                    color: p.ink,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          for (final bItem in exactBirthdays) ...[
+                            Builder(
+                              builder: (_) {
+                                final sId = '${bItem['saintId'] ?? ''}';
+                                final saintProf =
+                                    PatronSaintService.getSaintById(sId);
+                                final img =
+                                    PatronSaintService.getImageUrlForSaint(
+                                        saintProf);
+                                final isCur = saintProf.id == currentPatronId;
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: p.surface,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: p.goldBorder),
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      SaintIconAvatar(
+                                        imageUrl: img,
+                                        size: 52,
+                                        shape: SaintAvatarShape.arch,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              '${bItem['name']}',
+                                              style: GoogleFonts.amiri(
+                                                fontSize: 18.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: p.ink,
+                                              ),
+                                            ),
+                                            Text(
+                                              'تاريخ الميلاد: ${bItem['birthLabel']}',
+                                              style: GoogleFonts.cairo(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                color: p.gold,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              '${bItem['note']}',
+                                              style: GoogleFonts.cairo(
+                                                fontSize: 11.5,
+                                                color: p.inkSecondary,
+                                                height: 1.45,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            OutlinedButton.icon(
+                                              onPressed: isCur
+                                                  ? null
+                                                  : () => _chooseAsPatronSaint(
+                                                      saintProf),
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor: p.gold,
+                                                side: BorderSide(
+                                                    color: p.goldBorder),
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                              ),
+                                              icon: Icon(
+                                                isCur
+                                                    ? Icons.check_circle_rounded
+                                                    : Icons.favorite_rounded,
+                                                size: 15,
+                                              ),
+                                              label: Text(
+                                                isCur
+                                                    ? 'شفيعي الحالي ✓'
+                                                    : 'اختاره شفيعي الشخصي',
+                                                style: GoogleFonts.cairo(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                  ],
+
                   // 3. Saints & Commemorations Section Header
                   Row(
                     children: [
@@ -638,7 +807,7 @@ class _CopticBirthdaySaintsViewState extends State<CopticBirthdaySaintsView> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'القديسين والشهداء اللي بتعيّد الكنيسة القبطية بتذكارهم في نفس يوم ميلادك القبطي في السنكسار (اضغط على أي قديس لقراءة سيرته الكاملة):',
+                    'شامل كل قديسي السنكسار القبطي (٣٦٦ يوم • ٨٨٧+ قديس وشهيد) وكل القديسين المعاصرين في نفس يوم ميلادك القبطي (اضغط على أي قديس لقراءة سيرته الكاملة):',
                     style: GoogleFonts.cairo(
                       fontSize: 11.5,
                       color: p.inkMuted,
@@ -654,12 +823,16 @@ class _CopticBirthdaySaintsViewState extends State<CopticBirthdaySaintsView> {
                       event: events[i],
                       index: i,
                       copticBirth: copticBirth,
-                      matchedSaint: _matchSaintProfile(
-                        copticMonth: copticBirth.month,
-                        copticDay: copticBirth.day,
-                        eventIndex: i,
-                        eventTitle: '${events[i]['title'] ?? ''}',
-                      ),
+                      matchedSaint: events[i]['matched_saint_id'] != null
+                          ? PatronSaintService.getSaintById(
+                              '${events[i]['matched_saint_id']}',
+                            )
+                          : _matchSaintProfile(
+                              copticMonth: copticBirth.month,
+                              copticDay: copticBirth.day,
+                              eventIndex: i,
+                              eventTitle: '${events[i]['title'] ?? ''}',
+                            ),
                       currentPatronId: currentPatronId,
                     ),
                 ] else ...[

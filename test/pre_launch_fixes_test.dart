@@ -344,5 +344,48 @@ void main() {
       await tester.pump();
       expect(find.textContaining('قديسين وتذكارات يوم 29 كيهك'), findsOneWidget);
     });
+
+    test('Contemporary Coptic saints and documented earthly birthdays are complete across Synaxarium and PatronSaintService', () async {
+      await CopticCalendarService.ensureLectionaryLoaded();
+      expect(PatronSaintService.curatedSaints.length, greaterThanOrEqualTo(65));
+
+      // Verify newly added contemporary saints exist on their exact canonical Coptic days
+      final day8Baramhat = CopticCalendarService.getSynaxariumForDate(7, 8);
+      expect(day8Baramhat, contains('فلتاؤس السرياني'));
+      expect(day8Baramhat, contains('البابا شنوده'));
+
+      expect(CopticCalendarService.getSynaxariumForDate(2, 21), contains('تماف إيريني'));
+      expect(CopticCalendarService.getSynaxariumForDate(12, 15), contains('حبيب جرجس'));
+      expect(CopticCalendarService.getSynaxariumForDate(6, 8), contains('شهداء ليبيا'));
+      expect(CopticCalendarService.getSynaxariumForDate(8, 6), contains('عبد المسيح'));
+      expect(CopticCalendarService.getSynaxariumForDate(4, 8), contains('يسطس الأنطوني'));
+      expect(CopticCalendarService.getSynaxariumForDate(5, 15), contains('فانوس الأنبا بولا'));
+      expect(CopticCalendarService.getSynaxariumForDate(3, 16), contains('الأنبا ونس'));
+
+      // Verify documented earthly birthday matching
+      final aug2 = PatronSaintService.getDocumentedBirthdaysOnDate(
+        gregorianMonth: 8,
+        gregorianDay: 2,
+        copticMonth: 11,
+        copticDay: 26,
+      );
+      expect(aug2.any((e) => e['saintId'] == 'pope_kyrillos'), isTrue);
+
+      final feb9 = PatronSaintService.getDocumentedBirthdaysOnDate(
+        gregorianMonth: 2,
+        gregorianDay: 9,
+        copticMonth: 6,
+        copticDay: 1,
+      );
+      expect(feb9.any((e) => e['saintId'] == 'tamav_irini'), isTrue);
+
+      final may9 = PatronSaintService.getDocumentedBirthdaysOnDate(
+        gregorianMonth: 5,
+        gregorianDay: 9,
+        copticMonth: 9,
+        copticDay: 1,
+      );
+      expect(may9.any((e) => e['saintId'] == 'virgin_mary'), isTrue);
+    });
   });
 }

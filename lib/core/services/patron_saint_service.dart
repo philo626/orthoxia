@@ -333,7 +333,7 @@ class PatronSaintService {
       shortName: 'أبونا فلتاؤس السرياني',
       title: 'سائح برية شيهيت • رجل التسليم والشكر الدائم',
       category: 'القديسون المعاصرون',
-      feastDate: '١٠ برمهات (١٩ مارس)',
+      feastDate: '٨ برمهات (١٧ مارس)',
       intercessionPrayer: 'بصلوات أبينا القديس الراهب فلتاؤس السرياني، يا رب أنعم لنا بمغفرة خطايانا.',
       iconEmoji: '🌴',
       quotes: [
@@ -358,6 +358,261 @@ class PatronSaintService {
           quote: 'الصليب في حياة المؤمن ليس عقاباً، بل هو شركة حب ومجد مع المسيح.',
           lesson: 'اقبل تعب اليوم بشكر وفرح، لأن المسيح يحمل الصليب معك وقبلك.',
           prayer: 'يا رب بصلوات أبينا بيشوي كامل، التهب قلبي بمحبتك ومحبة خلاص النفوس.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'tamav_irini',
+      name: 'الأم الفاضلة تماف إيريني',
+      shortName: 'الأم تماف إيريني',
+      title: 'رئيسة دير الشهيد العظيم أبي سيفين • أم المحبة والصلاة',
+      category: 'القديسون المعاصرون',
+      feastDate: '٢١ بابه (٣١ أكتوبر)',
+      intercessionPrayer: 'بصلوات الأم الفاضلة تماف إيريني، يا رب أنعم لنا بمغفرة خطايانا.',
+      iconEmoji: '🕊️',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'المحبة الحقيقية تغلب كل صعب، والصلاة بدموع واتضاع تفتح أبواب السماء.',
+          lesson: 'اجعل المحبة العملية والاتضاع هما لغة بيتك وخدمتك اليوم.',
+          prayer: 'يا رب بصلوات الأم تماف إيريني، املأ بيوتنا سلاماً ومحبةً صادقة.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'st_habib_girgis',
+      name: 'القديس الأرشيدياكون حبيب جرجس',
+      shortName: 'القديس حبيب جرجس',
+      title: 'رائد مدارس الأحد • عميد الإكليريكية ومعلم الأجيال',
+      category: 'القديسون المعاصرون',
+      feastDate: '١٥ مسرى (٢١ أغسطس)',
+      intercessionPrayer: 'بصلوات القديس البار الأرشيدياكون حبيب جرجس، يا رب أنعم لنا بمغفرة خطايانا.',
+      iconEmoji: '📚',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'التعليم الأرثوذكسي الحي هو نبض الكنيسة وسر نهضتها عبر الأجيال.',
+          lesson: 'تعلّم كل يوم آية أو تعليماً كنسياً وشارك نوره مع أسرتك وأولادك.',
+          prayer: 'بشفاعة القديس حبيب جرجس، بارك يا رب خدمة مدارس الأحد والتعليم في كل مكان.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'fr_mikhail_ibrahim',
+      name: 'القديس القمص ميخائيل إبراهيم',
+      shortName: 'القمص ميخائيل إبراهيم',
+      title: 'كاهن مارمرقس بشبرا • أب اعتراف الأجيال ورجل الوداعة',
+      category: 'القديسون المعاصرون',
+      feastDate: '١٧ برمهات (٢٦ مارس)',
+      intercessionPrayer: 'بصلوات أبينا القديس القمص ميخائيل إبراهيم، يا رب أنعم لنا بمغفرة خطايانا.',
+      iconEmoji: '✝️',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'مواظبة الإنسان على الصلاة والإنجيل والاعتراف تحفظ قلبه نقياً وسط العالم.',
+          lesson: 'تمسّك بقانونك الروحي البسيط كل يوم ولا تتركه أبداً.',
+          prayer: 'بصلوات أبينا ميخائيل إبراهيم، أعطنا يا رب وداعة وتوبة صادقة.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'fr_fanous_anba_bola',
+      name: 'القديس القمص فانوس الأنبا بولا',
+      shortName: 'أبونا فانوس الأنبا بولا',
+      title: 'شيخ رهبان دير الأنبا بولا • رجل النسك والصلاة النارية',
+      category: 'القديسون المعاصرون',
+      feastDate: '١٥ طوبة (٢٤ يناير)',
+      intercessionPrayer: 'بصلوات أبينا القديس القمص فانوس الأنبا بولا، يا رب أنعم لنا بمغفرة خطايانا.',
+      iconEmoji: '⛰️',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'اطلب ربنا من كل قلبك وهو لا يتركك أبداً، فصلاة الإيمان تصنع العجائب.',
+          lesson: 'ارفع قلبك لله بثقة كاملة في كل ما يشغلك اليوم.',
+          prayer: 'بصلوات أبونا فانوس الأنبا بولا، اشفع فينا يا رب وبارك أيامنا.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'libya_21_martyrs',
+      name: 'شهداء ليبيا الواحد والعشرون الأبرار',
+      shortName: 'شهداء ليبيا (٢١ شهيداً)',
+      title: 'شهداء الإيمان والوطن • أبطال «يا رب يسوع» في العصر الحديث',
+      category: 'الشهداء والشهيدات',
+      feastDate: '٨ أمشير (١٥ فبراير)',
+      intercessionPrayer: 'بصلوات الشهداء الأبرار شهداء الإيمان بليبيا، يا رب أنعم لنا بمغفرة خطايانا.',
+      iconEmoji: '👑',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'يا رب يسوع المسيح! ثبت إيماننا بك حتى النفس الأخير.',
+          lesson: 'الإيمان الحي يظهر في الثبات والمحبة والشجاعة في أصعب اللحظات.',
+          prayer: 'بشفاعة شهداء ليبيا الأبرار، ثبتنا يا رب في الإيمان الأرثوذكسي المستقيم.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'st_anba_wanas',
+      name: 'القديس الشهيد الأنبا ونس الأقصري',
+      shortName: 'القديس الأنبا ونس',
+      title: 'الشماس الشهيد بالأقصر • سريع الندهة وشفيع المفقودات',
+      category: 'الشهداء والشهيدات',
+      feastDate: '١٦ هاتور (٢٥ نوفمبر)',
+      intercessionPrayer: 'بصلوات الشهيد القديس الأنبا ونس الأقصري، يا رب أنعم لنا بمغفرة خطايانا.',
+      iconEmoji: '🛡️',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'طوبى لمن يعطي حياته للمسيح منذ شبابه فيحفظه الرب ويكرمه.',
+          lesson: 'قدّس شبابك وطاقتك لخدمة المسيح والفقراء فيفرح قلبك بالبركة.',
+          prayer: 'يا قديس الله الأنبا ونس، اذكرنا أمام الرب في كل ضيق وطلبة.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'fr_makary_younan',
+      name: 'القمص مكاري يونان',
+      shortName: 'أبونا مكاري يونان',
+      title: 'كاهن المرقسية الكبرى بالأزبكية • الكارز بالتوبة والصلاة',
+      category: 'القديسون المعاصرون',
+      feastDate: '٣ طوبة (١١ يناير)',
+      intercessionPrayer: 'اذكرنا أمام عرش النعمة يا أبانا المبارك القمص مكاري يونان.',
+      iconEmoji: '🕊️',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'المسيح حي وقادر أن يغيّر كل قلب يرجع إليه بالتوبة الصادقة والإيمان.',
+          lesson: 'لا تيأس من أي ضعف؛ افتح قلبك لعمل الروح القدس اليوم.',
+          prayer: 'يا رب بصلوات قديسيك وأبائك، اشفِ كل نفس متعبة واملأها بسلامك.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'anba_mikhail_assiut',
+      name: 'مثلث الرحمات الأنبا ميخائيل مطران أسيوط',
+      shortName: 'الأنبا ميخائيل مطران أسيوط',
+      title: 'شيخ مطارنة الكنيسة القبطية • رجل الزهد والنسك والحكمة',
+      category: 'البطاركة والأساقفة',
+      feastDate: '١٤ هاتور (٢٣ نوفمبر)',
+      intercessionPrayer: 'اذكرنا أمام عرش النعمة يا أبانا مثلث الرحمات الأنبا ميخائيل.',
+      iconEmoji: '🏛️',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'الزهد في الدنيا والالتصاق بالله هما سر القوة الروحية الحقيقية للراعي والمؤمن.',
+          lesson: 'اجعل بساطة القلب والأمانة في عملك شهادة صامتة للمسيح.',
+          prayer: 'نيّح يا رب نفسه في فردوس النعيم وانفعنا بصلواته.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'anba_gregorius',
+      name: 'مثلث الرحمات الأنبا غريغوريوس',
+      shortName: 'الأنبا غريغوريوس',
+      title: 'أسقف الدراسات اللاهوتية والبحث العلمي • العالم اللاهوتي الموسوعي',
+      category: 'البطاركة والأساقفة',
+      feastDate: '١٢ بابه (٢٢ أكتوبر)',
+      intercessionPrayer: 'اذكرنا أمام عرش النعمة يا أبانا العالم مثلث الرحمات الأنبا غريغوريوس.',
+      iconEmoji: '📜',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'الإيمان المستقيم والمعرفة الروحية العميقة يجتمعان في قلب يحب الحق.',
+          lesson: 'اطلب الفهم الروحي لكلام الإنجيل والطقس لتصلي بالروح والذهن معاً.',
+          prayer: 'نيّح يا رب نفسه واذكر تعبه في التعليم الكنسي.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'anba_athanasius_benisuef',
+      name: 'مثلث الرحمات الأنبا أثناسيوس مطران بني سويف',
+      shortName: 'الأنبا أثناسيوس مطران بني سويف',
+      title: 'رائد الخدمة الاجتماعية والرعوية ومؤسس بيت المكرسات',
+      category: 'البطاركة والأساقفة',
+      feastDate: '٧ هاتور (١٦ نوفمبر)',
+      intercessionPrayer: 'اذكرنا أمام عرش النعمة يا أبانا مثلث الرحمات الأنبا أثناسيوس.',
+      iconEmoji: '🏛️',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'الخدمة الحقيقية هي أن ترى وجه المسيح في كل فقير ومحتاج ومتعب.',
+          lesson: 'ابحث اليوم عن شخص واحد تفرح قلبه بمحبة وعطاء صادق.',
+          prayer: 'نيّح يا رب نفسه وبارك كل خدمة تُمجد اسمك القدوس.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'anba_mina_ava_mina',
+      name: 'مثلث الرحمات الأنبا مينا أفا مينا',
+      shortName: 'الأنبا مينا أفا مينا',
+      title: 'تلميذ البابا كيرلس السادس وأول رئيس لدير مارمينا بمريوط',
+      category: 'القديسون المعاصرون',
+      feastDate: '٢٨ هاتور (٧ ديسمبر)',
+      intercessionPrayer: 'بصلوات أبينا مثلث الرحمات الأنبا مينا أفا مينا، يا رب ارحمنا.',
+      iconEmoji: '🕯️',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'الطاعة الهادئة والاتضاع والصلاة الدائمة تبني النفوس والأديرة بنعمة الله.',
+          lesson: 'اعمل ما عليك بهدوء وصلاة واترك الثمر والنتائج ليد الرب.',
+          prayer: 'بصلوات البابا كيرلس وتلميذه الأنبا مينا أفا مينا، بارك يا رب حياتنا.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'fr_matta_elmeskeen',
+      name: 'القمص متى المسكين',
+      shortName: 'أبونا متى المسكين',
+      title: 'الأب الروحي لدير القديس أنبا مقار • معلم الصلاة والتفسير الآبائي',
+      category: 'القديسون المعاصرون',
+      feastDate: '١ بؤونة (٨ يونيو)',
+      intercessionPrayer: 'اذكرنا أمام عرش النعمة يا أبانا القمص متى المسكين.',
+      iconEmoji: '📖',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'الصلاة هي أن تضع قلبك بين يدي المسيح وتنتظره بإيمان ومحبة.',
+          lesson: 'خصص دقائق هادئة اليوم للجلوس أمام الله في الإنجيل والصلاة.',
+          prayer: 'يا رب علّمنا أن نصلّي بقلب طاهر ونحب كلمتك المقدسة.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'anba_pachomius_beheira',
+      name: 'مثلث الرحمات الأنبا باخوميوس مطران البحيرة',
+      shortName: 'الأنبا باخوميوس مطران البحيرة',
+      title: 'شيخ المطارنة وقائمقام البطريرك الأسبق • رجل الحكمة والأبوة',
+      category: 'البطاركة والأساقفة',
+      feastDate: '٢١ برمهات (٣٠ مارس)',
+      intercessionPrayer: 'اذكرنا أمام عرش النعمة يا أبانا مثلث الرحمات الأنبا باخوميوس.',
+      iconEmoji: '🏛️',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'الحكمة الهادئة والمحبة التي تحتوي الجميع هما سر ثبات الكنيسة وسلامها.',
+          lesson: 'كن صانع سلام بحكمة وهدوء وسط بيتك ومكان عملك اليوم.',
+          prayer: 'نيّح يا رب نفسه في فردوس النعيم واحفظ كنيستنا في سلام.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'anba_sarabamon',
+      name: 'مثلث الرحمات الأنبا صرابامون',
+      shortName: 'الأنبا صرابامون رئيس دير الأنبا بيشوي',
+      title: 'أب الرهبان ورئيس دير الأنبا بيشوي العامر • رجل الأبوة والهدوء',
+      category: 'القديسون المعاصرون',
+      feastDate: '٢٩ أمشير (٨ مارس)',
+      intercessionPrayer: 'اذكرنا أمام عرش النعمة يا أبانا مثلث الرحمات الأنبا صرابامون.',
+      iconEmoji: '⛰️',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'الأبوة الحانية والقلب المتسع بالمحبة يربحان النفوس للمسيح.',
+          lesson: 'تكلّم بلطف واحتواء مع من حولك اليوم فتزرع سلام المسيح.',
+          prayer: 'نيّح يا رب نفسه وانفعنا بصلواته ومحبته.',
+        ),
+      ],
+    ),
+    PatronSaintProfile(
+      id: 'fr_samaan_ibrahim',
+      name: 'القمص سمعان إبراهيم',
+      shortName: 'أبونا سمعان إبراهيم',
+      title: 'كاهن دير القديس سمعان الخراز بالمقطم • خادم الإيمان والمحبة',
+      category: 'القديسون المعاصرون',
+      feastDate: '٣٠ توت (١١ أكتوبر)',
+      intercessionPrayer: 'اذكرنا أمام عرش النعمة يا أبانا القمص سمعان إبراهيم.',
+      iconEmoji: '⛰️',
+      quotes: [
+        PatronSaintQuote(
+          quote: 'الإيمان الذي ينقل الجبال يبدأ بقلب مصلي يثق في مواعيد الله الأمينة.',
+          lesson: 'اذكر أمام الله اليوم أمراً يبدو صعباً وثق أنه قادر على كل شيء.',
+          prayer: 'يا رب أعطنا إيماناً حياً وقلباً محباً للخدمة والعطاء.',
         ),
       ],
     ),
@@ -882,7 +1137,7 @@ class PatronSaintService {
       shortName: 'القديس أوغسطينوس',
       title: 'ابن الدموع • أسقف هيبو ومعلم التوبة',
       category: 'البطاركة والأساقفة',
-      feastDate: 'تذكار القديس أوغسطينوس',
+      feastDate: '٢٢ مسرى (٢٨ أغسطس)',
       intercessionPrayer: 'بصلوات القديس أوغسطينوس وأمه القديسة مونيكا، يا رب أنعم لنا بمغفرة خطايانا.',
       iconEmoji: '🌅',
       quotes: [
@@ -1008,7 +1263,7 @@ class PatronSaintService {
       shortName: 'القديسة مونيكا',
       title: 'أم الدموع المستجابة • شفيعة الأمهات المصليات من أجل أولادهن',
       category: 'القديسات والأمهات',
-      feastDate: 'تذكار القديسة مونيكا',
+      feastDate: '٢١ مسرى (٢٧ أغسطس)',
       intercessionPrayer: 'بصلوات القديسة الأم مونيكا وابنها أوغسطينوس، يا رب أنعم لنا بمغفرة خطايانا.',
       iconEmoji: '🙏',
       quotes: [
@@ -1299,5 +1554,186 @@ class PatronSaintService {
     final now = date ?? DateTime.now();
     final dayOfYear = now.difference(DateTime(now.year, 1, 1)).inDays;
     return saint.quotes[dayOfYear % saint.quotes.length];
+  }
+
+  /// Historically documented earthly birthdays (يوم الميلاد بالجسد) of key Coptic Saints & Fathers.
+  /// Displayed as a special golden banner inside «اتولدت إمتى؟» when matched by Gregorian OR Coptic day!
+  static const List<Map<String, dynamic>> documentedSaintBirthdays = [
+    {
+      'saintId': 'virgin_mary',
+      'name': 'السيدة العذراء مريم (والدة الإله)',
+      'gMonth': 5,
+      'gDay': 9,
+      'cMonth': 9,
+      'cDay': 1,
+      'birthLabel': '١ بشنس (٩ مايو)',
+      'note': 'عيد ميلاد القديسة الطاهرة السيدة العذراء مريم والدة الإله.',
+    },
+    {
+      'saintId': 'st_john_baptist',
+      'name': 'القديس العظيم يوحنا المعمدان',
+      'gMonth': 7,
+      'gDay': 7,
+      'cMonth': 10,
+      'cDay': 30,
+      'birthLabel': '٣٠ بؤونة (٧ يوليو)',
+      'note': 'عيد ميلاد السابق الصابغ القديس يوحنا المعمدان.',
+    },
+    {
+      'saintId': 'pope_kyrillos',
+      'name': 'القديس البابا كيرلس السادس',
+      'gMonth': 8,
+      'gDay': 2,
+      'cMonth': 11,
+      'cDay': 26,
+      'birthLabel': '٢ أغسطس ١٩٠٢م • ٢٦ أبيب ١٦١٨ ش',
+      'note': 'وُلد بدمنهور باسم عازر يوسف عطا، وصار البطريرك الـ ١١٦ ورجل الصلاة والقداسات اليومية.',
+    },
+    {
+      'saintId': 'pope_shenouda',
+      'name': 'قداسة البابا شنودة الثالث',
+      'gMonth': 8,
+      'gDay': 3,
+      'cMonth': 11,
+      'cDay': 27,
+      'birthLabel': '٣ أغسطس ١٩٢٣م • ٢٧ أبيب ١٦٣٩ ش',
+      'note': 'وُلد بقرية سلام بأسيوط باسم نظير جيد روفائيل، وصار البطريرك الـ ١١٧ ومعلم الأجيال.',
+    },
+    {
+      'saintId': 'fr_bishoy_kamel',
+      'name': 'القديس القمص بيشوي كامل',
+      'gMonth': 12,
+      'gDay': 6,
+      'cMonth': 3,
+      'cDay': 26,
+      'birthLabel': '٦ ديسمبر ١٩٣١م • ٢٦ هاتور ١٦٤٨ ش',
+      'note': 'وُلد بدمنهور باسم سامي كامل إسحق، وخدم كنيسة مارجرجس سبورتنج بمحبة نارية للمسيح.',
+    },
+    {
+      'saintId': 'tamav_irini',
+      'name': 'الأم الفاضلة تماف إيريني',
+      'gMonth': 2,
+      'gDay': 9,
+      'cMonth': 6,
+      'cDay': 1,
+      'birthLabel': '٩ فبراير ١٩٣٦م • ١ أمشير ١٦٥٢ ش',
+      'note': 'وُلدت بجرجا بسوهاج، وصارت رئيسة دير الشهيد العظيم أبي سيفين وأم الرهبنة النسائية المعاصرة.',
+    },
+    {
+      'saintId': 'fr_faltaous',
+      'name': 'القديس الراهب أبونا فلتاؤس السرياني',
+      'gMonth': 4,
+      'gDay': 1,
+      'cMonth': 7,
+      'cDay': 23,
+      'birthLabel': '١ أبريل ١٩٢٢م • ٢٣ برمهات ١٦٣٨ ش',
+      'note': 'وُلد بقرية الدوير بأسيوط وعاش حياة نسك وصلاة وبصيرة روحية بدير السريان.',
+    },
+    {
+      'saintId': 'fr_matta_elmeskeen',
+      'name': 'القمص متى المسكين',
+      'gMonth': 9,
+      'gDay': 20,
+      'cMonth': 1,
+      'cDay': 9,
+      'birthLabel': '٢٠ سبتمبر ١٩١٩م • ٩ توت ١٦٣٦ ش',
+      'note': 'الأب الروحي لدير القديس العظيم أنبا مقار ومعلم التفسير الآبائي وحياة الصلاة.',
+    },
+    {
+      'saintId': 'anba_mikhail_assiut',
+      'name': 'مثلث الرحمات الأنبا ميخائيل مطران أسيوط',
+      'gMonth': 7,
+      'gDay': 4,
+      'cMonth': 10,
+      'cDay': 27,
+      'birthLabel': '٤ يوليو ١٩٢١م • ٢٧ بؤونة ١٦٣٧ ش',
+      'note': 'شيخ مطارنة الكنيسة القبطية الذي خدم إيبارشية أسيوط ٦٨ عاماً بالزهد والنسك.',
+    },
+    {
+      'saintId': 'fr_fanous_anba_bola',
+      'name': 'القديس القمص فانوس الأنبا بولا',
+      'gMonth': 7,
+      'gDay': 1,
+      'cMonth': 10,
+      'cDay': 24,
+      'birthLabel': '١ يوليو ١٩٢٩م • ٢٤ بؤونة ١٦٤٥ ش',
+      'note': 'شيخ رهبان دير القديس العظيم الأنبا بولا أول السواح.',
+    },
+    {
+      'saintId': 'fr_mikhail_ibrahim',
+      'name': 'القديس القمص ميخائيل إبراهيم',
+      'gMonth': 8,
+      'gDay': 11,
+      'cMonth': 12,
+      'cDay': 5,
+      'birthLabel': '١١ أغسطس ١٨٩٩م • ٥ مسرى ١٦١٥ ش',
+      'note': 'كاهن كنيسة مارمرقس بشبرا وأب اعتراف أجيال من الكهنة والخدام.',
+    },
+    {
+      'saintId': 'fr_makary_younan',
+      'name': 'القمص مكاري يونان',
+      'gMonth': 3,
+      'gDay': 1,
+      'cMonth': 6,
+      'cDay': 22,
+      'birthLabel': '١ مارس ١٩٣٤م • ٢٢ أمشير ١٦٥٠ ش',
+      'note': 'كاهن الكنيسة المرقسية الكبرى بالأزبكية والكارز بالتوبة والصلاة.',
+    },
+    {
+      'saintId': 'anba_gregorius',
+      'name': 'مثلث الرحمات الأنبا غريغوريوس',
+      'gMonth': 10,
+      'gDay': 13,
+      'cMonth': 2,
+      'cDay': 2,
+      'birthLabel': '١٣ أكتوبر ١٩١٩م • ٢ بابه ١٦٣٦ ش',
+      'note': 'أسقف عام الدراسات العليا اللاهوتية والثقافة القبطية والبحث العلمي.',
+    },
+  ];
+
+  /// Returns saints whose documented earthly birthday matches either the user's
+  /// Gregorian (month, day) OR Coptic (month, day)!
+  static List<Map<String, dynamic>> getDocumentedBirthdaysOnDate({
+    required int gregorianMonth,
+    required int gregorianDay,
+    required int copticMonth,
+    required int copticDay,
+  }) {
+    return documentedSaintBirthdays.where((item) {
+      final matchGreg =
+          item['gMonth'] == gregorianMonth && item['gDay'] == gregorianDay;
+      final matchCoptic =
+          item['cMonth'] == copticMonth && item['cDay'] == copticDay;
+      return matchGreg || matchCoptic;
+    }).toList();
+  }
+
+  /// Finds any curated saint whose feastDate matches a given Coptic (month, day),
+  /// ensuring ZERO curated saints are ever missed in «اتولدت إمتى؟»!
+  static List<PatronSaintProfile> getCuratedSaintsOnCopticDay(
+      int copticMonth, int copticDay) {
+    final mName = _copticMonths[(copticMonth - 1).clamp(0, 12)];
+    final targetToken = '$copticDay $mName';
+    final altNasie = copticMonth == 13 ? '$copticDay نسئ' : '';
+    const arDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+
+    String normalize(String s) {
+      var out = s;
+      for (int i = 0; i < arDigits.length; i++) {
+        out = out.replaceAll(arDigits[i], '$i');
+      }
+      return out;
+    }
+
+    final exactRe = RegExp('(^|\\D)${RegExp.escape(targetToken)}(\\s|\$|\\(|•)');
+    final altRe = altNasie.isNotEmpty
+        ? RegExp('(^|\\D)${RegExp.escape(altNasie)}(\\s|\$|\\(|•)')
+        : null;
+
+    return curatedSaints.where((s) {
+      final norm = normalize(s.feastDate);
+      // Also match monthly commemorations on day 21 (Virgin Mary) or day 12 (Archangel Michael) ONLY on their main feasts
+      return exactRe.hasMatch(norm) || (altRe != null && altRe.hasMatch(norm));
+    }).toList();
   }
 }

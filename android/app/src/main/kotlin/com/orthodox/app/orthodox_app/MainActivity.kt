@@ -23,6 +23,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val pdfChannel = "com.orthodox.app/pdf_renderer"
     private val ttsChannel = "com.orthodox.app/tts"
     private val mediaChannelName = "com.orthodox.app/media_controls"
+    private val homeWidgetChannelName = "com.orthodox.app/home_widget"
 
     private data class OpenPdfDoc(
         val pfd: ParcelFileDescriptor,
@@ -234,6 +235,34 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // 5. Native Android Home Screen Companion Widget Bridge («نوتتي الروحية»)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, homeWidgetChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "updateWidget" -> {
+                        val headline = call.argument<String>("headline") ?: "وسط الدوشة... اطلب سلامه"
+                        val arrowPrayer = call.argument<String>("arrowPrayer") ?: "قول في سرك: يا رب املأ قلبي سلام"
+                        val streakLabel = call.argument<String>("streakLabel") ?: "ابدأ النهاردة"
+                        val verse = call.argument<String>("verse") ?: "«قريب هو الرب لكل الذين يدعونه بالحق»"
+                        val verseRef = call.argument<String>("verseRef") ?: "مزمور ١٤٥ : ١٨"
+                        val milestone = call.argument<String>("milestone") ?: "ابدأ أول يوم في نوتتك الروحية النهاردة"
+                        val progressPct = (call.argument<Number>("progressPct") ?: 14).toInt()
+                        OrthodoxiaCompanionWidgetProvider.saveAndRefresh(
+                            context = applicationContext,
+                            headline = headline,
+                            arrowPrayer = arrowPrayer,
+                            streakLabel = streakLabel,
+                            verse = verse,
+                            verseRef = verseRef,
+                            milestone = milestone,
+                            progressPct = progressPct
+                        )
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     private fun initNativeTts() {

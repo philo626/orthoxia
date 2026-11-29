@@ -319,6 +319,57 @@ class AudioPlayerService {
     return false;
   }
 
+  /// Plays a locally downloaded audio file completely offline (e.g. from «جهّزلي خدمة بكرة»).
+  Future<bool> playLocalFile(
+    String filePath, {
+    required String title,
+    String cantor = 'ألحان الكنيسة',
+  }) async {
+    _currentHymn = Hymn(
+      id: 'offline_${filePath.hashCode}',
+      title: title,
+      categoryId: 'liturgical',
+      categoryName: 'باقة الخدمة بدون نت',
+      cantor: cantor,
+      audioUrl: '',
+      versesCount: 0,
+      verses: const [],
+    );
+    _activeCantor = cantor;
+    _isLoading = true;
+    _isPlaying = false;
+    _position = Duration.zero;
+    _duration = Duration.zero;
+    _lastError = null;
+    _hymnStreamController.add(_currentHymn);
+    _loadingStreamController.add(true);
+    _playingStreamController.add(false);
+    _errorStreamController.add(null);
+
+    try {
+      await _player.stop();
+      await _player.play(DeviceFileSource(filePath));
+      if (_playbackSpeed != 1.0) {
+        await _player.setPlaybackRate(_playbackSpeed);
+      }
+      _activeAudioUrl = filePath;
+      _isLoading = false;
+      _isPlaying = true;
+      _loadingStreamController.add(false);
+      _playingStreamController.add(true);
+      _syncNativeMediaNotification(force: true);
+      return true;
+    } catch (_) {
+      _isLoading = false;
+      _isPlaying = false;
+      _lastError = 'تعذر تشغيل الملف الصوتي المحفوظ محلياً.';
+      _loadingStreamController.add(false);
+      _playingStreamController.add(false);
+      _errorStreamController.add(_lastError);
+      return false;
+    }
+  }
+
   Future<void> pause() async {
     _isPlaying = false;
     _playingStreamController.add(false);

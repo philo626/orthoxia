@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../core/services/confession_queue_engine.dart';
 import '../../core/services/confession_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/storage_service.dart';
@@ -53,6 +54,7 @@ class _MyFatherScheduleViewState extends State<MyFatherScheduleView> {
   final ConfessionService _service = ConfessionService();
   final StorageService _storage = StorageService();
   final Set<String> _busySessionIds = {};
+  final Set<String> _alertedQueueSessionIds = {};
   String _lastScheduledFollowUpKey = '';
 
   Future<({String name, List<String> companions})?> _askTwoPartConfessionName() async {
@@ -1360,17 +1362,19 @@ class _MyFatherScheduleViewState extends State<MyFatherScheduleView> {
                     child: Text(
                       session.isCancelled
                           ? 'مُؤجَّل طارئاً'
-                          : (!session.isOpen
-                              ? 'التسجيل مغلق'
-                              : (session.isFull
-                                  ? 'اكتمل العدد'
-                                  : (session.isUnlimited
-                                      ? 'عدد مفتوح'
-                                      : '${session.confirmedCount} / ${session.maxAttendees}'))),
+                          : (session.isEnded
+                              ? 'انتهت الجلسة'
+                              : (!session.isOpen
+                                  ? 'التسجيل مغلق'
+                                  : (session.isFull
+                                      ? 'اكتمل العدد'
+                                      : (session.isUnlimited
+                                          ? 'عدد مفتوح'
+                                          : '${session.confirmedCount} / ${session.maxAttendees}')))),
                       style: GoogleFonts.cairo(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: session.isCancelled || !session.isOpen
+                        color: session.isCancelled || session.isEnded || !session.isOpen
                             ? p.danger
                             : (session.isFull ? p.gold : p.sage),
                       ),
@@ -1459,10 +1463,10 @@ class _MyFatherScheduleViewState extends State<MyFatherScheduleView> {
                   ),
                 ),
               ] else ...[
-                // Feature #3: Live Anonymous Queue Banner when Confirmed!
-                if (isConfirmed && myAtt != null && myAtt.queueNumber > 0) ...[
+                // Feature 1: «هحضر» vs «وصلت» + «نبّهني لما يقرب دوري» (Private Turn Card)
+                if (isConfirmed && myAtt != null) ...[
                   const SizedBox(height: 12),
-                  _buildLiveQueueBanner(p, session, myAtt),
+                  _buildLiveQueueBanner(p, session, myAtt, isBusy),
                 ],
                 if (isConfirmed && myAtt != null && myAtt.companionNames.isNotEmpty) ...[
                   const SizedBox(height: 8),
@@ -1592,10 +1596,23 @@ class _MyFatherScheduleViewState extends State<MyFatherScheduleView> {
     );
   }
 
+  Future<void> _handleArrivalToggle(ConfessionSession session, bool arrived) async {
+    if (_busySessionIds.contains(session.id)) return;
+    HapticFeedback.mediumImpact();
+    setState(() => _busySessionIds.add(session.id));
+    final (_, msg) = await _service.markMyArrival(session, arrived: arrived);
+    if (!mounted) return;
+    setState(() => _busySessionIds.remove(session.id));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg, style: GoogleFonts.cairo())),
+    );
+  }
+
   Widget _buildLiveQueueBanner(
     AppPalette p,
     ConfessionSession session,
     ConfessionAttendee myAtt,
+    bool isBusy,
   ) {
     if (myAtt.confessed) {
       return PressScale(
@@ -1632,53 +1649,190 @@ class _MyFatherScheduleViewState extends State<MyFatherScheduleView> {
       );
     }
 
-    final ahead = (myAtt.queueNumber - session.currentServingNumber - 1).clamp(0, 999);
-    final isUpNext = ahead == 0;
+    final turn = ConfessionQueueEngine.evaluateForMember(
+      session: session,
+      myAttendance: myAtt,
+    );
+
+    // Fire ONCE locally (privacy-safe lock-screen body: «عندك تحديث بخصوص موعدك»)
+    // when user is 1 ahead OR immediate next AND opted into alerts AND session active!
+    if (turn.shouldFireNearTurnAlert && !_alertedQueueSessionIds.contains(session.id)) {
+      _alertedQueueSessionIds.add(session.id);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        NotificationService().showPrivacySafeQueueAlert(sessionId: session.id);
+        _service.markNearTurnAlertDelivered(session.id, turn.alertReason);
+      });
+    }
+
+    if (session.isEnded) {
+      return Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: p.surfaceSubtle,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: p.border),
+        ),
+        child: Text(
+          'انتهت جلسة الاعتراف لهذا اليوم — تأكيد حضورك محفوظ في السجل ولن تُرسل أي تنبيهات قديمة.',
+          style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkMuted, height: 1.45),
+        ),
+      );
+    }
+
+    final isHighlight = turn.phase == MemberQueuePhase.nextImmediately ||
+        turn.phase == MemberQueuePhase.onePersonAhead;
+
+    final String statusHeadline;
+    final String statusSub;
+    switch (turn.phase) {
+      case MemberQueuePhase.plannedNotArrived:
+        statusHeadline = 'سجّلت «هحضر» — لسه ما أكّدتش وصولك للكنيسة';
+        statusSub = 'أول ما توصل الكنيسة اضغط «وصلت الكنيسة» عشان تدخل في ترتيب الانتظار الفعلي.';
+      case MemberQueuePhase.nextImmediately:
+        statusHeadline = 'أنت التالي مباشرة الآن 🙏';
+        statusSub = 'تفضّل استعد للدخول عند قدس أبونا في هدوء وصلاة.';
+      case MemberQueuePhase.onePersonAhead:
+        statusHeadline = 'قدّامك شخص واحد فقط في الانتظار 🙏';
+        statusSub = 'استعد بهدوء — دورك بعد الشخص اللي قدامك مباشرة (بدون تقدير مضلل بالدقائق).';
+      case MemberQueuePhase.arrivedWaiting:
+        statusHeadline = 'وصلت الكنيسة • قدّامك ${turn.peopleAhead} في الانتظار الفعلي';
+        statusSub = 'ترتيب وصولك #${turn.myArrivalTicket} — تقدر تصلي بهدوء وهننبّهك لما يبقى قدامك شخص واحد.';
+      default:
+        statusHeadline = 'تم تأكيد حضورك في الموعد';
+        statusSub = 'حالتك خاصة بحسابك وحدك ولا يراها أحد غيرك.';
+    }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isUpNext ? p.goldSoft : p.surface,
+        color: isHighlight ? p.goldSoft : p.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: isUpNext ? p.gold : p.border, width: isUpNext ? 1.3 : 1),
+        border: Border.all(color: isHighlight ? p.gold : p.border, width: isHighlight ? 1.3 : 1),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: isUpNext ? p.gold : p.accentSoft,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              'دور #${myAtt.queueNumber}',
-              style: GoogleFonts.cairo(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: isUpNext ? Colors.white : p.accent,
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: myAtt.hasArrived
+                      ? (isHighlight ? p.gold : p.sage.withValues(alpha: 0.16))
+                      : p.accentSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  myAtt.hasArrived ? 'وصلت #${myAtt.arrivalNumber}' : 'هحضر',
+                  style: GoogleFonts.cairo(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: myAtt.hasArrived
+                        ? (isHighlight ? const Color(0xFF19130A) : p.sage)
+                        : p.accent,
+                  ),
+                ),
               ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isUpNext
-                      ? 'دورك اللي جاي يا جميل، استعد 🙏'
-                      : 'فاضل قدامك $ahead بس (الدور المباشر)',
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  statusHeadline,
                   style: GoogleFonts.cairo(
                     fontSize: 12.2,
                     fontWeight: FontWeight.bold,
                     color: p.ink,
                   ),
                 ),
-                Text(
-                  isUpNext
-                      ? 'اقرأ صلاة قصيرة واطلب إرشاد الروح القدس.'
-                      : 'اقعد صلي بهدوء في الكنيسة من غير قلق لحد ما دورك يقرب.',
-                  style: GoogleFonts.cairo(fontSize: 11, color: p.inkMuted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            statusSub,
+            style: GoogleFonts.cairo(fontSize: 11, color: p.inkSecondary, height: 1.45),
+          ),
+          const SizedBox(height: 10),
+          // Clear «وصلت الكنيسة» vs «هحضر» check-in action
+          Row(
+            children: [
+              Expanded(
+                child: myAtt.hasArrived
+                    ? OutlinedButton.icon(
+                        onPressed: isBusy ? null : () => _handleArrivalToggle(session, false),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: p.inkSecondary,
+                          side: BorderSide(color: p.border),
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                        ),
+                        icon: const Icon(Icons.undo_rounded, size: 16),
+                        label: Text(
+                          'رجوع لحالة «هحضر»',
+                          style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.bold),
+                        ),
+                      )
+                    : ElevatedButton.icon(
+                        onPressed: isBusy ? null : () => _handleArrivalToggle(session, true),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: p.sage,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
+                        ),
+                        icon: const Icon(Icons.location_on_outlined, size: 17),
+                        label: Text(
+                          'وصلت الكنيسة الآن ✓',
+                          style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Opt-in toggle: «نبّهني لما يقرب دوري»
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: p.surfaceSubtle,
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: p.border),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  myAtt.notifyNearTurn
+                      ? Icons.notifications_active_rounded
+                      : Icons.notifications_none_rounded,
+                  size: 18,
+                  color: myAtt.notifyNearTurn ? p.gold : p.inkMuted,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'نبّهني لما يقرب دوري',
+                        style: GoogleFonts.cairo(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: p.ink,
+                        ),
+                      ),
+                      Text(
+                        myAtt.nearTurnAlertSent
+                            ? 'اتبعَت التنبيه مرة واحدة لهذا الموعد ✓'
+                            : 'على شاشة القفل يظهر فقط: «عندك تحديث بخصوص موعدك»',
+                        style: GoogleFonts.cairo(fontSize: 10, color: p.inkMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  value: myAtt.notifyNearTurn,
+                  activeThumbColor: p.gold,
+                  onChanged: (val) async {
+                    HapticFeedback.selectionClick();
+                    await _service.setNotifyNearTurn(session.id, val);
+                  },
                 ),
               ],
             ),

@@ -40,6 +40,15 @@ service cloud.firestore {
             || (request.resource.data.completedChapters is list
                 && request.resource.data.completedChapters.size() <= 1500));
       allow delete: if isOwner(uid);
+
+      // Private per-device Push tokens (readable/writable ONLY by token owner; server Admin reads privately)
+      match /push_tokens/{tokenId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.keys().hasOnly(['token', 'platform', 'updatedAt'])
+          && validString(request.resource.data.token, 20, 4096)
+          && validString(request.resource.data.platform, 2, 20);
+      }
     }
 
     // 2. Community Prayer Wall
@@ -142,11 +151,13 @@ service cloud.firestore {
         && resource.data.priestUid == request.auth.uid
         && request.resource.data.priestUid == resource.data.priestUid
       ) || (
-        // Signed-in attendee updating session counts ONLY inside an atomic attendance transaction
+        // Signed-in attendee updating session counts / anonymous arrival tickets ONLY inside an atomic attendance transaction
         isSignedIn()
         && (exists(/databases/$(database)/documents/confession_sessions/$(sessionId)/attendees/$(request.auth.uid))
             || existsAfter(/databases/$(database)/documents/confession_sessions/$(sessionId)/attendees/$(request.auth.uid)))
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['confirmedCount', 'waitlistCount', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'confirmedCount', 'waitlistCount', 'lastArrivalTicket', 'arrivedTicketNumbers', 'updatedAt'
+           ])
         && request.resource.data.confirmedCount is int
         && request.resource.data.waitlistCount is int
         && request.resource.data.confirmedCount >= 0
@@ -155,6 +166,13 @@ service cloud.firestore {
         && request.resource.data.confirmedCount >= resource.data.confirmedCount - 1
         && request.resource.data.waitlistCount <= resource.data.waitlistCount + 1
         && request.resource.data.waitlistCount >= resource.data.waitlistCount - 1
+        && (!('lastArrivalTicket' in request.resource.data)
+            || (request.resource.data.lastArrivalTicket is int
+                && request.resource.data.lastArrivalTicket >= ('lastArrivalTicket' in resource.data ? resource.data.lastArrivalTicket : 0)
+                && request.resource.data.lastArrivalTicket <= ('lastArrivalTicket' in resource.data ? resource.data.lastArrivalTicket : 0) + 1))
+        && (!('arrivedTicketNumbers' in request.resource.data)
+            || (request.resource.data.arrivedTicketNumbers is list
+                && request.resource.data.arrivedTicketNumbers.size() <= 500))
       );
 
       allow delete: if isSignedIn()
@@ -177,12 +195,22 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
                'attendeeUid', 'sessionId', 'priestUid', 'attendeeName',
                'companionNames', 'queueNumber', 'status',
+               'attendanceStage', 'arrivalNumber', 'notifyNearTurn',
+               'nearTurnAlertSent', 'nearTurnAlertReason',
                'dayLabelAr', 'startTimeAr', 'updatedAt'
              ])
           && request.resource.data.attendeeUid == request.auth.uid
           && request.resource.data.sessionId == sessionId
           && request.resource.data.priestUid == get(/databases/$(database)/documents/confession_sessions/$(sessionId)).data.priestUid
           && request.resource.data.status in ['confirmed', 'waitlist', 'cancelled']
+          && (!('attendanceStage' in request.resource.data)
+              || request.resource.data.attendanceStage in ['planned', 'arrived'])
+          && (!('arrivalNumber' in request.resource.data)
+              || (request.resource.data.arrivalNumber is int
+                  && request.resource.data.arrivalNumber >= 0
+                  && request.resource.data.arrivalNumber <= 1000))
+          && (!('notifyNearTurn' in request.resource.data) || request.resource.data.notifyNearTurn is bool)
+          && (!('nearTurnAlertSent' in request.resource.data) || request.resource.data.nearTurnAlertSent is bool)
           && validString(request.resource.data.attendeeName, 1, 120)
           && (!('queueNumber' in request.resource.data)
               || (request.resource.data.queueNumber is int
@@ -193,18 +221,29 @@ service cloud.firestore {
                   && request.resource.data.companionNames.size() <= 5));
 
         allow update: if (
-          // Attendee updating own registration / cancellation (cannot tamper with priest-only fields or overwrite confessed=true)
+          // Attendee updating own registration / arrival / alert opt-in / cancellation
+          // (cannot tamper with priest-only fields or overwrite confessed=true)
           isOwner(attendeeUid)
           && !('confessed' in resource.data && resource.data.confessed == true)
           && request.resource.data.keys().hasOnly([
                'attendeeUid', 'sessionId', 'priestUid', 'attendeeName',
                'companionNames', 'queueNumber', 'status',
+               'attendanceStage', 'arrivalNumber', 'notifyNearTurn',
+               'nearTurnAlertSent', 'nearTurnAlertReason',
                'dayLabelAr', 'startTimeAr', 'updatedAt'
              ])
           && request.resource.data.attendeeUid == request.auth.uid
           && request.resource.data.sessionId == sessionId
           && request.resource.data.priestUid == resource.data.priestUid
           && request.resource.data.status in ['confirmed', 'waitlist', 'cancelled']
+          && (!('attendanceStage' in request.resource.data)
+              || request.resource.data.attendanceStage in ['planned', 'arrived'])
+          && (!('arrivalNumber' in request.resource.data)
+              || (request.resource.data.arrivalNumber is int
+                  && request.resource.data.arrivalNumber >= 0
+                  && request.resource.data.arrivalNumber <= 1000))
+          && (!('notifyNearTurn' in request.resource.data) || request.resource.data.notifyNearTurn is bool)
+          && (!('nearTurnAlertSent' in request.resource.data) || request.resource.data.nearTurnAlertSent is bool)
           && validString(request.resource.data.attendeeName, 1, 120)
           && (!('queueNumber' in request.resource.data)
               || (request.resource.data.queueNumber is int
@@ -250,7 +289,156 @@ service cloud.firestore {
         && request.resource.data.status == 'pending';
     }
 
-    // 7. Free Live Multiplayer Friends Trivia Rooms (`trivia_rooms/{roomCode}`)
+    // 7. Feature 2 — Church-Isolated Live Liturgy Sync («إحنا فين في القداس؟»)
+    // Single-service Deacon delegation grants ONLY part-changing rights on THIS live service
+    // with ZERO access to confession sessions, attendees, or personal data!
+    match /live_liturgy_sessions/{sessionId} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && isRegisteredPriest(request.auth.uid)
+        && request.resource.data.priestUid == request.auth.uid
+        && request.resource.data.status == 'live'
+        && validString(request.resource.data.churchKey, 3, 80)
+        && validString(request.resource.data.churchName, 2, 120)
+        && validString(request.resource.data.liturgyId, 3, 40)
+        && request.resource.data.currentSectionIndex is int
+        && request.resource.data.currentSectionIndex >= 0
+        && request.resource.data.currentSectionIndex <= 30;
+
+      allow update: if (
+        // Priest owner controls own live service (immutable priestUid & churchKey)
+        isSignedIn()
+        && resource.data.priestUid == request.auth.uid
+        && request.resource.data.priestUid == resource.data.priestUid
+        && request.resource.data.churchKey == resource.data.churchKey
+        && request.resource.data.status in ['live', 'ended']
+      ) || (
+        // Single-service Deacon claims open delegation slot using Abouna's exact invite code
+        isSignedIn()
+        && resource.data.status == 'live'
+        && resource.data.delegatedDeaconUid == ''
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'delegatedDeaconUid', 'delegatedDeaconName', 'claimedInviteCode', 'updatedAt'
+           ])
+        && request.resource.data.delegatedDeaconUid == request.auth.uid
+        && validString(request.resource.data.delegatedDeaconName, 1, 60)
+        && request.resource.data.claimedInviteCode == resource.data.deaconInviteCode
+      ) || (
+        // Delegated Deacon updates ONLY the current part index/title while THIS service is live!
+        isSignedIn()
+        && resource.data.status == 'live'
+        && resource.data.delegatedDeaconUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'currentSectionIndex', 'currentSectionTitle', 'updatedAt'
+           ])
+        && request.resource.data.currentSectionIndex is int
+        && request.resource.data.currentSectionIndex >= 0
+        && request.resource.data.currentSectionIndex <= 30
+        && validString(request.resource.data.currentSectionTitle, 1, 120)
+      );
+
+      allow delete: if isSignedIn() && resource.data.priestUid == request.auth.uid;
+    }
+
+    // 7b. Feature 3 — Church Visitor Guides («أول مرة أزور الكنيسة») & Authorized Church Stewards
+    // - Anyone can read verified church visitor cards (no GPS/location needed).
+    // - ONLY the registered priest of THAT exact church OR an authorized steward listed in
+    //   `church_stewards/{churchKey}/members/{uid}` can create/update the church's visitor card!
+    function isChurchPriestFor(churchName) {
+      return isRegisteredPriest(request.auth.uid)
+        && get(/databases/$(database)/documents/priests/$(request.auth.uid)).data.church == churchName;
+    }
+
+    function isAuthorizedChurchSteward(churchKey) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/church_stewards/$(churchKey)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/church_stewards/$(churchKey)/members/$(request.auth.uid)).data.active == true;
+    }
+
+    match /church_stewards/{churchKey}/members/{stewardUid} {
+      allow get: if isOwner(stewardUid)
+        || (isSignedIn() && isRegisteredPriest(request.auth.uid));
+      allow list: if false;
+
+      // Only the registered priest of that church can authorize or update a steward for that church
+      allow create, update: if isSignedIn()
+        && validString(request.resource.data.churchName, 2, 120)
+        && isChurchPriestFor(request.resource.data.churchName)
+        && request.resource.data.grantedByPriestUid == request.auth.uid
+        && request.resource.data.active is bool;
+
+      allow delete: if isSignedIn()
+        && resource.data.grantedByPriestUid == request.auth.uid;
+    }
+
+    match /church_visitor_guides/{churchKey} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+             'churchKey', 'diocese', 'churchName', 'entrancePhotoUrl',
+             'nearestLandmark', 'arrivalDirections', 'wheelchairAccessStatus',
+             'wheelchairNote', 'meetingLocation', 'updatedByUid',
+             'updatedByName', 'lastUpdatedAt'
+           ])
+        && request.resource.data.churchKey == churchKey
+        && validString(request.resource.data.churchName, 2, 120)
+        && validString(request.resource.data.diocese, 2, 100)
+        && request.resource.data.updatedByUid == request.auth.uid
+        && request.resource.data.wheelchairAccessStatus in ['yes', 'no', 'unknown']
+        && (!('entrancePhotoUrl' in request.resource.data)
+            || (request.resource.data.entrancePhotoUrl is string
+                && request.resource.data.entrancePhotoUrl.size() <= 500))
+        && (!('nearestLandmark' in request.resource.data)
+            || (request.resource.data.nearestLandmark is string
+                && request.resource.data.nearestLandmark.size() <= 200))
+        && (!('arrivalDirections' in request.resource.data)
+            || (request.resource.data.arrivalDirections is string
+                && request.resource.data.arrivalDirections.size() <= 700))
+        && (!('wheelchairNote' in request.resource.data)
+            || (request.resource.data.wheelchairNote is string
+                && request.resource.data.wheelchairNote.size() <= 200))
+        && (!('meetingLocation' in request.resource.data)
+            || (request.resource.data.meetingLocation is string
+                && request.resource.data.meetingLocation.size() <= 250))
+        && (isChurchPriestFor(request.resource.data.churchName)
+            || isAuthorizedChurchSteward(churchKey));
+
+      allow update: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+             'churchKey', 'diocese', 'churchName', 'entrancePhotoUrl',
+             'nearestLandmark', 'arrivalDirections', 'wheelchairAccessStatus',
+             'wheelchairNote', 'meetingLocation', 'updatedByUid',
+             'updatedByName', 'lastUpdatedAt'
+           ])
+        && request.resource.data.churchKey == churchKey
+        && request.resource.data.churchName == resource.data.churchName
+        && request.resource.data.diocese == resource.data.diocese
+        && request.resource.data.updatedByUid == request.auth.uid
+        && request.resource.data.wheelchairAccessStatus in ['yes', 'no', 'unknown']
+        && (!('entrancePhotoUrl' in request.resource.data)
+            || (request.resource.data.entrancePhotoUrl is string
+                && request.resource.data.entrancePhotoUrl.size() <= 500))
+        && (!('nearestLandmark' in request.resource.data)
+            || (request.resource.data.nearestLandmark is string
+                && request.resource.data.nearestLandmark.size() <= 200))
+        && (!('arrivalDirections' in request.resource.data)
+            || (request.resource.data.arrivalDirections is string
+                && request.resource.data.arrivalDirections.size() <= 700))
+        && (!('wheelchairNote' in request.resource.data)
+            || (request.resource.data.wheelchairNote is string
+                && request.resource.data.wheelchairNote.size() <= 200))
+        && (!('meetingLocation' in request.resource.data)
+            || (request.resource.data.meetingLocation is string
+                && request.resource.data.meetingLocation.size() <= 250))
+        && (isChurchPriestFor(resource.data.churchName)
+            || isAuthorizedChurchSteward(churchKey));
+
+      allow delete: if false;
+    }
+
+    // 8. Free Live Multiplayer Friends Trivia Rooms (`trivia_rooms/{roomCode}`)
     match /trivia_rooms/{roomCode} {
       allow get: if isSignedIn();
       allow list: if false;

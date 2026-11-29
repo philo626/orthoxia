@@ -61,5 +61,6 @@ GoogleService-Info.plist
 *.aab
 .tmp/
 
-# Widget Preview related
+# Widget Preview & local agent helpers
 .widget_preview/
+.agents/

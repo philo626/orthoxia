@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../core/services/confession_queue_engine.dart';
 import '../../core/services/confession_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
@@ -40,6 +41,7 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
   bool _editingProfile = false;
   bool _prefilledFromProfile = false;
   bool _syncedPrivateCode = false;
+  String? _advancingSessionId;
   String _localCode = '';
   String _confessorsQuery = '';
   String _confessorsFilter = 'all'; // 'all' | 'due' | 'done'
@@ -1899,7 +1901,9 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: s.isCancelled ? null : () => _service.toggleSessionOpen(s.id, !s.isOpen),
+                  onPressed: (s.isCancelled || s.isEnded)
+                      ? null
+                      : () => _service.toggleSessionOpen(s.id, !s.isOpen),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: s.isOpen ? p.accent : p.sage,
                     side: BorderSide(color: s.isOpen ? p.goldBorder : p.sage),
@@ -1907,24 +1911,53 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                   ),
                   icon: Icon(s.isOpen ? Icons.lock_outline_rounded : Icons.lock_open_rounded, size: 16),
                   label: Text(
-                    s.isOpen ? 'قفل التسجيل' : 'فتح التسجيل',
+                    s.isEnded
+                        ? 'الجلسة منتهية'
+                        : (s.isOpen ? 'قفل التسجيل' : 'فتح التسجيل'),
                     style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.bold),
                   ),
                 ),
               ),
-              if (!s.isCancelled) ...[
-                const SizedBox(width: 8),
+              if (!s.isCancelled && !s.isEnded) ...[
+                const SizedBox(width: 6),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    HapticFeedback.mediumImpact();
+                    final ok = await _service.endConfessionSession(s.id);
+                    if (ok && mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'تم إنهاء الجلسة ✓ ولن تُرسل أي تنبيهات دور بعدها.',
+                            style: GoogleFonts.cairo(),
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: p.inkSecondary,
+                    side: BorderSide(color: p.border),
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 9),
+                  ),
+                  icon: const Icon(Icons.stop_circle_outlined, size: 16),
+                  label: Text(
+                    'إنهاء الجلسة',
+                    style: GoogleFonts.cairo(fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const SizedBox(width: 6),
                 OutlinedButton.icon(
                   onPressed: () => _openPostponeSessionSheet(s),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: p.danger,
                     side: BorderSide(color: p.danger.withValues(alpha: 0.6)),
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 9),
                   ),
                   icon: const Icon(Icons.event_busy_rounded, size: 16),
                   label: Text(
-                    'تأجيل طارئ',
-                    style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.bold),
+                    'تأجيل',
+                    style: GoogleFonts.cairo(fontSize: 11, fontWeight: FontWeight.bold),
                   ),
                 ),
               ],
@@ -1941,6 +1974,8 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                   style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkMuted),
                 );
               }
+              final arrivedWaiting = ConfessionQueueEngine.orderedArrivedWaiting(attendees);
+              final isAdvancing = _advancingSessionId == s.id;
               return Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
@@ -1951,15 +1986,62 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'قائمة الحضور (${attendees.length}):',
-                      style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold, color: p.accent),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'قائمة الحضور (${attendees.length}) • وصلوا فعلاً: ${arrivedWaiting.length}',
+                            style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold, color: p.accent),
+                          ),
+                        ),
+                      ],
                     ),
+                    if (!s.isCancelled && !s.isEnded && arrivedWaiting.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: isAdvancing
+                              ? null
+                              : () async {
+                                  HapticFeedback.mediumImpact();
+                                  setState(() => _advancingSessionId = s.id);
+                                  final (_, msg) =
+                                      await _service.advanceConfessionQueue(s, attendees);
+                                  if (!mounted) return;
+                                  setState(() => _advancingSessionId = null);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(msg, style: GoogleFonts.cairo())),
+                                  );
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: p.sage,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                          ),
+                          icon: isAdvancing
+                              ? const SizedBox(
+                                  width: 15,
+                                  height: 15,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Icon(Icons.skip_next_rounded, size: 19),
+                          label: Text(
+                            'تقديم الدور التالي (إنهاء: ${arrivedWaiting.first.attendeeName})',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cairo(fontSize: 11.8, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 6),
                     ...List.generate(attendees.length, (i) {
                       final att = attendees[i];
                       final isWait = att.status == 'waitlist';
                       final isDone = att.confessed;
+                      final hasArrived = att.hasArrived;
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Row(
@@ -2000,6 +2082,17 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                                       color: p.ink,
                                     ),
                                   ),
+                                  if (!isDone && !isWait)
+                                    Text(
+                                      hasArrived
+                                          ? 'وصل الكنيسة ✓ (ترتيب #${att.arrivalNumber})${att.notifyNearTurn ? ' • مفعّل التنبيه' : ''}'
+                                          : 'سجّل «هحضر» (لم يصل بعد)',
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: hasArrived ? p.sage : p.inkMuted,
+                                      ),
+                                    ),
                                   if (isDone && att.nextDateIso.isNotEmpty)
                                     Text(
                                       'اعترف ✓ • يرجع بعد ${PriestConfessorRecord.formatIntervalLabel(att.nextIntervalDays)} (${PriestConfessorRecord.formatArabicDateShort(att.nextDateIso)})',
@@ -2012,6 +2105,30 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                                 ],
                               ),
                             ),
+                            if (!isDone && !isWait && !hasArrived && !s.isEnded && !s.isCancelled)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 5),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () => _service.markAttendeeArrivedByPriest(s, att),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: p.goldSoft,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: p.goldBorder),
+                                    ),
+                                    child: Text(
+                                      'وصل ✓',
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: p.ink,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             InkWell(
                               borderRadius: BorderRadius.circular(8),
                               onTap: () => _openMarkConfessedSheet(session: s, attendee: att),

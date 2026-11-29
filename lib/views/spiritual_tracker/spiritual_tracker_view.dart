@@ -63,7 +63,7 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
             backgroundColor: p.background,
             elevation: 0,
             title: Text(
-              'مُتتبع الجهاد الروحي',
+              'نوتتي الروحية',
               style: GoogleFonts.amiri(
                 fontWeight: FontWeight.w700,
                 fontSize: 22,

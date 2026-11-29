@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -51,6 +52,27 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
   bool _confirmedOrdainedPriest = false;
   String? _pendingEmail;
   String? _errorMsg;
+  String? _lastErrorCode;
+  int _christSceneIndex = 0;
+  Timer? _sceneTimer;
+
+  static const List<Map<String, String>> _christScenes = [
+    {
+      'image': 'assets/images/christ_pantocrator.jpg',
+      'verse': '«أَنَا هُوَ نُورُ الْعَالَمِ»  •  يو ٨: ١٢',
+      'caption': 'السيد المسيح ضابط الكل — سلامك كل يوم',
+    },
+    {
+      'image': 'assets/images/christ_good_shepherd.jpg',
+      'verse': '«أَنَا هُوَ الرَّاعِي الصَّالِحُ»  •  يو ١٠: ١١',
+      'caption': 'معاك خطوة بخطوة في صلواتك وقانونك',
+    },
+    {
+      'image': 'assets/images/christ_resurrection.jpg',
+      'verse': '«هَأَنَا مَعَكُمْ كُلَّ الأَيَّامِ»  •  مت ٢٨: ٢٠',
+      'caption': 'نور القيامة يملأ بيتك ويومك',
+    },
+  ];
 
   late final AnimationController _ambientCtrl;
   late final AnimationController _entryCtrl;
@@ -75,17 +97,26 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
 
     _ambientCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 16),
+      duration: const Duration(seconds: 12),
     )..repeat();
 
     _entryCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 850),
     )..forward();
+
+    _sceneTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted && _step == 0) {
+        setState(() {
+          _christSceneIndex = (_christSceneIndex + 1) % _christScenes.length;
+        });
+      }
+    });
   }
 
   @override
   void dispose() {
+    _sceneTimer?.cancel();
     _ambientCtrl.dispose();
     _entryCtrl.dispose();
     _nameCtrl.dispose();
@@ -261,31 +292,44 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
     if (!_ensurePriestGuardAccepted()) return;
 
     final name = _nameCtrl.text.trim();
-    final email = _emailCtrl.text.trim();
+    final email = FirebaseService.normalizeEmail(_emailCtrl.text);
     final pass = _passCtrl.text;
 
     if (!_isLogin && name.isEmpty) {
-      setState(() => _errorMsg = 'من فضلك اكتب اسمك الأول.');
+      setState(() {
+        _errorMsg = 'من فضلك اكتب اسمك الأول.';
+        _lastErrorCode = null;
+      });
       return;
     }
-    if (email.isEmpty || !email.contains('@')) {
-      setState(() => _errorMsg = 'من فضلك اكتب الإيميل بتاعك صح.');
+    if (email.isEmpty || !email.contains('@') || !email.contains('.')) {
+      setState(() {
+        _errorMsg = 'من فضلك اكتب الإيميل بتاعك صح (مثال: name@gmail.com).';
+        _lastErrorCode = 'invalid-email';
+      });
       return;
     }
     if (!_isLogin) {
       final passErr = SecurityGuardService.validateNewPassword(pass);
       if (passErr != null) {
-        setState(() => _errorMsg = passErr);
+        setState(() {
+          _errorMsg = passErr;
+          _lastErrorCode = 'weak-password';
+        });
         return;
       }
-    } else if (pass.length < 6) {
-      setState(() => _errorMsg = 'من فضلك اكتب كلمة المرور صح.');
+    } else if (pass.isEmpty) {
+      setState(() {
+        _errorMsg = 'من فضلك اكتب كلمة المرور.';
+        _lastErrorCode = null;
+      });
       return;
     }
 
     setState(() {
       _busy = true;
       _errorMsg = null;
+      _lastErrorCode = null;
     });
 
     final res = await _firebase.signInOrRegisterWithEmail(
@@ -300,6 +344,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
       setState(() {
         _busy = false;
         _errorMsg = res.message;
+        _lastErrorCode = res.errorCode;
       });
       return;
     }
@@ -352,8 +397,14 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
   }
 
   void _showForgotPasswordSheet() {
-    final resetCtrl = TextEditingController(text: _emailCtrl.text.trim());
+    final resetCtrl = TextEditingController(
+      text: FirebaseService.normalizeEmail(_emailCtrl.text),
+    );
+    final linkCtrl = TextEditingController();
+    final newPassCtrl = TextEditingController();
     bool sending = false;
+    bool useInAppReset = false;
+    bool obscureNew = true;
     String? feedback;
     bool isSuccess = false;
 
@@ -366,95 +417,184 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
         return StatefulBuilder(
           builder: (ctx, setSheet) => Padding(
             padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(22, 14, 22, 26),
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-                border: Border(top: BorderSide(color: p.border)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: p.border,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'استعادة كلمة المرور',
-                    style: GoogleFonts.amiri(
-                      fontSize: 23,
-                      fontWeight: FontWeight.bold,
-                      color: p.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'أدخل بريدك الإلكتروني المسجّل وسنرسل لك رابطاً لتعيين كلمة مرور جديدة.',
-                    style: GoogleFonts.cairo(fontSize: 13, color: p.inkSecondary, height: 1.5),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: resetCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    style: GoogleFonts.cairo(color: p.ink, fontSize: 14),
-                    decoration: const InputDecoration(
-                      hintText: 'البريد الإلكتروني',
-                      prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
-                    ),
-                  ),
-                  if (feedback != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: (isSuccess ? p.sage : p.danger).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        feedback!,
-                        style: GoogleFonts.cairo(
-                          fontSize: 12.5,
-                          color: isSuccess ? p.sage : p.danger,
-                          fontWeight: FontWeight.w600,
+            child: SingleChildScrollView(
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(22, 14, 22, 26),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+                  border: Border(top: BorderSide(color: p.border)),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: p.border,
+                          borderRadius: BorderRadius.circular(4),
                         ),
                       ),
                     ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'استعادة كلمة المرور',
+                      style: GoogleFonts.amiri(
+                        fontSize: 23,
+                        fontWeight: FontWeight.bold,
+                        color: p.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    // 2-mode switch: Send Link OR Paste Link inside the App
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: p.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _segmentedTab(
+                              p: p,
+                              label: 'ابعت رابط للإيميل',
+                              active: !useInAppReset,
+                              onTap: () => setSheet(() {
+                                useInAppReset = false;
+                                feedback = null;
+                              }),
+                            ),
+                          ),
+                          Expanded(
+                            child: _segmentedTab(
+                              p: p,
+                              label: 'عندي الرابط — غيّر هنا',
+                              active: useInAppReset,
+                              onTap: () => setSheet(() {
+                                useInAppReset = true;
+                                feedback = null;
+                              }),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (!useInAppReset) ...[
+                      Text(
+                        'اكتب الإيميل اللي سجّلت بيه وهنبعتلك رسالة من أرثوذكسيا فيها رابط تغيير كلمة المرور.',
+                        style: GoogleFonts.cairo(fontSize: 12.5, color: p.inkSecondary, height: 1.55),
+                      ),
+                      const SizedBox(height: 14),
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: TextField(
+                          controller: resetCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          style: GoogleFonts.cairo(color: p.ink, fontSize: 14),
+                          decoration: const InputDecoration(
+                            hintText: 'name@gmail.com',
+                            prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+                          ),
+                        ),
+                      ),
+                    ] else ...[
+                      Text(
+                        'لو وصلك الرابط على الإيميل ومفتحش في المتصفح، انسخه كامل والصقه هنا وهنغيّر كلمة المرور فوراً من داخل التطبيق:',
+                        style: GoogleFonts.cairo(fontSize: 12.5, color: p.inkSecondary, height: 1.55),
+                      ),
+                      const SizedBox(height: 12),
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: TextField(
+                          controller: linkCtrl,
+                          maxLines: 2,
+                          style: GoogleFonts.cairo(color: p.ink, fontSize: 12.5),
+                          decoration: const InputDecoration(
+                            hintText: 'الصق رابط الاستعادة من الإيميل هنا...',
+                            prefixIcon: Icon(Icons.link_rounded, size: 20),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: newPassCtrl,
+                        obscureText: obscureNew,
+                        style: GoogleFonts.cairo(color: p.ink, fontSize: 14),
+                        decoration: InputDecoration(
+                          hintText: 'كلمة المرور الجديدة (٨ أحرف بحروف وأرقام)',
+                          prefixIcon: const Icon(Icons.lock_reset_rounded, size: 20),
+                          suffixIcon: IconButton(
+                            icon: Icon(
+                              obscureNew ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                              color: p.inkMuted,
+                              size: 20,
+                            ),
+                            onPressed: () => setSheet(() => obscureNew = !obscureNew),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (feedback != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: (isSuccess ? p.sage : p.danger).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          feedback!,
+                          style: GoogleFonts.cairo(
+                            fontSize: 12.5,
+                            color: isSuccess ? p.sage : p.danger,
+                            fontWeight: FontWeight.w600,
+                            height: 1.55,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: sending
+                          ? null
+                          : () async {
+                              setSheet(() {
+                                sending = true;
+                                feedback = null;
+                              });
+                              final res = !useInAppReset
+                                  ? await _firebase.sendPasswordResetEmail(resetCtrl.text)
+                                  : await _firebase.confirmPasswordResetFromLink(
+                                      linkOrCode: linkCtrl.text,
+                                      newPassword: newPassCtrl.text,
+                                    );
+                              if (!ctx.mounted) return;
+                              setSheet(() {
+                                sending = false;
+                                isSuccess = res.success;
+                                feedback = res.message;
+                              });
+                              if (useInAppReset && res.success) {
+                                _passCtrl.text = newPassCtrl.text;
+                              }
+                            },
+                      child: sending
+                          ? SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: p.onAccent),
+                            )
+                          : Text(!useInAppReset ? 'إرسال رابط الاستعادة' : 'تغيير كلمة المرور الآن'),
+                    ),
                   ],
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: sending
-                        ? null
-                        : () async {
-                            setSheet(() {
-                              sending = true;
-                              feedback = null;
-                            });
-                            final res = await _firebase.sendPasswordResetEmail(resetCtrl.text);
-                            if (!ctx.mounted) return;
-                            setSheet(() {
-                              sending = false;
-                              isSuccess = res.success;
-                              feedback = res.message;
-                            });
-                          },
-                    child: sending
-                        ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: p.onAccent),
-                          )
-                        : const Text('إرسال رابط الاستعادة'),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -609,8 +749,13 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. ANIMATED LORD JESUS CHRIST HERO MEDALLION
+            // 1. ANIMATED LORD JESUS CHRIST HERO MEDALLION (MULTI-SCENE MOTION)
             _buildAnimatedChristHero(),
+
+            const SizedBox(height: 12),
+
+            // 1B. CLEAR APP INTRODUCTION CARD («إيه هو أرثوذكسيا؟»)
+            _buildAppIntroCard(p),
 
             const SizedBox(height: 14),
 
@@ -881,19 +1026,100 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
                         color: p.danger.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: p.danger.withValues(alpha: 0.3)),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: p.danger.withValues(alpha: 0.32)),
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Icon(Icons.info_outline_rounded, size: 17, color: p.danger),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _errorMsg!,
-                              style: GoogleFonts.cairo(fontSize: 12.5, color: p.danger),
-                            ),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Icon(Icons.info_outline_rounded, size: 17, color: p.danger),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _errorMsg!,
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 12.2,
+                                    color: p.danger,
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
+                          if (_isLogin &&
+                              (_lastErrorCode == 'invalid-credential' ||
+                                  _lastErrorCode == 'invalid_login_credentials' ||
+                                  _lastErrorCode == 'user-not-found' ||
+                                  _lastErrorCode == 'wrong-password')) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                ActionChip(
+                                  visualDensity: VisualDensity.compact,
+                                  backgroundColor: p.surface,
+                                  side: BorderSide(color: p.goldBorder),
+                                  label: Text(
+                                    'إنشاء حساب جديد',
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: p.ink,
+                                    ),
+                                  ),
+                                  onPressed: () => setState(() {
+                                    _isLogin = false;
+                                    _errorMsg = null;
+                                    _lastErrorCode = null;
+                                  }),
+                                ),
+                                ActionChip(
+                                  visualDensity: VisualDensity.compact,
+                                  backgroundColor: p.surface,
+                                  side: BorderSide(color: p.border),
+                                  label: Text(
+                                    'نسيت كلمة المرور؟',
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: p.accent,
+                                    ),
+                                  ),
+                                  onPressed: _showForgotPasswordSheet,
+                                ),
+                              ],
+                            ),
+                          ] else if (!_isLogin && _lastErrorCode == 'email-already-in-use') ...[
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: ActionChip(
+                                visualDensity: VisualDensity.compact,
+                                backgroundColor: p.surface,
+                                side: BorderSide(color: p.goldBorder),
+                                label: Text(
+                                  'تسجيل الدخول بهذا الإيميل',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: p.ink,
+                                  ),
+                                ),
+                                onPressed: () => setState(() {
+                                  _isLogin = true;
+                                  _errorMsg = null;
+                                  _lastErrorCode = null;
+                                }),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -913,14 +1139,19 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                     const SizedBox(height: 11),
                   ],
 
-                  TextField(
-                    controller: _emailCtrl,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    style: GoogleFonts.cairo(color: p.ink, fontSize: 14),
-                    decoration: const InputDecoration(
-                      hintText: 'البريد الإلكتروني',
-                      prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: TextField(
+                      controller: _emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      textInputAction: TextInputAction.next,
+                      style: GoogleFonts.cairo(color: p.ink, fontSize: 14),
+                      decoration: const InputDecoration(
+                        hintText: 'name@gmail.com',
+                        prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+                      ),
                     ),
                   ),
 
@@ -1047,130 +1278,265 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
     );
   }
 
-  /// Luminous Animated Lord Jesus Christ Hero Medallion with Breathing Halo & Rotating Rays
+  /// Luminous Animated Lord Jesus Christ Hero with Multi-Scene Motion,
+  /// Ken Burns Glide, Rotating Sacred Halo Rays, and Divine Light Sweep.
   Widget _buildAnimatedChristHero() {
+    final scene = _christScenes[_christSceneIndex];
     return AnimatedBuilder(
       animation: _ambientCtrl,
-      builder: (_, child) {
+      builder: (_, _) {
         final t = _ambientCtrl.value;
         final wave = math.sin(t * 2 * math.pi);
+        final sway = math.cos(t * 2 * math.pi);
         final pulse = 0.5 + 0.5 * math.sin(t * 4 * math.pi);
-        final floatY = wave * 3.5;
-        final imgScale = 1.0 + 0.045 * (0.5 + 0.5 * math.cos(t * 2 * math.pi));
+        final floatY = wave * 6.5;
+        final panX = sway * 5.5;
+        final imgScale = 1.05 + 0.065 * (0.5 + 0.5 * math.sin(t * 2 * math.pi));
 
         return Column(
           children: [
-            SizedBox(
-              height: 186,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Soft pulsing golden aura
-                  Container(
-                    width: 172 + pulse * 18,
-                    height: 172 + pulse * 18,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          const Color(0xFFE8C476).withValues(alpha: 0.38 + pulse * 0.14),
-                          const Color(0xFFB38634).withValues(alpha: 0.10),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  // Slowly turning sacred Byzantine/Coptic halo rays
-                  Transform.rotate(
-                    angle: t * 2 * math.pi,
-                    child: CustomPaint(
-                      size: const Size(182, 182),
-                      painter: _SacredChristHaloPainter(),
-                    ),
-                  ),
-
-                  // Floating Arched Medallion of Lord Jesus Christ Pantocrator
-                  Transform.translate(
-                    offset: Offset(0, floatY),
-                    child: Container(
-                      width: 138,
-                      height: 152,
-                      padding: const EdgeInsets.all(3.5),
+            GestureDetector(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() {
+                  _christSceneIndex = (_christSceneIndex + 1) % _christScenes.length;
+                });
+              },
+              child: SizedBox(
+                height: 204,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // Soft pulsing golden aura
+                    Container(
+                      width: 192 + pulse * 24,
+                      height: 192 + pulse * 24,
                       decoration: BoxDecoration(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(72),
-                          bottom: Radius.circular(26),
-                        ),
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
                           colors: [
-                            Color(0xFFF6DB9C),
-                            Color(0xFFC29542),
-                            Color(0xFF704D18),
+                            const Color(0xFFF0C665).withValues(alpha: 0.42 + pulse * 0.16),
+                            const Color(0xFFB38634).withValues(alpha: 0.12),
+                            Colors.transparent,
                           ],
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFE3BD6E).withValues(alpha: 0.32),
-                            blurRadius: 22,
-                            spreadRadius: 1,
-                          ),
-                        ],
                       ),
-                      child: ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(69),
-                          bottom: Radius.circular(23),
+                    ),
+
+                    // Slowly turning sacred Byzantine/Coptic halo rays
+                    Transform.rotate(
+                      angle: t * 2 * math.pi,
+                      child: CustomPaint(
+                        size: const Size(202, 202),
+                        painter: _SacredChristHaloPainter(),
+                      ),
+                    ),
+
+                    // Floating Arched Sanctuary Medallion with Living Christ Motion
+                    Transform.translate(
+                      offset: Offset(0, floatY),
+                      child: Container(
+                        width: 152,
+                        height: 168,
+                        padding: const EdgeInsets.all(3.5),
+                        decoration: BoxDecoration(
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(78),
+                            bottom: Radius.circular(28),
+                          ),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color(0xFFF9E0A4),
+                              Color(0xFFD6A84E),
+                              Color(0xFF704D18),
+                            ],
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFFF0C665).withValues(alpha: 0.36 + pulse * 0.1),
+                              blurRadius: 26,
+                              spreadRadius: 1,
+                            ),
+                          ],
                         ),
-                        child: Transform.scale(
-                          scale: imgScale,
-                          child: Image.asset(
-                            'assets/images/christ_pantocrator.jpg',
-                            fit: BoxFit.cover,
-                            alignment: Alignment.topCenter,
+                        child: ClipRRect(
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(75),
+                            bottom: Radius.circular(25),
+                          ),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 900),
+                                switchInCurve: Curves.easeInOut,
+                                switchOutCurve: Curves.easeInOut,
+                                child: Transform.translate(
+                                  key: ValueKey(scene['image']),
+                                  offset: Offset(panX, -floatY * 0.35),
+                                  child: Transform.scale(
+                                    scale: imgScale,
+                                    child: Image.asset(
+                                      scene['image']!,
+                                      fit: BoxFit.cover,
+                                      alignment: Alignment.topCenter,
+                                      width: double.infinity,
+                                      height: double.infinity,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              // Gentle heavenly light sweep gliding over the icon
+                              IgnorePointer(
+                                child: CustomPaint(
+                                  painter: _DivineLightSweepPainter(progress: t),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 6),
-            child!,
+            // Scene progress dots
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(_christScenes.length, (idx) {
+                final active = idx == _christSceneIndex;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 260),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: active ? 20 : 6,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: active
+                        ? const Color(0xFFF0C665)
+                        : const Color(0xFFF0C665).withValues(alpha: 0.28),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                );
+              }),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'أرثوذكسيا',
+              style: GoogleFonts.amiri(
+                fontSize: 33,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFFFBF3E4),
+                height: 1.05,
+              ),
+            ),
+            const SizedBox(height: 5),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 500),
+              child: Container(
+                key: ValueKey(scene['verse']),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0C665).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFFF0C665).withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Text(
+                  scene['verse']!,
+                  style: GoogleFonts.amiri(
+                    fontSize: 15,
+                    color: const Color(0xFFF5DEAE),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
           ],
         );
       },
+    );
+  }
+
+  /// Clear, concise Egyptian Arabic introduction to Orthodoxia right on the welcome screen
+  Widget _buildAppIntroCard(AppPalette p) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+      decoration: BoxDecoration(
+        color: p.surface.withValues(alpha: p.isDark ? 0.92 : 0.98),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: p.goldBorder),
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'أرثوذكسيا',
-            style: GoogleFonts.amiri(
-              fontSize: 32,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFFFBF3E4),
-              height: 1.05,
-            ),
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: p.goldSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Center(child: CopticCross(size: 16, color: p.gold)),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  'رفيقك الروحي اليومي — شغّال بدون نت ومجاني بالكامل',
+                  style: GoogleFonts.cairo(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 5),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE5C175).withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: const Color(0xFFE5C175).withValues(alpha: 0.35),
-              ),
-            ),
-            child: Text(
-              '«أَنَا هُوَ نُورُ الْعَالَمِ»  •  يو ٨: ١٢',
-              style: GoogleFonts.amiri(
-                fontSize: 15,
-                color: const Color(0xFFF4DCAA),
-                fontWeight: FontWeight.w600,
-              ),
+          const SizedBox(height: 8),
+          Text(
+            'أرثوذكسيا بيجمعلك كل اللي تحتاجه في حياتك الروحية في مكان واحد هادي وبسيط:',
+            style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary, height: 1.5),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _introPill(p, Icons.auto_stories_rounded, 'الأجبية والقداسات والبصخة الكاملة'),
+              _introPill(p, Icons.menu_book_rounded, 'الكتاب المقدس والتفسير والألحان'),
+              _introPill(p, Icons.lock_outline_rounded, 'نوتتك الروحية ومواعيد أبونا بسرية'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _introPill(AppPalette p, IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: p.surfaceSubtle,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: p.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13.5, color: p.gold),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: GoogleFonts.cairo(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: p.ink,
             ),
           ),
         ],
@@ -1640,5 +2006,30 @@ class _GoldenIncenseMotesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GoldenIncenseMotesPainter oldDelegate) =>
+      oldDelegate.progress != progress;
+}
+
+class _DivineLightSweepPainter extends CustomPainter {
+  final double progress;
+  _DivineLightSweepPainter({required this.progress});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sweepPos = (progress * 1.6) - 0.3;
+    final paint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment(sweepPos - 0.55, -1.0),
+        end: Alignment(sweepPos + 0.55, 1.0),
+        colors: [
+          Colors.transparent,
+          const Color(0xFFFBE6B3).withValues(alpha: 0.18),
+          Colors.transparent,
+        ],
+      ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _DivineLightSweepPainter oldDelegate) =>
       oldDelegate.progress != progress;
 }

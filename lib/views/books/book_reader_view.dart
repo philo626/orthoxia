@@ -5,7 +5,6 @@ import '../../core/services/reading_state_service.dart';
 import '../../core/services/speech_pronunciation_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../models/book_model.dart';
-import '../../providers/ai_companion_provider.dart';
 import '../../providers/books_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../liturgical/widgets/floating_church_bar.dart';
@@ -61,24 +60,6 @@ class _BookReaderViewState extends State<BookReaderView> {
     if (_scrollController.hasClients) {
       _scrollController.jumpTo(0);
     }
-  }
-
-  void _askAiAboutChapter(BuildContext context, BookChapter chapter) {
-    final aiProv = Provider.of<AiCompanionProvider>(context, listen: false);
-    final excerpt = chapter.content.length > 300
-        ? chapter.content.substring(0, 300)
-        : chapter.content;
-    final question = 'أريد شرحاً وتأملاً آبائياً حول "${widget.book.title} - ${chapter.title}":\n\n$excerpt';
-    aiProv.sendMessage(question);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'تم إرسال الفصل للمساعد الآبائي — يمكنك قراءة الشرح في تبويب «اسأل».',
-          style: GoogleFonts.cairo(fontSize: 12.5),
-        ),
-      ),
-    );
   }
 
   @override
@@ -232,51 +213,6 @@ class _BookReaderViewState extends State<BookReaderView> {
                             ),
                           ),
                       ],
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Ask Patristic Companion Card
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: p.goldSoft,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: p.goldBorder),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.forum_outlined, color: p.accent, size: 22),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'تأمل أعمق في هذا الفصل',
-                                  style: GoogleFonts.cairo(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: p.ink,
-                                  ),
-                                ),
-                                Text(
-                                  'اطلب شرحاً آبائياً مبسطاً لهذا النص',
-                                  style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
-                                ),
-                              ],
-                            ),
-                          ),
-                          OutlinedButton(
-                            onPressed: () => _askAiAboutChapter(context, chapter),
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 36),
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                            ),
-                            child: const Text('اسأل'),
-                          ),
-                        ],
-                      ),
                     ),
                   ],
                 ),

@@ -168,9 +168,12 @@ class ConfessionSession {
   final String audienceGroup; // '' / 'عام للكل' | 'الشباب' | 'الأسر والمتزوجين' | 'كبار السن والمرضى' | 'إعدادي وثانوي'
   final int? maxAttendees; // null = عدد مفتوح
   final bool isOpen; // false = أبونا قفل التسجيل
+  final bool isEnded; // true = أبونا أنهى جلسة الاعتراف تماماً (لا تنبيهات بعدها)
   final bool isCancelled; // true = اعتذار / تأجيل طارئ من قدس أبونا
   final String cancelNotice; // رسالة الاعتذار الطارئ من أبونا
   final int currentServingNumber; // نظام الدور المباشر (اللي خلّصوا أو بيتخدموا دلوقتي)
+  final int lastArrivalTicket; // عدّاد تذاكر «وصلت الكنيسة»
+  final List<int> arrivedTicketNumbers; // تذاكر الوصول المجهولة للواقفين فعلياً (بلا أي أسماء أو UIDs)
   final int confirmedCount;
   final int waitlistCount;
   final DateTime? createdAt;
@@ -189,9 +192,12 @@ class ConfessionSession {
     this.audienceGroup = '',
     this.maxAttendees,
     required this.isOpen,
+    this.isEnded = false,
     this.isCancelled = false,
     this.cancelNotice = '',
     this.currentServingNumber = 0,
+    this.lastArrivalTicket = 0,
+    this.arrivedTicketNumbers = const [],
     required this.confirmedCount,
     required this.waitlistCount,
     this.createdAt,
@@ -209,6 +215,12 @@ class ConfessionSession {
   factory ConfessionSession.fromMap(String id, Map<String, dynamic> data) {
     final ts = data['createdAt'];
     final rawMax = data['maxAttendees'];
+    final rawTickets = (data['arrivedTicketNumbers'] as List?)
+            ?.whereType<num>()
+            .map((e) => e.toInt())
+            .where((e) => e > 0)
+            .toList() ??
+        const <int>[];
     return ConfessionSession(
       id: id,
       priestUid: '${data['priestUid'] ?? ''}',
@@ -223,9 +235,12 @@ class ConfessionSession {
       audienceGroup: '${data['audienceGroup'] ?? ''}',
       maxAttendees: rawMax is num && rawMax.toInt() > 0 ? rawMax.toInt() : null,
       isOpen: data['isOpen'] != false,
+      isEnded: data['isEnded'] == true,
       isCancelled: data['isCancelled'] == true,
       cancelNotice: '${data['cancelNotice'] ?? ''}',
       currentServingNumber: (data['currentServingNumber'] as num?)?.toInt() ?? 0,
+      lastArrivalTicket: (data['lastArrivalTicket'] as num?)?.toInt() ?? 0,
+      arrivedTicketNumbers: rawTickets,
       confirmedCount: (data['confirmedCount'] as num?)?.toInt() ?? 0,
       waitlistCount: (data['waitlistCount'] as num?)?.toInt() ?? 0,
       createdAt: ts is Timestamp ? ts.toDate() : null,
@@ -238,8 +253,13 @@ class ConfessionAttendee {
   final String sessionId;
   final String attendeeName;
   final List<String> companionNames; // أفراد الأسرة أو الأطفال المسجّلين مع نفس الموبايل
-  final int queueNumber; // رقم الدور في اليوم (١، ٢، ٣...)
+  final int queueNumber; // رقم التسجيل المبدئي («هحضر»)
   final String status; // 'confirmed' | 'waitlist' | 'cancelled'
+  final String attendanceStage; // 'planned' («هحضر») | 'arrived' («وصلت الكنيسة»)
+  final int arrivalNumber; // ترتيب الوصول الفعلي بالكنيسة (0 = لسه ما وصلش)
+  final bool notifyNearTurn; // اختيار «نبّهني لما يقرب دوري»
+  final bool nearTurnAlertSent; // ضمان إرسال التنبيه مرة واحدة فقط للجلسة
+  final String nearTurnAlertReason; // '' | 'one_ahead' | 'next_now'
   final String dayLabelAr;
   final String startTimeAr;
   final bool confessed; // علامة صح ✓ حددها قدس أبونا بعد ما اعترف
@@ -256,6 +276,11 @@ class ConfessionAttendee {
     this.companionNames = const [],
     this.queueNumber = 0,
     required this.status,
+    this.attendanceStage = 'planned',
+    this.arrivalNumber = 0,
+    this.notifyNearTurn = false,
+    this.nearTurnAlertSent = false,
+    this.nearTurnAlertReason = '',
     required this.dayLabelAr,
     required this.startTimeAr,
     this.confessed = false,
@@ -265,6 +290,8 @@ class ConfessionAttendee {
     this.confessedAt,
     this.updatedAt,
   });
+
+  bool get hasArrived => attendanceStage == 'arrived' && arrivalNumber > 0;
 
   String get displayNameWithFamily =>
       companionNames.isEmpty || attendeeName.contains('(+')
@@ -286,6 +313,11 @@ class ConfessionAttendee {
       companionNames: rawComp,
       queueNumber: (data['queueNumber'] as num?)?.toInt() ?? 0,
       status: '${data['status'] ?? 'confirmed'}',
+      attendanceStage: '${data['attendanceStage'] ?? 'planned'}',
+      arrivalNumber: (data['arrivalNumber'] as num?)?.toInt() ?? 0,
+      notifyNearTurn: data['notifyNearTurn'] == true,
+      nearTurnAlertSent: data['nearTurnAlertSent'] == true,
+      nearTurnAlertReason: '${data['nearTurnAlertReason'] ?? ''}',
       dayLabelAr: '${data['dayLabelAr'] ?? ''}',
       startTimeAr: '${data['startTimeAr'] ?? ''}',
       confessed: data['confessed'] == true,

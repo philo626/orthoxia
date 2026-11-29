@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'core/services/coptic_calendar_service.dart';
+import 'core/services/fcm_push_service.dart';
 import 'core/services/firebase_service.dart';
 import 'core/services/notification_service.dart';
 import 'core/services/patron_saint_service.dart';
@@ -32,6 +33,12 @@ void main() async {
     CopticCalendarService.ensureLectionaryLoaded(),
     PatronSaintService.ensureLoaded(),
   ]);
+  // Initialize background FCM Push (works when phones are locked / app closed for both Priest & Members)
+  await FcmPushService().initSafely();
+  final linkedFather = StorageService().getConfessionFatherUid();
+  if (linkedFather.isNotEmpty) {
+    FcmPushService().syncLinkedFatherTopic(linkedFather);
+  }
 
   runApp(
     MultiProvider(

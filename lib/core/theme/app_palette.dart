@@ -54,47 +54,47 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.isDark,
   });
 
-  /// 1. Warm Parchment (Daylight Editorial — Default)
+  /// 1. Warm Sunlit Parchment (Daylight Sanctuary)
   static const AppPalette lightParchment = AppPalette(
-    canvas: Color(0xFFFAF6EE),
+    canvas: Color(0xFFF9F4EA),
     surface: Color(0xFFFFFFFF),
-    surfaceSubtle: Color(0xFFF3ECE0),
-    surfaceMuted: Color(0xFFEAE1D2),
-    border: Color(0xFFE5DCCD),
-    ink: Color(0xFF1F1A15),
-    inkSecondary: Color(0xFF63574B),
-    inkMuted: Color(0xFF938678),
-    accent: Color(0xFF7E242D), // Dignified liturgical crimson
+    surfaceSubtle: Color(0xFFF2EADF),
+    surfaceMuted: Color(0xFFE9DFCE),
+    border: Color(0xFFE3D8C5),
+    ink: Color(0xFF211B15),
+    inkSecondary: Color(0xFF64584A),
+    inkMuted: Color(0xFF938574),
+    accent: Color(0xFFB3822B), // Warm burnished liturgical gold
     onAccent: Color(0xFFFFFDF9),
-    gold: Color(0xFFA47A2E), // High-contrast burnished antique gold
-    goldSoft: Color(0xFFF6ECD7),
-    goldBorder: Color(0xFFDCC79F),
-    crimson: Color(0xFF7E242D),
-    sage: Color(0xFF3A6B4F),
+    gold: Color(0xFFC49236),
+    goldSoft: Color(0xFFF7EEDB),
+    goldBorder: Color(0xFFDEC79C),
+    crimson: Color(0xFF842931),
+    sage: Color(0xFF3A6F52),
     danger: Color(0xFFB83232),
-    shadow: Color(0x122B2012),
+    shadow: Color(0x142B2012),
     isDark: false,
   );
 
-  /// 2. Warm Charcoal & Antique Gold (Evening / Night)
+  /// 2. Warm Atmospheric Sanctuary Charcoal & Candlelight Gold (Default — inspired by warm twilight sanctuary glow)
   static const AppPalette darkCharcoal = AppPalette(
-    canvas: Color(0xFF11100E),
-    surface: Color(0xFF1A1815),
-    surfaceSubtle: Color(0xFF23201C),
-    surfaceMuted: Color(0xFF2D2924),
-    border: Color(0xFF2E2A23),
-    ink: Color(0xFFF4EEE3),
-    inkSecondary: Color(0xFFB3A89A),
-    inkMuted: Color(0xFF7E7469),
-    accent: Color(0xFFC9A255), // Warm antique leaf gold
-    onAccent: Color(0xFF19130A),
-    gold: Color(0xFFD8B46C),
-    goldSoft: Color(0xFF272116),
-    goldBorder: Color(0xFF473A23),
-    crimson: Color(0xFFA83C46),
-    sage: Color(0xFF5D9674),
+    canvas: Color(0xFF141210), // Deep warm twilight-umber
+    surface: Color(0xFF1E1B17), // Smoked warm sanctuary bronze-slate
+    surfaceSubtle: Color(0xFF28231D), // Elevated warm taupe-brown
+    surfaceMuted: Color(0xFF332D25),
+    border: Color(0xFF383026),
+    ink: Color(0xFFF5EFE4), // Creamy warm ivory
+    inkSecondary: Color(0xFFC5B8A3), // Soft sandstone
+    inkMuted: Color(0xFF8C7F6D),
+    accent: Color(0xFFF0C665), // Radiant candlelight halo gold
+    onAccent: Color(0xFF1A140A),
+    gold: Color(0xFFF2CA6E), // Glowing sanctuary gold
+    goldSoft: Color(0xFF2B2418),
+    goldBorder: Color(0xFF534328),
+    crimson: Color(0xFFB84A52), // Warm Coptic velvet crimson
+    sage: Color(0xFF67A882),
     danger: Color(0xFFE06666),
-    shadow: Color(0x4A000000),
+    shadow: Color(0x55000000),
     isDark: true,
   );
 

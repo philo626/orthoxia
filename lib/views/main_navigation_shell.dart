@@ -6,7 +6,6 @@ import '../core/services/confession_service.dart';
 import '../core/services/storage_service.dart';
 import '../core/theme/app_palette.dart';
 import '../providers/audio_provider.dart';
-import 'ai_companion/ai_companion_view.dart';
 import 'books/scripture_library_hub_view.dart';
 import 'home/home_dashboard_view.dart';
 import 'hymns/hymns_library_view.dart';
@@ -42,7 +41,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
 
   void _navigateToTab(int index, {int? subTab}) {
     HapticFeedback.selectionClick();
-    final clamped = index.clamp(0, 4);
+    final clamped = index.clamp(0, 3);
     if (clamped == 1 && subTab != null) {
       _liturgicalSubTab.value = subTab.clamp(0, 3);
     } else if (clamped == 2 && subTab != null) {
@@ -61,7 +60,6 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       LiturgicalHubView(externalTabNotifier: _liturgicalSubTab),
       ScriptureLibraryHubView(externalTabNotifier: _librarySubTab),
       const HymnsLibraryView(),
-      const AiCompanionView(),
     ];
 
     return Scaffold(
@@ -100,21 +98,21 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                         index: 0,
                         icon: Icons.home_outlined,
                         activeIcon: Icons.home_rounded,
-                        label: 'الرئيسية',
+                        label: 'يومي',
                       ),
                       _buildNavTab(
                         p: p,
                         index: 1,
                         icon: Icons.church_outlined,
                         activeIcon: Icons.church_rounded,
-                        label: 'الصلوات',
+                        label: 'صلواتي',
                       ),
                       _buildNavTab(
                         p: p,
                         index: 2,
                         icon: Icons.menu_book_outlined,
                         activeIcon: Icons.menu_book_rounded,
-                        label: 'المكتبة',
+                        label: 'الكتاب',
                       ),
                       _buildNavTab(
                         p: p,
@@ -123,13 +121,6 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                         activeIcon: Icons.graphic_eq_rounded,
                         label: 'الألحان',
                         liveDot: isAudioPlaying,
-                      ),
-                      _buildNavTab(
-                        p: p,
-                        index: 4,
-                        icon: Icons.forum_outlined,
-                        activeIcon: Icons.forum_rounded,
-                        label: 'المرشد',
                       ),
                     ],
                   ),

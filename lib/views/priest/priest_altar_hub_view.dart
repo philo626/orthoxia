@@ -16,6 +16,7 @@ import '../liturgical/katameros_view.dart';
 import '../liturgical/raising_of_incense_view.dart';
 import '../liturgical/tasbeha_pascha_view.dart';
 import '../liturgies/liturgy_reader_view.dart';
+import '../liturgies/live_liturgy_sync_view.dart';
 
 /// Priest Sanctuary Hub («المذبح والطقوس» — Tab 1 of PriestNavigationShell):
 /// Curated directly for the Altar & Liturgical Service:
@@ -164,6 +165,17 @@ class _PriestAltarHubViewState extends State<PriestAltarHubView>
               style: GoogleFonts.amiri(fontSize: 21, fontWeight: FontWeight.bold, color: p.ink),
             ),
             const SizedBox(height: 10),
+            _altarBookCard(
+              p: p,
+              title: 'ابدأ الخدمة — متابعة القداس المباشرة',
+              subtitle: 'اختر الكنيسة والخدمة أو فوّض شماساً لهذه الخدمة فقط بدون وصول للاعتراف',
+              icon: Icons.podcasts_rounded,
+              badge: 'مباشر',
+              onTap: () => Navigator.push(
+                context,
+                luxeRoute(const LiveLiturgySyncView(initialMode: LiveLiturgyViewMode.priestStart)),
+              ),
+            ),
             _altarBookCard(
               p: p,
               title: 'القداس الباسيلي للقديس باسيليوس الكبير',

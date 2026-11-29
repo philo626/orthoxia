@@ -23,6 +23,7 @@ import '../liturgical/fractions_library_view.dart';
 import '../liturgical/katameros_view.dart';
 import '../liturgical/raising_of_incense_view.dart';
 import '../liturgies/liturgy_reader_view.dart';
+import '../liturgies/live_liturgy_sync_view.dart';
 import '../profile/profile_settings_view.dart';
 import '../search/global_search_view.dart';
 
@@ -298,6 +299,61 @@ class _PriestHomeDashboardViewState extends State<PriestHomeDashboardView> {
                 ),
 
                 const SizedBox(height: 16),
+
+                // 2B. START LIVE LITURGY SERVICE («ابدأ الخدمة — إحنا فين في القداس؟»)
+                PressScale(
+                  scale: 0.985,
+                  onTap: () => Navigator.push(
+                    context,
+                    luxeRoute(
+                      const LiveLiturgySyncView(initialMode: LiveLiturgyViewMode.priestStart),
+                    ),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: p.goldBorder, width: 1.2),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: p.goldSoft,
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: Icon(Icons.podcasts_rounded, color: p.gold, size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'ابدأ الخدمة — إحنا فين في القداس؟',
+                                style: GoogleFonts.amiri(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: p.ink,
+                                ),
+                              ),
+                              Text(
+                                'متابعة مباشرة للشعب أو تفويض شماس لهذه الخدمة فقط',
+                                style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_left_rounded, color: p.gold),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 14),
 
                 // 2. RESUME ALTAR READING BOOKMARK (IF SAVED)
                 if (bookmark != null && (bookmark['title']?.isNotEmpty ?? false)) ...[

@@ -30,10 +30,10 @@ class _WalkthroughViewState extends State<WalkthroughView> {
       'color': AppColors.prayerBlue,
     },
     {
-      'title': 'المساعد الآبائي الذكي',
-      'subtitle': 'إجابات موثوقة بروح آباء الكنيسة',
-      'description': 'رفيقك لدراسة الكتاب المقدس وأقوال الآباء القديسين المقيدة بتفاسير الكنيسة الأرثوذكسية النقية.',
-      'icon': Icons.auto_awesome_rounded,
+      'title': 'مواعيد أبونا ونوتتك الروحية',
+      'subtitle': 'خصوصية كاملة على موبايلك',
+      'description': 'سجّل صلواتك وقانونك اليومي، واعرف مواعيد أب اعترافك ودورك بهدوء مع نوتة اعتراف مشفّرة لا تخرج من جهازك أبداً.',
+      'icon': Icons.lock_outline_rounded,
       'color': AppColors.sacredBurgundy,
     },
   ];

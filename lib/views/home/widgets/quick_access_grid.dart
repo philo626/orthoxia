@@ -74,12 +74,6 @@ class QuickAccessGrid extends StatelessWidget {
         'onTap': onOpenConscience,
       },
       {
-        'title': 'المساعد الآبائي',
-        'icon': Icons.auto_awesome_rounded,
-        'color': AppColors.primaryGold,
-        'onTap': () => onNavigateTab(3), // AI Tab
-      },
-      {
         'title': 'حائط الصلوات',
         'icon': Icons.volunteer_activism_rounded,
         'color': AppColors.successGreen,

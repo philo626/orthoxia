@@ -1,8 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import '../../models/confession_models.dart';
+import 'confession_queue_engine.dart';
+import 'fcm_push_service.dart';
 import 'firebase_service.dart';
 import 'notification_service.dart';
 import 'security_guard_service.dart';
@@ -594,6 +599,7 @@ class ConfessionService {
       church: priest.church,
       diocese: priest.diocese,
     );
+    unawaited(FcmPushService().syncLinkedFatherTopic(priest.priestUid));
     final db = _db;
     final uid = currentUid;
     if (db != null && uid != null) {
@@ -648,12 +654,13 @@ class ConfessionService {
     final safeGroup = SecurityGuardService.sanitizeText(audienceGroup, maxLength: 40, allowNewlines: false);
 
     try {
+      String firstSessionId = '';
       for (int w = 0; w < weeks; w++) {
         final d = date.add(Duration(days: w * 7));
         final iso =
             '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
         final label = w == 0 ? dayLabelAr : _formatArDay(d);
-        await db.collection('confession_sessions').add({
+        final docRef = await db.collection('confession_sessions').add({
           'priestUid': uid,
           'priestName': priest.fullDisplayName,
           'church': priest.church,
@@ -666,15 +673,25 @@ class ConfessionService {
           'audienceGroup': safeGroup,
           'maxAttendees': (maxAttendees != null && maxAttendees > 0) ? maxAttendees : null,
           'isOpen': true,
+          'isEnded': false,
           'isCancelled': false,
           'cancelNotice': '',
           'currentServingNumber': 0,
+          'lastArrivalTicket': 0,
+          'arrivedTicketNumbers': <int>[],
           'confirmedCount': 0,
           'waitlistCount': 0,
           'createdAt': FieldValue.serverTimestamp(),
           'updatedAt': FieldValue.serverTimestamp(),
         });
+        if (firstSessionId.isEmpty) firstSessionId = docRef.id;
       }
+      // Background lock-screen push to linked congregation children!
+      unawaited(triggerServerPush(
+        mode: 'session_broadcast',
+        sessionId: firstSessionId,
+        event: 'published',
+      ));
       if (weeks > 1) {
         return (true, 'اتنشر الجدول الأسبوعي الثابت ($weeks أسابيع جاية) بنجاح لأولاد قدسك ✓');
       }
@@ -705,6 +722,11 @@ class ConfessionService {
         'cancelNotice': safeNotice,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      unawaited(triggerServerPush(
+        mode: 'session_broadcast',
+        sessionId: sessionId,
+        event: 'postponed',
+      ));
       return true;
     } catch (_) {
       return false;
@@ -855,6 +877,11 @@ class ConfessionService {
             'priestUid': liveSession.priestUid,
             'attendeeName': attendeeName.isEmpty ? 'ابن الكنيسة' : attendeeName,
             'status': 'waitlist',
+            'attendanceStage': 'planned',
+            'arrivalNumber': 0,
+            'notifyNearTurn': false,
+            'nearTurnAlertSent': false,
+            'nearTurnAlertReason': '',
             'dayLabelAr': liveSession.dayLabelAr,
             'startTimeAr': liveSession.startTimeAr,
             'updatedAt': FieldValue.serverTimestamp(),
@@ -880,6 +907,11 @@ class ConfessionService {
           'companionNames': cleanCompanions,
           'queueNumber': assignedQueue,
           'status': 'confirmed',
+          'attendanceStage': 'planned',
+          'arrivalNumber': 0,
+          'notifyNearTurn': false,
+          'nearTurnAlertSent': false,
+          'nearTurnAlertReason': '',
           'dayLabelAr': liveSession.dayLabelAr,
           'startTimeAr': liveSession.startTimeAr,
           'updatedAt': FieldValue.serverTimestamp(),
@@ -917,6 +949,12 @@ class ConfessionService {
             'createdAt': FieldValue.serverTimestamp(),
           });
         } catch (_) {}
+        // Send real locked-screen push directly to Abouna's phone!
+        unawaited(triggerServerPush(
+          mode: 'priest_attendance',
+          sessionId: session.id,
+          event: 'registered',
+        ));
       }
 
       return result;
@@ -956,12 +994,21 @@ class ConfessionService {
         final prevStatus = '${aSnap.data()?['status'] ?? ''}';
         if (prevStatus == 'cancelled') return;
 
+        final prevArrivalTicket = (aSnap.data()?['arrivalNumber'] as num?)?.toInt() ?? 0;
+        final nextTickets = List<int>.from(live.arrivedTicketNumbers)
+          ..removeWhere((t) => t == prevArrivalTicket);
+
         tx.set(attendeeRef, {
           'attendeeUid': uid,
           'sessionId': session.id,
           'priestUid': live.priestUid,
           'attendeeName': attendeeName.isEmpty ? 'ابن الكنيسة' : attendeeName,
           'status': 'cancelled',
+          'attendanceStage': 'planned',
+          'arrivalNumber': 0,
+          'notifyNearTurn': false,
+          'nearTurnAlertSent': false,
+          'nearTurnAlertReason': '',
           'dayLabelAr': live.dayLabelAr,
           'startTimeAr': live.startTimeAr,
           'updatedAt': FieldValue.serverTimestamp(),
@@ -974,9 +1021,19 @@ class ConfessionService {
           'waitlistCount': prevStatus == 'waitlist' && live.waitlistCount > 0
               ? live.waitlistCount - 1
               : live.waitlistCount,
+          'arrivedTicketNumbers': nextTickets,
           'updatedAt': FieldValue.serverTimestamp(),
         });
       });
+
+      // Trigger server-side push check in case someone behind just became immediately next,
+      // AND notify Abouna's locked phone of the attendance update!
+      unawaited(triggerQueuePushCheck(session.id));
+      unawaited(triggerServerPush(
+        mode: 'priest_attendance',
+        sessionId: session.id,
+        event: 'cancelled',
+      ));
 
       try {
         await db
@@ -1045,6 +1102,265 @@ class ConfessionService {
   }
 
   // ===========================================================================
+  // 4b. FEATURE 1: «هحضر» vs «وصلت» + «نبّهني لما يقرب دوري» + SERVER PUSH DISPATCH
+  // ===========================================================================
+
+  /// Server push endpoint (`vercel-api/api/queue-push.js`) wired directly to our
+  /// deployed Vercel backend; can still be overridden via `--dart-define=ORTHOXIA_QUEUE_PUSH_URL=...`.
+  static const String queuePushEndpointUrl = String.fromEnvironment(
+    'ORTHOXIA_QUEUE_PUSH_URL',
+    defaultValue: 'https://orthoxia-vercel-api.vercel.app/api/queue-push',
+  );
+
+  /// Calls the unified server-side FCM HTTP v1 push dispatcher for BOTH Priests & Members
+  /// (`queue_advance`, `session_broadcast`, `priest_attendance`, `priest_altar_request`).
+  /// Never throws or blocks UI; never transmits personal names or confession notes.
+  Future<void> triggerServerPush({
+    required String mode,
+    String sessionId = '',
+    String priestUid = '',
+    String event = '',
+  }) async {
+    if (queuePushEndpointUrl.isEmpty) return;
+    if (!SecurityGuardService.isSafeExternalUrl(queuePushEndpointUrl)) return;
+    try {
+      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
+      if (token == null || token.isEmpty) return;
+      final payload = <String, dynamic>{'mode': mode};
+      if (sessionId.isNotEmpty) payload['sessionId'] = sessionId;
+      if (priestUid.isNotEmpty) payload['priestUid'] = priestUid;
+      if (event.isNotEmpty) payload['event'] = event;
+      await http
+          .post(
+            Uri.parse(queuePushEndpointUrl),
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 6));
+    } catch (_) {
+      // Safe silent fallback — local in-app listener remains active.
+    }
+  }
+
+  /// Backward-compatible wrapper for queue near-turn push evaluation.
+  Future<void> triggerQueuePushCheck(String sessionId) async {
+    if (sessionId.isEmpty) return;
+    await triggerServerPush(mode: 'queue_advance', sessionId: sessionId);
+  }
+
+  /// Distinguishes intent («هحضر») from physical arrival («وصلت الكنيسة») atomically.
+  /// Only physically arrived members enter `arrivedTicketNumbers`!
+  Future<(bool, String)> markMyArrival(
+    ConfessionSession session, {
+    required bool arrived,
+  }) async {
+    final db = _db;
+    final uid = currentUid;
+    if (db == null || uid == null) {
+      return (false, 'من فضلك تأكد من تسجيل الدخول والإنترنت.');
+    }
+    if (session.isCancelled || session.isEnded) {
+      return (false, 'هذه الجلسة لم تعد نشطة.');
+    }
+
+    final sessionRef = db.collection('confession_sessions').doc(session.id);
+    final attendeeRef = sessionRef.collection('attendees').doc(uid);
+
+    try {
+      final msg = await db.runTransaction<String>((tx) async {
+        final sSnap = await tx.get(sessionRef);
+        final aSnap = await tx.get(attendeeRef);
+        if (!sSnap.exists || sSnap.data() == null || !aSnap.exists || aSnap.data() == null) {
+          throw Exception('MISSING');
+        }
+        final live = ConfessionSession.fromMap(sSnap.id, sSnap.data()!);
+        final att = ConfessionAttendee.fromMap(uid, aSnap.data()!);
+        if (live.isCancelled || live.isEnded) throw Exception('ENDED');
+        if (att.status != 'confirmed' || att.confessed) throw Exception('INVALID_STATE');
+
+        final tickets = List<int>.from(live.arrivedTicketNumbers);
+        if (arrived) {
+          if (att.hasArrived) {
+            return 'أنت مسجّل بالفعل إنك وصلت الكنيسة (ترتيب #${att.arrivalNumber}).';
+          }
+          final nextTicket = live.lastArrivalTicket + 1;
+          tickets.add(nextTicket);
+          tx.update(attendeeRef, {
+            'attendanceStage': 'arrived',
+            'arrivalNumber': nextTicket,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+          tx.update(sessionRef, {
+            'lastArrivalTicket': nextTicket,
+            'arrivedTicketNumbers': tickets,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+          return 'تم تأكيد وصولك للكنيسة ✓ (ترتيب الوصول #$nextTicket)';
+        } else {
+          if (!att.hasArrived) return 'تم تحديث حالتك إلى «هحضر».';
+          tickets.removeWhere((t) => t == att.arrivalNumber);
+          tx.update(attendeeRef, {
+            'attendanceStage': 'planned',
+            'arrivalNumber': 0,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+          tx.update(sessionRef, {
+            'arrivedTicketNumbers': tickets,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+          return 'تم التراجع عن الوصول — ما زال تسجيلك «هحضر» محفوظاً.';
+        }
+      });
+
+      unawaited(triggerQueuePushCheck(session.id));
+      unawaited(triggerServerPush(
+        mode: 'priest_attendance',
+        sessionId: session.id,
+        event: arrived ? 'arrived' : 'planned',
+      ));
+      return (true, msg);
+    } catch (e) {
+      if (kDebugMode) debugPrint('markMyArrival err: $e');
+      return (false, 'تعذر تحديث حالة الوصول حالياً. حاول مرة أخرى.');
+    }
+  }
+
+  /// Toggles the member's «نبّهني لما يقرب دوري» opt-in preference.
+  Future<bool> setNotifyNearTurn(String sessionId, bool enabled) async {
+    final db = _db;
+    final uid = currentUid;
+    if (db == null || uid == null || sessionId.isEmpty) return false;
+    try {
+      await db
+          .collection('confession_sessions')
+          .doc(sessionId)
+          .collection('attendees')
+          .doc(uid)
+          .update({
+        'notifyNearTurn': enabled,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Records once-per-session alert delivery so repeated taps/updates never re-fire.
+  Future<void> markNearTurnAlertDelivered(String sessionId, String reason) async {
+    final db = _db;
+    final uid = currentUid;
+    if (db == null || uid == null || sessionId.isEmpty) return;
+    try {
+      await db
+          .collection('confession_sessions')
+          .doc(sessionId)
+          .collection('attendees')
+          .doc(uid)
+          .update({
+        'nearTurnAlertSent': true,
+        'nearTurnAlertReason': reason,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {}
+  }
+
+  /// Priest marks an attendee as physically arrived («وصل») at the church door.
+  Future<(bool, String)> markAttendeeArrivedByPriest(
+    ConfessionSession session,
+    ConfessionAttendee attendee,
+  ) async {
+    final db = _db;
+    final uid = currentUid;
+    if (db == null || uid == null || session.priestUid != uid) {
+      return (false, 'تعذر التحديث حالياً.');
+    }
+    final sessionRef = db.collection('confession_sessions').doc(session.id);
+    final attendeeRef = sessionRef.collection('attendees').doc(attendee.attendeeUid);
+    try {
+      await db.runTransaction((tx) async {
+        final sSnap = await tx.get(sessionRef);
+        final aSnap = await tx.get(attendeeRef);
+        if (!sSnap.exists || !aSnap.exists) return;
+        final live = ConfessionSession.fromMap(sSnap.id, sSnap.data()!);
+        final liveAtt = ConfessionAttendee.fromMap(attendee.attendeeUid, aSnap.data()!);
+        if (liveAtt.hasArrived || liveAtt.confessed) return;
+        final nextTicket = live.lastArrivalTicket + 1;
+        final tickets = List<int>.from(live.arrivedTicketNumbers)..add(nextTicket);
+        tx.update(attendeeRef, {
+          'attendanceStage': 'arrived',
+          'arrivalNumber': nextTicket,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        tx.update(sessionRef, {
+          'lastArrivalTicket': nextTicket,
+          'arrivedTicketNumbers': tickets,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
+      return (true, 'تم تأكيد وصول ${attendee.attendeeName} للكنيسة ✓');
+    } catch (_) {
+      return (false, 'تعذر تحديث الوصول حالياً.');
+    }
+  }
+
+  /// Explicit Priest Action: «تقديم الدور التالي» — advances the active arrived queue
+  /// cleanly, marks the current arrived confessor done, updates `arrivedTicketNumbers`,
+  /// and triggers server push evaluation for the person who now has 1 (or 0) ahead!
+  Future<(bool, String)> advanceConfessionQueue(
+    ConfessionSession session,
+    List<ConfessionAttendee> allAttendees,
+  ) async {
+    final db = _db;
+    final uid = currentUid;
+    if (db == null || uid == null || session.priestUid != uid) {
+      return (false, 'تأكد من الاتصال بالإنترنت.');
+    }
+    if (session.isCancelled || session.isEnded) {
+      return (false, 'الجلسة منتهية بالفعل.');
+    }
+    final arrivedWaiting = ConfessionQueueEngine.orderedArrivedWaiting(allAttendees);
+    if (arrivedWaiting.isEmpty) {
+      return (false, 'لا يوجد معترفون في قائمة «وصلوا الكنيسة» حالياً.');
+    }
+
+    final currentPerson = arrivedWaiting.first;
+    final (ok, _) = await markAttendeeConfessed(
+      session: session,
+      attendee: currentPerson,
+      nextIntervalDays: 30,
+    );
+    if (!ok) {
+      return (false, 'تعذر تقديم الدور حالياً.');
+    }
+    final remaining = arrivedWaiting.length - 1;
+    final nextHint = remaining > 0
+        ? 'الدور التالي الآن: ${arrivedWaiting[1].attendeeName}'
+        : 'انتهت قائمة الواصلين حالياً ✓';
+    return (true, 'تم إنهاء دور ${currentPerson.attendeeName} ✓ — $nextHint');
+  }
+
+  /// Priest ends a session cleanly so ZERO stale queue alerts can ever fire afterward.
+  Future<bool> endConfessionSession(String sessionId) async {
+    final db = _db;
+    if (db == null || sessionId.isEmpty) return false;
+    try {
+      await db.collection('confession_sessions').doc(sessionId).update({
+        'isEnded': true,
+        'isOpen': false,
+        'arrivedTicketNumbers': <int>[],
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ===========================================================================
   // 5. PRIEST REAL-TIME PRIVACY-FIRST NOTIFICATIONS
   // ===========================================================================
 
@@ -1107,6 +1423,12 @@ class ConfessionService {
         'status': 'pending',
         'createdAt': FieldValue.serverTimestamp(),
       });
+      // Notify Abouna's locked phone immediately (privacy-safe generic lock screen text)
+      unawaited(triggerServerPush(
+        mode: 'priest_altar_request',
+        priestUid: priestUid,
+        event: 'created',
+      ));
       return (true, 'اتبعَت الاسم لقدس أبونا بنجاح، وبضغطة واحدة هيضيفه قدسه على المذبح 🙏');
     } catch (e) {
       if (kDebugMode) debugPrint('submitAltarPrayerRequest err: $e');
@@ -1194,16 +1516,26 @@ class ConfessionService {
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
-      // Advance live queue number so the next person in line knows «دورك اللي جاي يا جميل»!
+      // Advance live queue number AND remove this attendee's arrival ticket from arrivedTicketNumbers
       final nextServing = attendee.queueNumber > session.currentServingNumber
           ? attendee.queueNumber
           : session.currentServingNumber + 1;
       try {
-        await db.collection('confession_sessions').doc(session.id).update({
-          'currentServingNumber': nextServing,
-          'updatedAt': FieldValue.serverTimestamp(),
+        await db.runTransaction((tx) async {
+          final sRef = db.collection('confession_sessions').doc(session.id);
+          final sSnap = await tx.get(sRef);
+          if (!sSnap.exists || sSnap.data() == null) return;
+          final live = ConfessionSession.fromMap(sSnap.id, sSnap.data()!);
+          final updatedTickets = List<int>.from(live.arrivedTicketNumbers)
+            ..removeWhere((t) => t == attendee.arrivalNumber);
+          tx.update(sRef, {
+            'currentServingNumber': nextServing,
+            'arrivedTicketNumbers': updatedTickets,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
         });
       } catch (_) {}
+      unawaited(triggerQueuePushCheck(session.id));
 
       // 2. Upsert into Abouna's Confessors Table (`priests/{uid}/confession_children/{attendeeUid}`)
       final childRef = db

@@ -665,13 +665,13 @@ void main() {
       expect(decoded, 'تفسير');
       expect(decoded.contains('\uFFFD'), isFalse);
 
-      // 2. Verify Complete Tasbeha (12 parts), 7-Day Pascha, and 18 Fixed Feasts
+      // 2. Verify Complete Tasbeha (12 parts), 9-Day Pascha, and 18 Fixed Feasts
       final tp = jsonDecode(File('assets/data/tasbeha_pascha_complete.json').readAsStringSync()) as Map<String, dynamic>;
       final tasbeha = tp['tasbeha'] as List;
       final pascha = tp['pascha_days'] as List;
       final feasts = tp['fixed_feasts'] as List;
       expect(tasbeha.length, 12);
-      expect(pascha.length, 7);
+      expect(pascha.length, 9);
       expect(feasts.length, 18);
       final stripDiacritics = RegExp(r'[\u064B-\u065F\u0670]');
       final hoos1 = tasbeha.firstWhere((s) => s['id'] == 'hoos_1');
@@ -779,7 +779,7 @@ void main() {
       expect((tp['kiahk_tasbeha'] as List).length, greaterThanOrEqualTo(40));
       expect((tp['seasonal_doxologies'] as List).length, greaterThanOrEqualTo(70));
       final paschaDays = tp['pascha_days'] as List;
-      expect(paschaDays.length, 7);
+      expect(paschaDays.length, 9);
       int totalPaschaHours = 0;
       int totalPaschaChars = 0;
       for (final d in paschaDays) {
@@ -789,8 +789,8 @@ void main() {
           totalPaschaChars += '${s['text'] ?? s['arabic'] ?? ''}'.length;
         }
       }
-      expect(totalPaschaHours, greaterThanOrEqualTo(95));
-      expect(totalPaschaChars, greaterThanOrEqualTo(250000));
+      expect(totalPaschaHours, greaterThanOrEqualTo(130));
+      expect(totalPaschaChars, greaterThanOrEqualTo(500000));
 
       // 2. Complete Verbatim Sacraments & Rites (Qandil 7 prayers, Matrimony, Sagda, Lakkan, Baptism, Funeral)
       final rites = jsonDecode(File('assets/data/sacraments_rites_complete.json').readAsStringSync()) as List;
@@ -906,6 +906,8 @@ void main() {
       await tester.pump();
       expect(find.text('فرد من الشعب'), findsOneWidget);
       expect(find.text('أب كاهن'), findsOneWidget);
+      await tester.ensureVisible(find.text('أب كاهن'));
+      await tester.pump();
       await tester.tap(find.text('أب كاهن'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('سلام ونعمة يا قدس أبونا'), findsOneWidget);

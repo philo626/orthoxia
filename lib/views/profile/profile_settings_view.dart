@@ -897,7 +897,7 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
                         ),
                         subtitle: Text(
                           _storage.isPriestRole()
-                              ? 'الرجوع للرئيسية العادية والألحان والمرشد الآبائي'
+                              ? 'الرجوع للرئيسية العادية وصلواتك والكتاب المقدس والألحان'
                               : 'واجهة خاصة للمذبح والخولاجي والاعترافات والافتقاد',
                           style: GoogleFonts.cairo(fontSize: 11.5, color: p.accent),
                         ),
@@ -925,7 +925,7 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
                               content: Text(
                                 switchToPriest
                                     ? 'الواجهة دي مخصصة للآباء الكهنة فقط (الخولاجي السري، مواعيد الاعتراف، أسماء المذبح، ودفتر الافتقاد). متأكد إنك عايز تدخل عليها؟'
-                                    : 'هترجع لواجهة الشعب العادية (الصلوات، الألحان، المرشد الآبائي، ومواعيد أب اعترافك). تقدر تبدّل تاني في أي وقت.',
+                                    : 'هترجع لواجهة الشعب العادية (يومي، صلواتك، الكتاب المقدس، الألحان، ومواعيد أب اعترافك). تقدر تبدّل تاني في أي وقت.',
                                 style: GoogleFonts.cairo(
                                   fontSize: 13,
                                   color: p.inkSecondary,

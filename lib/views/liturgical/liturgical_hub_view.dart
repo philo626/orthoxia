@@ -9,7 +9,9 @@ import '../../core/widgets/luxe_widgets.dart';
 import '../../models/katameros_model.dart';
 import '../../providers/liturgy_provider.dart';
 import '../home/spiritual_prescription_view.dart';
+import '../liturgies/learn_response_view.dart';
 import '../liturgies/liturgy_reader_view.dart';
+import '../liturgies/live_liturgy_sync_view.dart';
 import '../prayer_rope/coptic_prayer_rope_view.dart';
 import '../search/global_search_view.dart';
 import '../synaxarium/synaxarium_daily_view.dart';
@@ -181,6 +183,58 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 36),
           children: [
+            // LIVE LITURGY SYNC BANNER («تابع القداس — إحنا فين في القداس؟»)
+            PressScale(
+              scale: 0.985,
+              onTap: () => Navigator.push(
+                context,
+                luxeRoute(const LiveLiturgySyncView(initialMode: LiveLiturgyViewMode.memberFollow)),
+              ),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: p.goldBorder, width: 1.2),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: p.goldSoft,
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(Icons.podcasts_rounded, color: p.gold, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'تابع القداس — إحنا فين في القداس؟',
+                            style: GoogleFonts.amiri(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: p.ink,
+                            ),
+                          ),
+                          Text(
+                            'افتح الجزء الحالي مباشرة مع كنيستك • أو تحكّم كشماس مفوّض',
+                            style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_left_rounded, color: p.gold),
+                  ],
+                ),
+              ),
+            ),
+
             // SECTION 1: THE THREE DIVINE LITURGIES (KHOLAGY)
             _sectionHeading(p, 'الخولاجي المقدس (القداسات الثلاثة)'),
             const SizedBox(height: 10),
@@ -235,6 +289,13 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
                 title: 'صلوات القِسَم (٣٩ قسمة سنوية وموسمية)',
                 subtitle: 'الميلاد • الغطاس • الصوم الكبير • الشعانين • القيامة • النيروز • العذراء',
                 onTap: () => Navigator.push(context, luxeRoute(const FractionsLibraryView())),
+              ),
+              _hubRow(
+                p: p,
+                image: 'assets/images/hymn_album_art.jpg',
+                title: 'اتعلّم المرد معايا (مرد أوشية الراقدين)',
+                subtitle: 'قبطي + نطق عربي + معنى + وضع «جرّب لوحدك» وحفظ تقدّمك محلياً',
+                onTap: () => Navigator.push(context, luxeRoute(const LearnResponseView())),
                 isLast: true,
               ),
             ]),

@@ -191,6 +191,36 @@ class NotificationService {
       );
       const settings = InitializationSettings(android: androidInit, iOS: iosInit);
       await _plugin.initialize(settings);
+
+      // Pre-create high-priority Android notification channels so background FCM
+      // push alerts ALWAYS wake locked screens with sound & heads-up visibility!
+      try {
+        final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+        if (androidImpl != null) {
+          await androidImpl.createNotificationChannel(
+            const AndroidNotificationChannel(
+              'orthodoxia_queue_updates',
+              'تحديثات دور الموعد',
+              description: 'تنبيه عام يحفظ الخصوصية على شاشة القفل للشعب',
+              importance: Importance.high,
+              enableVibration: true,
+              playSound: true,
+            ),
+          );
+          await androidImpl.createNotificationChannel(
+            const AndroidNotificationChannel(
+              'orthodoxia_priest_service',
+              'إشعارات خدمة قدس أبونا',
+              description: 'إشعار عام يحفظ خصوصية الأسماء على شاشة قفل أبونا',
+              importance: Importance.high,
+              enableVibration: true,
+              playSound: true,
+            ),
+          );
+        }
+      } catch (_) {}
+
       _initialized = true;
     } catch (e) {
       if (kDebugMode) debugPrint('NotificationService init skipped: $e');
@@ -517,6 +547,36 @@ class NotificationService {
     } catch (_) {
       return null;
     }
+  }
+
+  /// Privacy-First Lock-Screen Queue Update for Congregation Members («نبّهني لما يقرب دوري»):
+  /// Lock screen ALWAYS displays strictly generic text: «عندك تحديث بخصوص موعدك».
+  /// Turn details appear ONLY after opening the app for the signed-in account owner.
+  Future<void> showPrivacySafeQueueAlert({
+    required String sessionId,
+  }) async {
+    await init();
+    if (!_initialized) return;
+    final notifId = 7800 + (sessionId.hashCode.abs() % 150);
+    const lockBody = 'عندك تحديث بخصوص موعدك';
+    try {
+      await _plugin.show(
+        notifId,
+        'أرثوذكسيا',
+        lockBody,
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'orthodoxia_queue_updates',
+            'تحديثات دور الموعد',
+            channelDescription: 'تنبيه عام يحفظ الخصوصية على شاشة القفل',
+            importance: Importance.high,
+            priority: Priority.high,
+            visibility: NotificationVisibility.public,
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+      );
+    } catch (_) {}
   }
 
   /// Privacy-First Lock-Screen Notification for Priests:

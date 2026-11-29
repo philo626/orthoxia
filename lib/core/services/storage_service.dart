@@ -17,22 +17,22 @@ class StorageService {
     await _encryption.init();
   }
 
-  // Theme Preference (defaults to Warm Parchment daylight aesthetic, 1-tap toggle to Night)
+  // Theme Preference (defaults to Warm Atmospheric Sanctuary Gold, 1-tap toggle to Daylight Parchment)
   AppThemeMode getThemeMode() {
-    final modeStr = _prefs?.getString('theme_mode_v2') ?? 'lightParchment';
+    final modeStr = _prefs?.getString('theme_mode_v3') ?? 'darkGold';
     switch (modeStr) {
       case 'amoledChurch':
         return AppThemeMode.amoledChurch;
-      case 'darkGold':
-        return AppThemeMode.darkGold;
       case 'lightParchment':
-      default:
         return AppThemeMode.lightParchment;
+      case 'darkGold':
+      default:
+        return AppThemeMode.darkGold;
     }
   }
 
   Future<void> setThemeMode(AppThemeMode mode) async {
-    await _prefs?.setString('theme_mode_v2', mode.name);
+    await _prefs?.setString('theme_mode_v3', mode.name);
   }
 
   // Font Size Scale (1.0 default)

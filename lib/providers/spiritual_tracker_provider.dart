@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../core/services/home_widget_sync_service.dart';
 import '../core/services/storage_service.dart';
 import '../models/spiritual_tracker_model.dart';
 
@@ -21,7 +22,21 @@ class SpiritualTrackerProvider with ChangeNotifier {
   void _loadData() {
     _logs = _storage.getSpiritualLogs();
     _conscienceQuestions = _storage.getConscienceQuestions();
+    _syncWidget();
     notifyListeners();
+  }
+
+  void _syncWidget() {
+    final t = _logs.where((l) => l.date == DateFormat('yyyy-MM-dd').format(DateTime.now()));
+    final prayedToday = t.isNotEmpty &&
+        (t.first.agpeyaHoursCompleted > 0 ||
+            t.first.bibleChaptersRead > 0 ||
+            t.first.personalPrayerMinutes > 0 ||
+            t.first.tookCommunion);
+    HomeWidgetSyncService().syncToHomeWidget(
+      streakDays: activeStreakDays,
+      prayedToday: prayedToday,
+    );
   }
 
   SpiritualLog get todayLog {
@@ -76,6 +91,7 @@ class SpiritualTrackerProvider with ChangeNotifier {
   void incrementBibleChapters() {
     todayLog.bibleChaptersRead += 1;
     _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
     notifyListeners();
   }
 
@@ -83,6 +99,7 @@ class SpiritualTrackerProvider with ChangeNotifier {
     if (todayLog.agpeyaHoursCompleted < 7) {
       todayLog.agpeyaHoursCompleted += 1;
       _storage.saveSpiritualLogs(_logs);
+      _syncWidget();
       notifyListeners();
     }
   }
@@ -90,18 +107,21 @@ class SpiritualTrackerProvider with ChangeNotifier {
   void addPersonalPrayerMinutes(int minutes) {
     todayLog.personalPrayerMinutes += minutes;
     _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
     notifyListeners();
   }
 
   void toggleCommunion() {
     todayLog.tookCommunion = !todayLog.tookCommunion;
     _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
     notifyListeners();
   }
 
   void toggleCharity() {
     todayLog.actsOfCharity = !todayLog.actsOfCharity;
     _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
     notifyListeners();
   }
 

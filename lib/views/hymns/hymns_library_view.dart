@@ -8,6 +8,7 @@ import '../../core/theme/app_palette.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../models/hymn_model.dart';
 import '../../providers/audio_provider.dart';
+import '../liturgies/learn_response_view.dart';
 import '../search/global_search_view.dart';
 import 'hymn_detail_view.dart';
 
@@ -155,6 +156,49 @@ class _HymnsLibraryViewState extends State<HymnsLibraryView> {
                         context, luxeRoute(const GlobalSearchView())),
                   ),
                 ],
+              ),
+            ),
+
+            // Guided Response Learning Banner («اتعلّم المرد معايا»)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: PressScale(
+                scale: 0.985,
+                onTap: () => Navigator.push(context, luxeRoute(const LearnResponseView())),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: p.goldSoft,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: p.goldBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.school_rounded, color: p.gold, size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'اتعلّم المرد معايا — مرد أوشية الراقدين',
+                              style: GoogleFonts.cairo(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: p.ink,
+                              ),
+                            ),
+                            Text(
+                              'تدريب جملة بجملة بالقبطي والنطق والمعنى + «جرّب لوحدك»',
+                              style: GoogleFonts.cairo(fontSize: 11, color: p.inkSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_left_rounded, color: p.gold),
+                    ],
+                  ),
+                ),
               ),
             ),
 

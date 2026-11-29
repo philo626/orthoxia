@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -6,6 +7,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../firebase_options.dart';
 import '../../models/prayer_request_model.dart';
+import 'fcm_push_service.dart';
 import 'security_guard_service.dart';
 import 'storage_service.dart';
 
@@ -16,6 +18,7 @@ class FirebaseAuthResult {
   final String? displayName;
   final String? email;
   final String? phone;
+  final String? errorCode;
   final String message;
 
   const FirebaseAuthResult({
@@ -25,6 +28,7 @@ class FirebaseAuthResult {
     this.displayName,
     this.email,
     this.phone,
+    this.errorCode,
     this.message = '',
   });
 }
@@ -50,6 +54,9 @@ class FirebaseService {
         options: DefaultFirebaseOptions.currentPlatform,
       );
       _isInitialized = true;
+      try {
+        await FirebaseAuth.instance.setLanguageCode('ar');
+      } catch (_) {}
       if (kDebugMode) {
         debugPrint('Firebase initialized successfully.');
       }
@@ -63,6 +70,13 @@ class FirebaseService {
         debugPrint('Firebase running in local offline-first mode: $e');
       }
     }
+  }
+
+  /// Cleans accidental spaces, invisible BiDi marks, and uppercase letters from emails.
+  static String normalizeEmail(String raw) {
+    return raw
+        .replaceAll(RegExp(r'[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF\s]'), '')
+        .toLowerCase();
   }
 
   /// Syncs ONLY sanitized non-sensitive public profile fields (display name,
@@ -202,17 +216,27 @@ class FirebaseService {
     required String displayName,
     required bool isLogin,
   }) async {
+    final cleanEmail = normalizeEmail(email);
+    if (cleanEmail.isEmpty || !cleanEmail.contains('@') || !cleanEmail.contains('.')) {
+      return const FirebaseAuthResult(
+        success: false,
+        isCloudBacked: false,
+        errorCode: 'invalid-email',
+        message: 'من فضلك اكتب الإيميل بشكل صحيح (مثال: name@gmail.com).',
+      );
+    }
+
     if (!SecurityGuardService().allowAction(
       'auth_email',
-      cooldown: const Duration(seconds: 2),
-      maxPerWindow: 8,
+      cooldown: const Duration(seconds: 1),
+      maxPerWindow: 10,
       window: const Duration(minutes: 5),
     )) {
       return const FirebaseAuthResult(
         success: false,
         isCloudBacked: true,
-        message:
-            'عدد محاولات الدخول متكرر جداً. يُرجى الانتظار قليلاً ثم المحاولة مرة أخرى.',
+        errorCode: 'too-many-requests',
+        message: 'محاولات كتير ورا بعض — استنى شوية وحاول تاني.',
       );
     }
 
@@ -222,6 +246,7 @@ class FirebaseService {
         return FirebaseAuthResult(
           success: false,
           isCloudBacked: _isInitialized,
+          errorCode: 'weak-password',
           message: pwdErr,
         );
       }
@@ -232,28 +257,32 @@ class FirebaseService {
         success: true,
         isCloudBacked: false,
         displayName: displayName,
-        email: email,
+        email: cleanEmail,
         message: 'تم حفظ بياناتك بنجاح على جهازك.',
       );
     }
 
     try {
+      try {
+        await FirebaseAuth.instance.setLanguageCode('ar');
+      } catch (_) {}
+
       UserCredential cred;
       if (isLogin) {
         cred = await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: email.trim(),
+          email: cleanEmail,
           password: password,
         );
         await fetchAndRestorePublicProfile();
       } else {
         cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
-          email: email.trim(),
+          email: cleanEmail,
           password: password,
         );
         if (displayName.trim().isNotEmpty) {
           await cred.user?.updateDisplayName(displayName.trim());
         }
-        // Automatically send email verification link on new account creation
+        // Automatically send Arabic email verification link on new account creation
         try {
           await cred.user?.sendEmailVerification();
         } catch (_) {}
@@ -264,18 +293,19 @@ class FirebaseService {
           : (cred.user?.displayName ??
               (StorageService().hasCustomUserName()
                   ? StorageService().getUserName()
-                  : email.split('@').first));
+                  : cleanEmail.split('@').first));
 
       if (!isLogin || displayName.trim().isNotEmpty) {
         await syncPublicProfile(displayName: resolvedName);
       }
+      unawaited(FcmPushService().registerCurrentDeviceToken());
 
       return FirebaseAuthResult(
         success: true,
         isCloudBacked: true,
         uid: cred.user?.uid,
         displayName: resolvedName,
-        email: cred.user?.email ?? email,
+        email: cred.user?.email ?? cleanEmail,
         message:
             isLogin ? 'أهلاً بعودتك إلى أرثوذكسيا.' : 'تم إنشاء حسابك بنجاح.',
       );
@@ -283,13 +313,15 @@ class FirebaseService {
       return FirebaseAuthResult(
         success: false,
         isCloudBacked: true,
-        message: _arabicAuthError(e.code),
+        errorCode: e.code.toLowerCase(),
+        message: _arabicAuthError(e.code, isLogin: isLogin),
       );
     } catch (_) {
       return const FirebaseAuthResult(
         success: false,
         isCloudBacked: true,
-        message: 'حدث خطأ أثناء الاتصال بالخادم، حاول مرة أخرى.',
+        errorCode: 'network-error',
+        message: 'حصلت مشكلة في الاتصال بالإنترنت، اتأكد من الشبكة وحاول تاني.',
       );
     }
   }
@@ -334,6 +366,7 @@ class FirebaseService {
       if (name.isNotEmpty) {
         await syncPublicProfile(displayName: name);
       }
+      unawaited(FcmPushService().registerCurrentDeviceToken());
 
       return FirebaseAuthResult(
         success: true,
@@ -434,43 +467,47 @@ class FirebaseService {
     }
   }
 
-  /// Sends a password reset link to the user's registered email address.
+  /// Sends an Arabic password reset link to the user's registered email address.
   Future<FirebaseAuthResult> sendPasswordResetEmail(String email) async {
-    final trimmed = email.trim();
-    if (trimmed.isEmpty || !trimmed.contains('@')) {
+    final trimmed = normalizeEmail(email);
+    if (trimmed.isEmpty || !trimmed.contains('@') || !trimmed.contains('.')) {
       return const FirebaseAuthResult(
         success: false,
         isCloudBacked: false,
-        message: 'يرجى كتابة بريدك الإلكتروني بشكل صحيح أولاً.',
+        errorCode: 'invalid-email',
+        message: 'من فضلك اكتب الإيميل بتاعك بشكل صحيح الأول.',
       );
     }
     if (!SecurityGuardService().allowAction(
       'auth_pwd_reset',
-      cooldown: const Duration(seconds: 20),
-      maxPerWindow: 4,
+      cooldown: const Duration(seconds: 10),
+      maxPerWindow: 6,
       window: const Duration(minutes: 10),
     )) {
       return const FirebaseAuthResult(
         success: false,
         isCloudBacked: true,
-        message:
-            'تم إرسال طلب استعادة مؤخراً. يرجى الانتظار قليلاً قبل إعادة المحاولة.',
+        errorCode: 'too-many-requests',
+        message: 'لسه باعتينلك رابط من ثواني — راجع الإيميل (أو Spam) أو استنى شوية وحاول تاني.',
       );
     }
     if (!_isInitialized) {
       return const FirebaseAuthResult(
         success: false,
         isCloudBacked: false,
-        message: 'تعذر الاتصال بالخادم حالياً. تأكد من اتصالك بالإنترنت.',
+        message: 'مفيش اتصال بالإنترنت دلوقتي. اتأكد من الشبكة وحاول تاني.',
       );
     }
     try {
+      try {
+        await FirebaseAuth.instance.setLanguageCode('ar');
+      } catch (_) {}
       await FirebaseAuth.instance.sendPasswordResetEmail(email: trimmed);
       return const FirebaseAuthResult(
         success: true,
         isCloudBacked: true,
         message:
-            'إذا كان البريد مسجلاً لدينا، ستصلك رسالة استعادة كلمة المرور خلال لحظات.',
+            'بعتنالك رسالة استعادة كلمة المرور على الإيميل ✓ راجع الوارد (أو الرسائل غير المرغوب فيها Spam). ولو الرابط مفتحش معاك في المتصفح، انسخه والصقه هنا في «عندي رابط الاستعادة».',
       );
     } on FirebaseAuthException catch (e) {
       if (e.code == 'user-not-found') {
@@ -478,25 +515,105 @@ class FirebaseService {
           success: true,
           isCloudBacked: true,
           message:
-              'إذا كان البريد مسجلاً لدينا، ستصلك رسالة استعادة كلمة المرور خلال لحظات.',
+              'لو الإيميل ده متسجّل عندنا هتوصلّك رسالة استعادة خلال لحظات. راجع البريد الوارد أو Spam.',
         );
       }
       return FirebaseAuthResult(
         success: false,
         isCloudBacked: true,
+        errorCode: e.code.toLowerCase(),
         message: _arabicAuthError(e.code),
       );
     } catch (_) {
       return const FirebaseAuthResult(
         success: false,
         isCloudBacked: true,
-        message: 'تعذر إرسال رابط الاستعادة حالياً. حاول مرة أخرى.',
+        message: 'مقدرناش نبعت رابط الاستعادة دلوقتي. اتأكد من الإنترنت وحاول تاني.',
+      );
+    }
+  }
+
+  /// Extracts Firebase `oobCode` either from a pasted email reset URL or directly as a raw code.
+  static String? extractResetCode(String rawInput) {
+    final trimmed = rawInput.trim();
+    if (trimmed.isEmpty) return null;
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null && uri.queryParameters.containsKey('oobCode')) {
+      final code = uri.queryParameters['oobCode']?.trim() ?? '';
+      return code.isNotEmpty ? code : null;
+    }
+    // Check if the user pasted the entire email snippet containing a reset URL
+    final match = RegExp(r'oobCode=([A-Za-z0-9_\-\.%]+)').firstMatch(trimmed);
+    if (match != null) {
+      return Uri.decodeComponent(match.group(1)!);
+    }
+    // Otherwise treat a clean single-token string as raw code
+    if (!trimmed.contains(' ') && trimmed.length >= 16) {
+      return trimmed;
+    }
+    return null;
+  }
+
+  /// Resets password directly INSIDE the app using the native Android Firebase Auth SDK
+  /// (works 100% reliably even if a browser link is blocked or misconfigured).
+  Future<FirebaseAuthResult> confirmPasswordResetFromLink({
+    required String linkOrCode,
+    required String newPassword,
+  }) async {
+    final code = extractResetCode(linkOrCode);
+    if (code == null || code.isEmpty) {
+      return const FirebaseAuthResult(
+        success: false,
+        isCloudBacked: false,
+        errorCode: 'invalid-action-code',
+        message: 'الرابط أو الكود ده مش مظبوط. انسخ الرابط كامل من الإيميل اللي وصلك والصقه هنا.',
+      );
+    }
+    final pwdErr = SecurityGuardService.validateNewPassword(newPassword);
+    if (pwdErr != null) {
+      return FirebaseAuthResult(
+        success: false,
+        isCloudBacked: false,
+        errorCode: 'weak-password',
+        message: pwdErr,
+      );
+    }
+    if (!_isInitialized) {
+      return const FirebaseAuthResult(
+        success: false,
+        isCloudBacked: false,
+        message: 'مفيش اتصال بالإنترنت دلوقتي.',
+      );
+    }
+    try {
+      await FirebaseAuth.instance.confirmPasswordReset(
+        code: code,
+        newPassword: newPassword,
+      );
+      return const FirebaseAuthResult(
+        success: true,
+        isCloudBacked: true,
+        message: 'تم تغيير كلمة المرور بنجاح ✓ تقدر دلوقتي تسجل الدخول بكلمة المرور الجديدة.',
+      );
+    } on FirebaseAuthException catch (e) {
+      return FirebaseAuthResult(
+        success: false,
+        isCloudBacked: true,
+        errorCode: e.code.toLowerCase(),
+        message: _arabicAuthError(e.code),
+      );
+    } catch (_) {
+      return const FirebaseAuthResult(
+        success: false,
+        isCloudBacked: true,
+        message: 'مقدرناش نغير كلمة المرور. اتأكد إنك ناسخ أحدث رابط استعادة وحاول تاني.',
       );
     }
   }
 
   Future<void> signOut() async {
     if (_isInitialized) {
+      await FcmPushService().unregisterCurrentDeviceToken();
       try {
         await GoogleSignIn().signOut();
       } catch (_) {}
@@ -655,24 +772,38 @@ class FirebaseService {
     } catch (_) {}
   }
 
-  String _arabicAuthError(String code) {
-    switch (code) {
+  String _arabicAuthError(String code, {bool isLogin = true}) {
+    final normalized = code.trim().toLowerCase();
+    switch (normalized) {
       case 'user-not-found':
       case 'wrong-password':
       case 'invalid-credential':
-        return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+      case 'invalid_login_credentials':
+        return isLogin
+            ? 'الإيميل أو كلمة المرور مش صح. لو دي أول مرة ليك اختار «حساب جديد»، ولو سجّلت قبل كده بـ Google ادخل من زر Google فوق.'
+            : 'تأكد من كتابة الإيميل وكلمة المرور بشكل صحيح.';
       case 'email-already-in-use':
-        return 'هذا البريد الإلكتروني مسجل بالفعل.';
+        return 'الإيميل ده متسجّل عندنا بالفعل — اضغط على «تسجيل الدخول» أو «نسيت كلمة المرور؟».';
       case 'weak-password':
-        return 'كلمة المرور ضعيفة، يُرجى اختيار ٨ أحرف على الأقل تتضمن حروفاً وأرقاماً.';
+        return 'كلمة المرور ضعيفة، اختار ٨ أحرف على الأقل فيها حروف وأرقام.';
       case 'invalid-email':
-        return 'صيغة البريد الإلكتروني غير صحيحة.';
+        return 'صيغة الإيميل مش صح — اتأكد إنه مكتوب صح بدون مسافات (مثال: name@gmail.com).';
       case 'too-many-requests':
-        return 'تم تقييد المحاولات مؤقتاً لحماية حسابك. حاول بعد قليل.';
+        return 'حصلت محاولات كتير في وقت قصير لحماية حسابك — استنى دقيقة وحاول تاني.';
+      case 'network-request-failed':
+        return 'مفيش اتصال بالإنترنت حالياً — اتأكد من الشبكة وحاول تاني.';
+      case 'user-disabled':
+        return 'الحساب ده موقوف مؤقتاً. تواصل مع الدعم.';
+      case 'operation-not-allowed':
+        return 'طريقة الدخول دي غير مفعّلة حالياً على السيرفر — جرب الدخول بحساب Google.';
+      case 'expired-action-code':
+        return 'انتهت صلاحية رابط الاستعادة — اطلب رابط جديد.';
+      case 'invalid-action-code':
+        return 'رابط الاستعادة ده اتستخدم قبل كده أو غير صالح — اطلب رابط جديد.';
       case 'invalid-verification-code':
         return 'رمز التحقق غير صحيح.';
       default:
-        return 'تعذر إتمام العملية حالياً. تأكد من اتصالك بالإنترنت وحاول مرة أخرى.';
+        return 'مقدرناش نكمل دلوقتي ($normalized). اتأكد من الإنترنت وحاول تاني.';
     }
   }
 }

@@ -11,6 +11,7 @@ import '../../providers/audio_provider.dart';
 import '../liturgies/learn_response_view.dart';
 import '../search/global_search_view.dart';
 import 'hymn_detail_view.dart';
+import 'widgets/full_audio_player_sheet.dart';
 
 class HymnsLibraryView extends StatefulWidget {
   const HymnsLibraryView({super.key});
@@ -202,15 +203,26 @@ class _HymnsLibraryViewState extends State<HymnsLibraryView> {
               ),
             ),
 
-            // Active Now Playing Strip (when a hymn is loaded)
+            // Active Now Playing Strip (when a hymn or sermon is loaded)
             if (nowPlaying != null)
               PressScale(
                 scale: 0.985,
-                onTap: () => Navigator.push(
-                  context,
-                  luxeRoute(HymnDetailView(
-                      hymn: nowPlaying, playlist: _filteredHymns)),
-                ),
+                onTap: () {
+                  if (nowPlaying.isSermon) {
+                    showModalBottomSheet(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => FullAudioPlayerSheet(hymn: nowPlaying),
+                    );
+                    return;
+                  }
+                  Navigator.push(
+                    context,
+                    luxeRoute(HymnDetailView(
+                        hymn: nowPlaying, playlist: _filteredHymns)),
+                  );
+                },
                 child: Container(
                   margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                   padding: const EdgeInsets.all(12),

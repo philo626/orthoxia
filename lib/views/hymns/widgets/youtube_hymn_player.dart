@@ -36,7 +36,7 @@ class _YouTubeHymnPlayerState extends State<YouTubeHymnPlayer> {
   bool _isLooping = false;
   bool _hasError = false;
 
-  bool get _hasExactVideo => widget.hymn.exactYoutube;
+  bool get _hasExactVideo => widget.hymn.hasVerifiedYoutube;
 
   @override
   void initState() {
@@ -201,7 +201,9 @@ class _YouTubeHymnPlayerState extends State<YouTubeHymnPlayer> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'نص اللحن الكامل متاح للقراءة والحفظ',
+                        widget.hymn.isSermon
+                            ? 'العظة متاحة بصوت مباشر (MP3)'
+                            : 'نص اللحن الكامل متاح للقراءة والحفظ',
                         style: GoogleFonts.cairo(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -209,7 +211,9 @@ class _YouTubeHymnPlayerState extends State<YouTubeHymnPlayer> {
                         ),
                       ),
                       Text(
-                        'لا يوجد فيديو يوتيوب مطابق مدمج لهذا اللحن بعد — يمكنك البحث عنه مباشرة على يوتيوب أو تجربة الصوت المباشر.',
+                        widget.hymn.isSermon
+                            ? 'لا يوجد فيديو يوتيوب مدمج لهذه العظة — يمكنك سماع الصوت المباشر أو البحث عن العظة على يوتيوب.'
+                            : 'لا يوجد فيديو يوتيوب مطابق مدمج لهذا اللحن بعد — يمكنك البحث عنه مباشرة على يوتيوب أو تجربة الصوت المباشر.',
                         style: GoogleFonts.cairo(
                           fontSize: 11.5,
                           height: 1.45,
@@ -230,7 +234,9 @@ class _YouTubeHymnPlayerState extends State<YouTubeHymnPlayer> {
                 _actionPill(
                   p: p,
                   icon: Icons.search_rounded,
-                  label: 'ابحث عن اللحن على يوتيوب',
+                  label: widget.hymn.isSermon
+                      ? 'ابحث عن العظة على يوتيوب'
+                      : 'ابحث عن اللحن على يوتيوب',
                   highlighted: true,
                   onTap: _searchYouTubeMore,
                 ),

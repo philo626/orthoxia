@@ -117,7 +117,7 @@ class Hymn {
     this.localAsset = '',
     this.youtubeId = '',
     this.youtubeTitle = '',
-    this.exactYoutube = true,
+    this.exactYoutube = false,
     this.youtubeUrl = '',
     this.recordings = const [],
     required this.versesCount,
@@ -125,8 +125,16 @@ class Hymn {
     this.analysis = const [],
   });
 
+  bool get isSermon => categoryId == 'sermons';
+
+  /// True ONLY when this track genuinely carries a verified 11-char YouTube ID
+  /// (NEVER true for sermons or empty IDs so an unrelated Taishory video never plays!).
+  bool get hasVerifiedYoutube =>
+      !isSermon && exactYoutube && youtubeId.trim().length == 11;
+
   /// Resolved authentic YouTube video ID for online playback
   String get resolvedYoutubeId {
+    if (isSermon && youtubeId.trim().length != 11) return '';
     return CopticYouTubeRegistry.resolveVideoId(
       hymnId: id,
       title: title,
@@ -138,13 +146,16 @@ class Hymn {
   /// Direct YouTube watch URL
   String get youtubeWatchUrl => CopticYouTubeRegistry.buildWatchUrl(resolvedYoutubeId);
 
-  /// High precision YouTube search query URL for this hymn
-  String get youtubeSearchUrl => CopticYouTubeRegistry.buildSearchUrl(title, cantor);
+  /// High precision YouTube search query URL for this hymn or sermon
+  String get youtubeSearchUrl =>
+      CopticYouTubeRegistry.buildSearchUrl(title, cantor, isSermon);
 
   factory Hymn.fromJson(Map<String, dynamic> json) {
     final list = json['verses'] as List? ?? [];
     final recList = json['recordings'] as List? ?? [];
     final anaList = json['analysis'] as List? ?? [];
+    final ytId = '${json['youtube_id'] ?? ''}'.trim();
+    final isExact = (json['exact_youtube'] ?? true) == true && ytId.length == 11;
     return Hymn(
       id: json['id'] ?? '',
       title: json['title'] ?? '',
@@ -153,9 +164,9 @@ class Hymn {
       cantor: json['cantor'] ?? 'المرتل إبراهيم عياد',
       audioUrl: json['audio_url'] ?? '',
       localAsset: json['local_asset'] ?? '',
-      youtubeId: json['youtube_id'] ?? '',
+      youtubeId: ytId,
       youtubeTitle: json['youtube_title'] ?? '',
-      exactYoutube: json['exact_youtube'] ?? true,
+      exactYoutube: isExact,
       youtubeUrl: json['youtube_url'] ?? '',
       recordings: recList.map((r) => HymnRecording.fromJson(Map<String, dynamic>.from(r))).toList(),
       versesCount: json['verses_count'] ?? list.length,

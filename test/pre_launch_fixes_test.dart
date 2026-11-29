@@ -6,6 +6,7 @@ import 'package:orthodox_app/core/services/fcm_push_service.dart';
 import 'package:orthodox_app/core/services/firebase_service.dart';
 import 'package:orthodox_app/core/services/response_learning_service.dart';
 import 'package:orthodox_app/core/services/storage_service.dart';
+import 'package:orthodox_app/views/treasures/sermons_library_view.dart';
 import 'package:orthodox_app/providers/audio_provider.dart';
 import 'package:orthodox_app/providers/bible_provider.dart';
 import 'package:orthodox_app/providers/books_provider.dart';
@@ -126,6 +127,24 @@ void main() {
       final seasons = lessons.map((l) => l.categoryName).toSet();
       expect(seasons.length, greaterThanOrEqualTo(7));
       expect(lessons.every((l) => l.sentences.isNotEmpty && l.hymn.audioUrl.startsWith('http')), isTrue);
+    });
+
+    test('SermonAudioItem never claims verified YouTube or falls back to Taishory video', () {
+      const sermon = SermonAudioItem(
+        id: 'daoud_peacemakers',
+        title: 'طوبى لصانعى السلام - ابونا داود لمعي',
+        speaker: 'أبونا داود لمعي',
+        category: 'حياة روحية',
+        duration: '45:00',
+        audioUrl: 'https://example.com/peacemakers.mp3',
+      );
+      final track = sermon.toPlayableTrack();
+      expect(track.isSermon, isTrue);
+      expect(track.hasVerifiedYoutube, isFalse);
+      expect(track.resolvedYoutubeId, isEmpty);
+      expect(track.resolvedYoutubeId, isNot('RIRb2ED0qvE'));
+      expect(Uri.decodeFull(track.youtubeSearchUrl), contains('طوبى لصانعى السلام'));
+      expect(Uri.decodeFull(track.youtubeSearchUrl), isNot(contains('لحن')));
     });
 
     testWidgets('AuthView displays Animated Christ welcome, app intro, and clean login controls', (tester) async {

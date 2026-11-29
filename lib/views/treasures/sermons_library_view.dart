@@ -45,6 +45,7 @@ class SermonAudioItem {
         categoryName: category,
         cantor: speaker,
         audioUrl: audioUrl,
+        exactYoutube: false,
         versesCount: 0,
         verses: const [],
       );

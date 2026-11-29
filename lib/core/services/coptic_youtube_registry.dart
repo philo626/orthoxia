@@ -166,8 +166,15 @@ class CopticYouTubeRegistry {
     return 'https://www.youtube.com/watch?v=$videoId';
   }
 
-  static String buildSearchUrl(String hymnTitle, [String cantor = '']) {
-    final query = Uri.encodeComponent('لحن $hymnTitle قبطي $cantor'.trim());
+  static String buildSearchUrl(
+    String hymnTitle, [
+    String cantor = '',
+    bool isSermon = false,
+  ]) {
+    final raw = isSermon
+        ? (hymnTitle.contains(cantor) ? hymnTitle : '$hymnTitle $cantor')
+        : 'لحن $hymnTitle قبطي $cantor';
+    final query = Uri.encodeComponent(raw.trim());
     return 'https://www.youtube.com/results?search_query=$query';
   }
 

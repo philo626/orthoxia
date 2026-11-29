@@ -42,7 +42,7 @@ class _HymnDetailViewState extends State<HymnDetailView>
     super.initState();
     _activeHymn = widget.hymn;
     // Prefer direct MP3 audio when available so Media Notification + Dynamic Island + synced lyrics work seamlessly!
-    _useYouTubeMode = _activeHymn.audioUrl.isEmpty && _activeHymn.exactYoutube;
+    _useYouTubeMode = _activeHymn.audioUrl.isEmpty && _activeHymn.hasVerifiedYoutube;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final audioProv = context.read<AudioProvider>();
@@ -101,7 +101,7 @@ class _HymnDetailViewState extends State<HymnDetailView>
     setState(() {
       _activeHymn = list[resolvedIdx];
       _youtubePosition = Duration.zero;
-      _useYouTubeMode = _activeHymn.exactYoutube;
+      _useYouTubeMode = _activeHymn.audioUrl.isEmpty && _activeHymn.hasVerifiedYoutube;
     });
     if (_useYouTubeMode) {
       audioProv.pause();
@@ -445,7 +445,7 @@ class _HymnDetailViewState extends State<HymnDetailView>
                                 ),
                                 const SizedBox(width: 5),
                                 Text(
-                                  _activeHymn.exactYoutube
+                                  _activeHymn.hasVerifiedYoutube
                                       ? 'فيديو يوتيوب موثّق'
                                       : 'بحث يوتيوب',
                                   style: GoogleFonts.cairo(

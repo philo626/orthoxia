@@ -12,22 +12,25 @@ import '../../models/hymn_model.dart';
 import '../../providers/liturgy_provider.dart';
 import 'liturgy_reader_view.dart';
 
-/// «اتعلّم المرد معايا» — Guided Coptic Liturgical Response Trainer:
-/// - Loads 1 complete authentic response verbatim from `assets/data/hymns.json`
+/// «اتعلّم المرد معايا» — Guided Coptic Liturgical Response & Hymn Trainer:
+/// - Loads ALL 300+ complete trilingual responses & hymns verbatim from `assets/data/hymns.json`
 ///   (NEVER generates Coptic text or pronunciation!).
+/// - Lets the user browse, search, and filter by liturgical season across 300+ lessons.
 /// - Displays each sentence in Coptic, Arabic phonetic pronunciation, and Arabic meaning.
 /// - «جرّب لوحدك» hides the Arabic pronunciation and lets the user reveal it again anytime.
-/// - Saves learning progress locally on device.
-/// - Links directly to its exact place inside the Divine Liturgy (`LiturgyReaderView`).
+/// - Saves learning progress locally on device per response/hymn.
+/// - Links directly to its liturgical place inside the Divine Liturgy when available.
 /// - Plays the authorized full recording cleanly and honestly states what is missing
 ///   when church-reviewed per-sentence audio timestamps are not yet present.
 class LearnResponseView extends StatefulWidget {
   final ResponseLesson? overrideLesson;
+  final String? initialHymnId;
   final bool disableAudioBindings;
 
   const LearnResponseView({
     super.key,
     this.overrideLesson,
+    this.initialHymnId,
     this.disableAudioBindings = false,
   });
 
@@ -37,6 +40,9 @@ class LearnResponseView extends StatefulWidget {
 
 class _LearnResponseViewState extends State<LearnResponseView> {
   final ResponseLearningService _learning = ResponseLearningService();
+  List<ResponseLesson> _allLessons = const [];
+  Map<String, int> _masteredCountMap = {};
+  int _selectedLessonIdx = 0;
   ResponseLesson? _lesson;
   bool _isLoading = true;
   int _activeSentenceIdx = 0;
@@ -63,7 +69,7 @@ class _LearnResponseViewState extends State<LearnResponseView> {
   @override
   void initState() {
     super.initState();
-    _initLesson();
+    _initLessons();
     if (!widget.disableAudioBindings) {
       _bindAudio();
     }
@@ -72,7 +78,6 @@ class _LearnResponseViewState extends State<LearnResponseView> {
   void _bindAudio() {
     final audio = AudioPlayerService();
     _audio = audio;
-    _isPlaying = audio.isPlaying && audio.currentHymn?.id == ResponseLearningService.primaryResponseId;
     _isLooping = audio.isLooping;
     _speed = audio.playbackSpeed;
     _playingSub = audio.isPlayingStream.listen((playing) {
@@ -102,19 +107,312 @@ class _LearnResponseViewState extends State<LearnResponseView> {
     });
   }
 
-  Future<void> _initLesson() async {
-    final lesson = widget.overrideLesson ?? await _learning.loadPrimaryLesson();
-    Set<int> mastered = <int>{};
-    if (lesson != null) {
-      mastered = await _learning.loadMasteredSentences(lesson.hymn.id);
+  Future<void> _initLessons() async {
+    if (widget.overrideLesson != null) {
+      final lesson = widget.overrideLesson!;
+      final mastered = await _learning.loadMasteredSentences(lesson.hymn.id);
+      if (mounted) {
+        setState(() {
+          _allLessons = [lesson];
+          _selectedLessonIdx = 0;
+          _lesson = lesson;
+          _masteredIndices = mastered;
+          _isLoading = false;
+        });
+      }
+      return;
     }
+
+    final lessons = await _learning.loadAllLessons();
+    int initialIdx = 0;
+    if (widget.initialHymnId != null && widget.initialHymnId!.isNotEmpty) {
+      final found = lessons.indexWhere((l) => l.hymn.id == widget.initialHymnId);
+      if (found >= 0) initialIdx = found;
+    }
+    final active = lessons.isNotEmpty ? lessons[initialIdx] : null;
+    final mastered = active != null
+        ? await _learning.loadMasteredSentences(active.hymn.id)
+        : <int>{};
+    final countMap = await _learning.loadAllMasteredCounts(lessons);
+
     if (mounted) {
       setState(() {
-        _lesson = lesson;
+        _allLessons = lessons;
+        _selectedLessonIdx = initialIdx;
+        _lesson = active;
         _masteredIndices = mastered;
+        _masteredCountMap = countMap;
+        _isPlaying = _audio != null &&
+            _audio!.isPlaying &&
+            _audio!.currentHymn?.id == active?.hymn.id;
         _isLoading = false;
       });
     }
+  }
+
+  Future<void> _selectLessonIndex(int index) async {
+    if (index < 0 || index >= _allLessons.length) return;
+    HapticFeedback.selectionClick();
+    final next = _allLessons[index];
+    if (_audio != null && _audio!.isPlaying && _audio!.currentHymn?.id != next.hymn.id) {
+      await _audio!.pause();
+    }
+    final mastered = await _learning.loadMasteredSentences(next.hymn.id);
+    if (!mounted) return;
+    setState(() {
+      _selectedLessonIdx = index;
+      _lesson = next;
+      _activeSentenceIdx = 0;
+      _masteredIndices = mastered;
+      _isPlaying = _audio != null &&
+          _audio!.isPlaying &&
+          _audio!.currentHymn?.id == next.hymn.id;
+      _position = Duration.zero;
+      _duration = Duration.zero;
+      _audioError = null;
+    });
+  }
+
+  void _openLessonsLibrarySheet() {
+    if (_allLessons.isEmpty) return;
+    final p = context.palette;
+    String activeSeason = 'الكل';
+    String query = '';
+
+    final seasons = <String>[
+      'الكل',
+      ...ResponseLearningService.seasonOrder.where(
+        (s) => _allLessons.any((l) => l.categoryName == s),
+      ),
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final q = query.trim().toLowerCase();
+          final filtered = <({int originalIdx, ResponseLesson lesson})>[];
+          for (int i = 0; i < _allLessons.length; i++) {
+            final l = _allLessons[i];
+            if (activeSeason != 'الكل' && l.categoryName != activeSeason) continue;
+            if (q.isNotEmpty &&
+                !l.hymn.title.toLowerCase().contains(q) &&
+                !l.categoryName.toLowerCase().contains(q) &&
+                !l.hymn.cantor.toLowerCase().contains(q)) {
+              continue;
+            }
+            filtered.add((originalIdx: i, lesson: l));
+          }
+
+          return Container(
+            height: MediaQuery.of(ctx).size.height * 0.84,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+              border: Border(top: BorderSide(color: p.goldBorder)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: p.border,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    CopticCross(size: 18, color: p.gold),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'اختار المرد أو اللحن (${_allLessons.length})',
+                        style: GoogleFonts.amiri(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: p.ink,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.close_rounded, color: p.inkMuted),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  onChanged: (v) => setSheet(() => query = v),
+                  style: GoogleFonts.cairo(fontSize: 13.5, color: p.ink),
+                  decoration: InputDecoration(
+                    hintText: 'ابحث باسم المرد أو اللحن (مثال: أجيوس، الراقدين، أسبازموس...)',
+                    hintStyle: GoogleFonts.cairo(fontSize: 12, color: p.inkMuted),
+                    prefixIcon: Icon(Icons.search_rounded, color: p.gold, size: 20),
+                    isDense: true,
+                    filled: true,
+                    fillColor: p.surfaceSubtle,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: p.border),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 36,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: seasons.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 6),
+                    itemBuilder: (_, sIdx) {
+                      final s = seasons[sIdx];
+                      final sel = s == activeSeason;
+                      return ChoiceChip(
+                        selected: sel,
+                        onSelected: (_) => setSheet(() => activeSeason = s),
+                        selectedColor: p.accent,
+                        backgroundColor: p.surfaceSubtle,
+                        label: Text(
+                          s,
+                          style: GoogleFonts.cairo(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: sel ? p.onAccent : p.ink,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'النتائج: ${filtered.length} مرد ولحن (كلهم بالقبطي + النطق بالعربي + المعنى + صوت)',
+                  style: GoogleFonts.cairo(fontSize: 11, color: p.inkMuted),
+                ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: filtered.isEmpty
+                      ? Center(
+                          child: Text(
+                            'مفيش نتائج مطابقة للبحث ده.',
+                            style: GoogleFonts.cairo(fontSize: 13, color: p.inkMuted),
+                          ),
+                        )
+                      : ListView.separated(
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 7),
+                          itemBuilder: (_, idx) {
+                            final entry = filtered[idx];
+                            final l = entry.lesson;
+                            final isCurrent = entry.originalIdx == _selectedLessonIdx;
+                            final masteredCount = _masteredCountMap[l.hymn.id] ?? 0;
+                            final total = l.sentences.length;
+                            final fullyDone = total > 0 && masteredCount >= total;
+
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                _selectLessonIndex(entry.originalIdx);
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: isCurrent ? p.goldSoft : p.surfaceSubtle,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: isCurrent ? p.gold : p.border,
+                                    width: isCurrent ? 1.4 : 1,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 34,
+                                      height: 34,
+                                      decoration: BoxDecoration(
+                                        color: fullyDone
+                                            ? p.sage.withValues(alpha: 0.16)
+                                            : (isCurrent ? p.gold : p.surface),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Icon(
+                                        fullyDone
+                                            ? Icons.check_circle_rounded
+                                            : Icons.music_note_rounded,
+                                        size: 18,
+                                        color: fullyDone
+                                            ? p.sage
+                                            : (isCurrent ? const Color(0xFF1A140A) : p.gold),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            l.hymn.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.cairo(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold,
+                                              color: p.ink,
+                                            ),
+                                          ),
+                                          Text(
+                                            '${l.categoryName} • $total جمل • ${l.hymn.cantor}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.cairo(
+                                              fontSize: 11,
+                                              color: p.inkSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (masteredCount > 0)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: p.sage.withValues(alpha: 0.16),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          fullyDone ? 'محفوظ ✓' : '$masteredCount/$total',
+                                          style: GoogleFonts.cairo(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: p.sage,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 
   @override
@@ -175,13 +473,20 @@ class _LearnResponseViewState extends State<LearnResponseView> {
     } else {
       updated.add(idx);
     }
-    setState(() => _masteredIndices = updated);
+    setState(() {
+      _masteredIndices = updated;
+      if (updated.isEmpty) {
+        _masteredCountMap.remove(lesson.hymn.id);
+      } else {
+        _masteredCountMap[lesson.hymn.id] = updated.length;
+      }
+    });
     await _learning.saveMasteredSentences(lesson.hymn.id, updated);
   }
 
   Future<void> _openInLiturgy() async {
     final lesson = _lesson;
-    if (lesson == null) return;
+    if (lesson == null || !lesson.hasLiturgyLink) return;
     final prov = context.read<LiturgyProvider>();
     await prov.loadLiturgies();
     prov.selectLiturgyById(lesson.liturgyId);
@@ -216,6 +521,29 @@ class _LearnResponseViewState extends State<LearnResponseView> {
             color: p.ink,
           ),
         ),
+        actions: [
+          if (_allLessons.length > 1)
+            Padding(
+              padding: const EdgeInsets.only(left: 10),
+              child: TextButton.icon(
+                onPressed: _openLessonsLibrarySheet,
+                style: TextButton.styleFrom(
+                  foregroundColor: p.gold,
+                  backgroundColor: p.goldSoft,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: p.goldBorder),
+                  ),
+                ),
+                icon: const Icon(Icons.library_music_rounded, size: 17),
+                label: Text(
+                  '${_allLessons.length} لحن',
+                  style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+        ],
       ),
       body: SafeArea(
         child: Center(
@@ -254,6 +582,110 @@ class _LearnResponseViewState extends State<LearnResponseView> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),
       children: [
+        // 0. MULTI-HYMN PICKER BAR (305+ Complete Responses & Hymns!)
+        if (_allLessons.length > 1) ...[
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(
+              color: p.surfaceElevated,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: p.goldBorder),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: p.goldSoft,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        lesson.categoryName,
+                        style: GoogleFonts.cairo(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                          color: p.gold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'مرد ${_selectedLessonIdx + 1} من ${_allLessons.length}',
+                        style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
+                      ),
+                    ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: _openLessonsLibrarySheet,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: p.accent,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.swap_horiz_rounded, size: 15, color: p.onAccent),
+                            const SizedBox(width: 4),
+                            Text(
+                              'اختار لحن تاني',
+                              style: GoogleFonts.cairo(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold,
+                                color: p.onAccent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _selectedLessonIdx > 0
+                            ? () => _selectLessonIndex(_selectedLessonIdx - 1)
+                            : null,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          side: BorderSide(color: p.border),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        icon: const Icon(Icons.chevron_right_rounded, size: 17),
+                        label: Text('اللحن السابق', style: GoogleFonts.cairo(fontSize: 11.5)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _selectedLessonIdx < _allLessons.length - 1
+                            ? () => _selectLessonIndex(_selectedLessonIdx + 1)
+                            : null,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          side: BorderSide(color: p.border),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        icon: const Icon(Icons.chevron_left_rounded, size: 17),
+                        label: Text('اللحن التالي', style: GoogleFonts.cairo(fontSize: 11.5)),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+
         // 1. Lesson Masthead + Local Progress Bar + Link to Liturgy Place
         Container(
           padding: const EdgeInsets.all(15),
@@ -306,7 +738,10 @@ class _LearnResponseViewState extends State<LearnResponseView> {
                   if (masteredCount > 0)
                     TextButton(
                       onPressed: () async {
-                        setState(() => _masteredIndices = <int>{});
+                        setState(() {
+                          _masteredIndices = <int>{};
+                          _masteredCountMap.remove(lesson.hymn.id);
+                        });
                         await _learning.resetProgress(lesson.hymn.id);
                       },
                       child: Text(
@@ -325,22 +760,23 @@ class _LearnResponseViewState extends State<LearnResponseView> {
                   valueColor: AlwaysStoppedAnimation<Color>(p.sage),
                 ),
               ),
-              const SizedBox(height: 12),
-              // Link directly to its liturgical place inside the Divine Liturgy!
-              OutlinedButton.icon(
-                onPressed: _openInLiturgy,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: p.ink,
-                  side: BorderSide(color: p.goldBorder),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              if (lesson.hasLiturgyLink) ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: _openInLiturgy,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: p.ink,
+                    side: BorderSide(color: p.goldBorder),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  icon: Icon(Icons.menu_book_rounded, size: 17, color: p.gold),
+                  label: Text(
+                    'موضعه في القداس: ${lesson.liturgySectionTitle}',
+                    style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.bold),
+                  ),
                 ),
-                icon: Icon(Icons.menu_book_rounded, size: 17, color: p.gold),
-                label: Text(
-                  'موضعه في القداس: ${lesson.liturgySectionTitle}',
-                  style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.bold),
-                ),
-              ),
+              ],
             ],
           ),
         ),
@@ -545,30 +981,31 @@ class _LearnResponseViewState extends State<LearnResponseView> {
 
         const SizedBox(height: 12),
 
-        // Sentence Step Chips
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (int i = 0; i < total; i++)
-              ChoiceChip(
-                selected: i == safeIdx,
-                onSelected: (_) => setState(() => _activeSentenceIdx = i),
-                avatar: _masteredIndices.contains(i)
-                    ? Icon(Icons.check_circle_rounded, size: 16, color: p.sage)
-                    : null,
-                label: Text(
-                  'الجملة ${i + 1}',
-                  style: GoogleFonts.cairo(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: i == safeIdx ? p.onAccent : p.ink,
-                  ),
+        // Compact Horizontally Scrollable Sentence Stepper (clean even on 40-verse hymns!)
+        SizedBox(
+          height: 40,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: total,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (_, i) => ChoiceChip(
+              selected: i == safeIdx,
+              onSelected: (_) => setState(() => _activeSentenceIdx = i),
+              avatar: _masteredIndices.contains(i)
+                  ? Icon(Icons.check_circle_rounded, size: 16, color: p.sage)
+                  : null,
+              label: Text(
+                'الجملة ${i + 1}',
+                style: GoogleFonts.cairo(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: i == safeIdx ? p.onAccent : p.ink,
                 ),
-                selectedColor: p.accent,
-                backgroundColor: p.surface,
               ),
-          ],
+              selectedColor: p.accent,
+              backgroundColor: p.surface,
+            ),
+          ),
         ),
 
         const SizedBox(height: 12),

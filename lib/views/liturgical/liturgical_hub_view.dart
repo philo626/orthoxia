@@ -293,8 +293,8 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
               _hubRow(
                 p: p,
                 image: 'assets/images/hymn_album_art.jpg',
-                title: 'اتعلّم المرد معايا (مرد أوشية الراقدين)',
-                subtitle: 'قبطي + نطق عربي + معنى + وضع «جرّب لوحدك» وحفظ تقدّمك محلياً',
+                title: 'اتعلّم المرد معايا (٣٠٥ مرد ولحن)',
+                subtitle: 'كل مردات القداس والأعياد بالقبطي والنطق والمعنى + «جرّب لوحدك»',
                 onTap: () => Navigator.push(context, luxeRoute(const LearnResponseView())),
                 isLast: true,
               ),

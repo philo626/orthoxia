@@ -1180,8 +1180,8 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                           _sanctuaryMenuRow(
                             p: p,
                             icon: Icons.school_rounded,
-                            title: 'اتعلّم المرد معايا',
-                            subtitle: 'احفظ المرد بالقبطي والنطق والمعنى + «جرّب لوحدك»',
+                            title: 'اتعلّم المرد معايا (٣٠٥ مرد ولحن)',
+                            subtitle: 'اتدرّب على مردات القداس والألحان بالقبطي والنطق + «جرّب لوحدك»',
                             onTap: () => Navigator.push(
                               context,
                               luxeRoute(const LearnResponseView()),

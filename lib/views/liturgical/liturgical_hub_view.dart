@@ -294,8 +294,8 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
               _hubRow(
                 p: p,
                 image: 'assets/images/banner_madayeh.jpg',
-                title: 'المدائح والتماجيد الكاملة (٣٣٨ مديحاً)',
-                subtitle: 'العذراء وكيهك • الملائكة • الشهداء والقديسين — مع المفضلة والتمرير التلقائي',
+                title: 'المدائح والتماجيد الكاملة (٣٤٨ مديحاً)',
+                subtitle: 'العذراء وكيهك • أبو سيفين • الشهداء والقديسين — بفلترة الحروف والمفضلة والتمرير التلقائي',
                 onTap: () => Navigator.push(context, luxeRoute(const MadayehLibraryView())),
               ),
               _hubRow(

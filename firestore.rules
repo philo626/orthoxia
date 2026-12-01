@@ -575,6 +575,12 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isRegisteredPriest(request.auth.uid);
     }
 
+    // 12. Optional Remote App Release Config (public read for soft update banner, Console-managed only)
+    match /app_config/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // Deny everything else (including retired `admins` & `priest_invites` collections) by default
     match /{document=**} {
       allow read, write: if false;

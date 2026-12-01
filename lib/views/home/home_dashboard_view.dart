@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../core/services/app_release_helper.dart';
 import '../../core/services/coptic_calendar_service.dart';
 import '../../core/services/coptic_fast_service.dart';
 import '../../core/services/home_widget_sync_service.dart';
@@ -66,6 +67,8 @@ class HomeDashboardView extends StatefulWidget {
 
 class _HomeDashboardViewState extends State<HomeDashboardView> {
   KatamerosDay? _katameros;
+  AppUpdateNotice? _updateNotice;
+  bool _showReviewCard = false;
 
   @override
   void initState() {
@@ -83,6 +86,9 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
       ]);
       final katamerosRaw = await rootBundle.loadString('assets/data/katameros.json');
       _katameros = KatamerosDay.fromJson(jsonDecode(katamerosRaw));
+      final releaseHelper = AppReleaseHelper();
+      _updateNotice = await releaseHelper.checkForSoftUpdate();
+      _showReviewCard = await releaseHelper.recordActiveDayAndCheckReview();
     } catch (_) {
     } finally {
       if (mounted) {
@@ -400,8 +406,8 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             },
           ),
           (
-            title: 'المدائح والتماجيد (٣٣٨)',
-            sub: 'مدائح العذراء والقديسين كاملة ومقسّمة بالحرف',
+            title: 'المدائح والتماجيد (٣٤٨)',
+            sub: 'مدائح العذراء وأبو سيفين والقديسين بفلترة الحروف بنظام أورذوكسي',
             icon: Icons.library_music_rounded,
             onTap: () {
               Navigator.pop(context);
@@ -797,6 +803,68 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                       ],
                     ),
                   ),
+
+                  // Optional Soft Update Banner (when newer Play Store release is published in app_config/android)
+                  if (_updateNotice != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: p.goldSoft,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: p.gold),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.system_update_rounded, color: p.gold, size: 22),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'إصدار جديد من أرثوذكسيا${_updateNotice!.latestVersionName.isNotEmpty ? ' (${_updateNotice!.latestVersionName})' : ''}',
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: p.ink,
+                                    ),
+                                  ),
+                                  Text(
+                                    _updateNotice!.whatsNewAr,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.cairo(fontSize: 11, color: p.inkSecondary),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () =>
+                                  AppReleaseHelper().openStoreListing(_updateNotice!.storeUrl),
+                              child: Text(
+                                'تحديث',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: p.accent,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(Icons.close_rounded, size: 17, color: p.inkMuted),
+                              onPressed: () {
+                                final code = _updateNotice!.latestVersionCode;
+                                setState(() => _updateNotice = null);
+                                AppReleaseHelper().dismissUpdateNotice(code);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
 
                   // 2. ZONE 1 — ATMOSPHERIC «نوتتي الروحية • وسط الدوشة اطلب سلامه» HERO CARD
                   Padding(
@@ -1382,6 +1450,91 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                   ),
 
                   const SizedBox(height: 14),
+
+                  // Gentle Play Store Review Card (shown AT MOST ONCE after 4+ distinct days of use)
+                  if (_showReviewCard) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: p.surface,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: p.goldBorder),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(Icons.star_rounded, color: p.gold, size: 22),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'لو «أرثوذكسيا» بتساعدك في صلاتك اليومية',
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: p.ink,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'تقييمك السريع على Google Play بيساعد أسر وشباب أكتر يلاقوا التطبيق ويستفيدوا منه ☦',
+                              style: GoogleFonts.cairo(
+                                fontSize: 11.5,
+                                color: p.inkSecondary,
+                                height: 1.5,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ElevatedButton.icon(
+                                    onPressed: () {
+                                      setState(() => _showReviewCard = false);
+                                      AppReleaseHelper().markReviewHandled();
+                                      AppReleaseHelper().openStoreListing();
+                                    },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: p.accent,
+                                      foregroundColor: p.onAccent,
+                                      padding: const EdgeInsets.symmetric(vertical: 9),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    icon: const Icon(Icons.star_rate_rounded, size: 18),
+                                    label: Text(
+                                      'تقييم على المتجر',
+                                      style: GoogleFonts.cairo(
+                                          fontSize: 12, fontWeight: FontWeight.bold),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                TextButton(
+                                  onPressed: () {
+                                    setState(() => _showReviewCard = false);
+                                    AppReleaseHelper().markReviewHandled();
+                                  },
+                                  child: Text(
+                                    'لاحقاً',
+                                    style: GoogleFonts.cairo(
+                                        fontSize: 12, color: p.inkMuted),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
 
                   // 1 Clean Button to Explore All Remaining Organized Church Treasures
                   Padding(

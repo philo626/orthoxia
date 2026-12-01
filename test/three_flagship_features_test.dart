@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:orthodox_app/core/services/app_release_helper.dart';
 import 'package:orthodox_app/core/services/content_moderation_service.dart';
 import 'package:orthodox_app/core/services/live_liturgy_service.dart';
 import 'package:orthodox_app/core/services/sign_language_liturgy_catalog.dart';
@@ -398,11 +399,35 @@ void main() {
       await mod.clearHiddenForTests();
     });
 
-    test('Madayeh JSON has 338 clean praises, fixed saint names, and Play Store privacy policy HTML exists', () {
+    test('Madayeh JSON has 348 clean praises, 3 Abu Sefein praises with refrains, fixed saints, and Play Store docs exist', () {
       final madRaw = File('assets/data/madayeh_tamagid.json').readAsStringSync();
       expect(madRaw.contains('غريرغوريوس'), isFalse);
-      final list = jsonDecode(madRaw) as List;
-      expect(list.length, 338);
+      final list = (jsonDecode(madRaw) as List).cast<Map<String, dynamic>>();
+      expect(list.length, 348);
+
+      final abuSefein = list.where((m) => '${m['saint']}'.contains('أبو سيفين')).toList();
+      expect(abuSefein.length, 3);
+      for (final a in abuSefein) {
+        expect('${a['refrain'] ?? ''}'.trim(), isNotEmpty);
+      }
+
+      // Verify misclassified saints are fixed (e.g., Abba Selwanos no longer under St. Pachomius)
+      final selwanos = list.firstWhere((m) => m['id'] == 'mad_bishop_selwanos');
+      expect('${selwanos['saint']}', contains('سلوانس'));
+
+      // Verify newly added beloved saints exist
+      expect(list.any((m) => '${m['saint']}'.contains('أبانوب النهيسي')), isTrue);
+      expect(list.any((m) => '${m['saint']}'.contains('رافائيل')), isTrue);
+      expect(list.any((m) => '${m['saint']}'.contains('بولس الرسول')), isTrue);
+
+      // Verify Orsozoxi-style smart letter stripping («ال» + titles + aliases)
+      expect(MadayehAlphabetIndex.extractCoreName('القديس الأنبا أنطونيوس الكبير'), startsWith('أنطونيوس'));
+      expect(MadayehAlphabetIndex.extractCoreName('الشهيد العظيم مارجرجس الروماني'), startsWith('جرجس'));
+      expect(MadayehAlphabetIndex.extractCoreName('القديسة الشهيدة دميانة'), startsWith('دميانة'));
+      final abuLetters = MadayehAlphabetIndex.extractFilterLetters('الشهيد العظيم فيلوباتير مرقوريوس (أبو سيفين)');
+      expect(abuLetters.containsAll({'أ', 'ف', 'م'}), isTrue);
+      final maryLetters = MadayehAlphabetIndex.extractFilterLetters('السيدة العذراء مريم');
+      expect(maryLetters.containsAll({'ع', 'م'}), isTrue);
 
       final privacyHtml = File('docs/privacy-policy.html');
       expect(privacyHtml.existsSync(), isTrue);
@@ -410,6 +435,19 @@ void main() {
       expect(html.contains('سياسة الخصوصية'), isTrue);
       expect(html.contains('Privacy Policy'), isTrue);
       expect(html.contains('com.philo626.copticcompanion'), isTrue);
+      expect(File('docs/PLAY_STORE_LAUNCH_KIT.md').existsSync(), isTrue);
+    });
+
+    test('AppReleaseHelper only shows store review card once after 4+ distinct calendar days', () async {
+      SharedPreferences.setMockInitialValues({});
+      final helper = AppReleaseHelper();
+      expect(await helper.recordActiveDayAndCheckReview(nowOverride: DateTime(2026, 12, 1)), isFalse);
+      expect(await helper.recordActiveDayAndCheckReview(nowOverride: DateTime(2026, 12, 1)), isFalse);
+      expect(await helper.recordActiveDayAndCheckReview(nowOverride: DateTime(2026, 12, 2)), isFalse);
+      expect(await helper.recordActiveDayAndCheckReview(nowOverride: DateTime(2026, 12, 3)), isFalse);
+      expect(await helper.recordActiveDayAndCheckReview(nowOverride: DateTime(2026, 12, 4)), isTrue);
+      await helper.markReviewHandled();
+      expect(await helper.recordActiveDayAndCheckReview(nowOverride: DateTime(2026, 12, 5)), isFalse);
     });
 
     testWidgets('MadayehLibraryView renders category chips, favorites toggle, and focus mode cleanly', (tester) async {

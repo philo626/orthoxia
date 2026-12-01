@@ -114,7 +114,7 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
                     ),
                   ),
                   Text(
-                    'المسبحة القبطية والمطانيات',
+                    'صلاة يسوع والمطانيات',
                     style: GoogleFonts.cairo(
                       fontSize: 17.5,
                       fontWeight: FontWeight.bold,
@@ -221,7 +221,7 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Text(
-                                      'أكملت $_completedRopes مسبحة ☦',
+                                      'أكملت $_completedRopes دورة صلاة يسوع ☦',
                                       style: GoogleFonts.cairo(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,

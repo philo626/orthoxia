@@ -447,8 +447,8 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             },
           ),
           (
-            title: 'المسبحة القبطية',
-            sub: 'صلاة يسوع وعداد المطانيات',
+            title: 'صلاة يسوع والمطانيات',
+            sub: 'خيط صلاة يسوع • ٤١ كيرياليسون • عداد المطانيات',
             icon: Icons.spa_rounded,
             onTap: () {
               Navigator.pop(context);
@@ -1351,7 +1351,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                       ),
                       icon: Icon(Icons.grid_view_rounded, color: p.gold, size: 19),
                       label: Text(
-                        'باقي كنوز الكنيسة والخدمة (المدائح، المسبحة، العظات، المسابقات...)',
+                        'باقي كنوز الكنيسة والخدمة (المدائح، صلاة يسوع، العظات، المسابقات...)',
                         style: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.bold),
                       ),
                     ),

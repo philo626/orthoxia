@@ -82,18 +82,25 @@ class CopticCalendarService {
     } catch (_) {}
   }
 
+  static Future<void> _ensureBibleLoaded() async {
+    if (_bibleRawCache != null) return;
+    try {
+      final bd = await rootBundle.load('assets/data/bible.json');
+      final rawBible = utf8.decode(
+        bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes),
+        allowMalformed: true,
+      );
+      _bibleRawCache = jsonDecode(rawBible) as List<dynamic>;
+    } catch (_) {
+      _bibleRawCache = [];
+    }
+  }
+
   /// Resolves the FULL vocalized Smith & Van Dyck Arabic text for today's Liturgy of the Word
   /// readings (Pauline, Catholic, Acts, Psalm, Gospel) using the 5:00 PM Vespers liturgical clock.
   static Future<Map<String, Map<String, String>>> getResolvedLiturgyReadings([DateTime? now]) async {
     await ensureLectionaryLoaded();
-    if (_bibleRawCache == null) {
-      try {
-        final rawBible = await rootBundle.loadString('assets/data/bible.json');
-        _bibleRawCache = jsonDecode(rawBible) as List<dynamic>;
-      } catch (_) {
-        _bibleRawCache = [];
-      }
-    }
+    await _ensureBibleLoaded();
 
     final cDate = todayLiturgical(now);
     final blueprint = getDailyReadingsBlueprint(cDate.month, cDate.day);
@@ -127,6 +134,43 @@ class CopticCalendarService {
       }
     }
     return result;
+  }
+
+  /// Ensures `bible.json` is cached in memory and extracts any passage verbatim.
+  static Future<String> resolveBiblePassage(
+    String bookName,
+    int chapterNum,
+    String verseSpec,
+  ) async {
+    await _ensureBibleLoaded();
+    return _extractBiblePassage(bookName, chapterNum, verseSpec);
+  }
+
+  /// Resolves ALL daily Annual Katameros readings (Vespers, Matins, Pauline, Catholic,
+  /// Acts, Psalm, Gospel) for ANY Coptic (month, day) with FULL vocalized Arabic Bible text!
+  static Future<List<Map<String, String>>> getResolvedReadingsForCopticDate(
+    int month,
+    int day,
+  ) async {
+    await ensureLectionaryLoaded();
+    await _ensureBibleLoaded();
+    final blueprint = getDailyReadingsBlueprint(month, day);
+    return blueprint.map((item) {
+      final type = item['type'] ?? '';
+      final bookName = item['book'] ?? '';
+      final chNum = int.tryParse(item['chapter'] ?? '1') ?? 1;
+      final verseSpec = item['verses'] ?? '1-10';
+      final fullRef = (item['full_ref'] != null && item['full_ref']!.isNotEmpty)
+          ? item['full_ref']!
+          : '$bookName ($chNum: $verseSpec)';
+      final text = _extractBiblePassage(bookName, chNum, verseSpec);
+      return {
+        'type': type,
+        'book': bookName,
+        'ref': fullRef,
+        'text': text,
+      };
+    }).toList();
   }
 
   static String _extractBiblePassage(String bookName, int chapterNum, String verseSpec) {

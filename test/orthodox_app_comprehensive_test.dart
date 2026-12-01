@@ -706,7 +706,7 @@ void main() {
       expect((tp['seasonal_doxologies'] as List).length, greaterThanOrEqualTo(16));
 
       final encyc = jsonDecode(File('assets/data/liturgical_rites_encyclopedia.json').readAsStringSync()) as List;
-      expect(encyc.length, 18);
+      expect(encyc.length, greaterThanOrEqualTo(36));
 
       final madayeh = jsonDecode(File('assets/data/madayeh_tamagid.json').readAsStringSync()) as List;
       expect(madayeh.length, greaterThanOrEqualTo(22));

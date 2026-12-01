@@ -10,6 +10,9 @@ import 'package:orthodox_app/core/services/firebase_service.dart';
 import 'package:orthodox_app/core/services/patron_saint_service.dart';
 import 'package:orthodox_app/core/services/response_learning_service.dart';
 import 'package:orthodox_app/core/services/storage_service.dart';
+import 'package:orthodox_app/views/coptic_academy/coptic_academy_view.dart';
+import 'package:orthodox_app/views/home/spiritual_prescription_view.dart';
+import 'package:orthodox_app/views/icons/christ_icons_gallery_view.dart';
 import 'package:orthodox_app/views/synaxarium/coptic_birthday_saints_view.dart';
 import 'package:orthodox_app/views/treasures/sermons_library_view.dart';
 import 'package:orthodox_app/providers/audio_provider.dart';
@@ -322,6 +325,9 @@ void main() {
         await StorageService().init();
         await CopticCalendarService.ensureLectionaryLoaded();
         await PatronSaintService.ensureLoaded();
+        final annual = await CopticCalendarService.getResolvedReadingsForCopticDate(1, 1);
+        expect(annual.isNotEmpty, isTrue);
+        expect(annual.any((r) => (r['text'] ?? '').length > 80), isTrue);
       });
 
       await tester.pumpWidget(
@@ -386,6 +392,59 @@ void main() {
         copticDay: 1,
       );
       expect(may9.any((e) => e['saintId'] == 'virgin_mary'), isTrue);
+    });
+
+    test('All 73 Bible books (including 7 Deuterocanonical books) are 100% complete with zero Latin typos, all treasures expanded, and المسبحة renamed', () {
+      final bible = jsonDecode(File('assets/data/bible.json').readAsStringSync()) as List;
+      expect(bible.length, 73);
+      int totalVerses = 0;
+      int latinVerses = 0;
+      final latinRe = RegExp(r'[A-Za-z]');
+      final deutExpected = {
+        'طوبيا': 14,
+        'يهوديت': 16,
+        'حكمة سليمان': 19,
+        'يشوع بن سيراخ': 51,
+        'باروخ': 6,
+        'المكابيين الأول': 16,
+        'المكابيين الثاني': 15,
+      };
+      for (final b in bible) {
+        final name = '${b['name']}';
+        final chapters = b['chapters'] as List;
+        if (deutExpected.containsKey(name)) {
+          expect(chapters.length, deutExpected[name], reason: 'Full Deuterocanonical chapters for $name');
+        }
+        for (final ch in chapters) {
+          for (final v in (ch as List)) {
+            totalVerses++;
+            if (latinRe.hasMatch('$v')) latinVerses++;
+          }
+        }
+      }
+      expect(latinVerses, 0);
+      expect(totalVerses, greaterThanOrEqualTo(35000));
+
+      // Verify all expanded treasures & 8 Christ icons on disk
+      expect(ChristIconsGalleryView.icons.length, 8);
+      for (final icon in ChristIconsGalleryView.icons) {
+        expect(File(icon.imagePath).existsSync(), isTrue, reason: 'Missing icon asset: ${icon.imagePath}');
+      }
+      expect(SpiritualPrescriptionView.prescriptions.length, 14);
+      expect(CopticAcademyView.flashcards.length, greaterThanOrEqualTo(60));
+      expect((jsonDecode(File('assets/data/patristic_sayings.json').readAsStringSync()) as List).length, greaterThanOrEqualTo(140));
+      expect((jsonDecode(File('assets/data/liturgical_rites_encyclopedia.json').readAsStringSync()) as List).length, greaterThanOrEqualTo(36));
+      expect((jsonDecode(File('assets/data/other_prayers.json').readAsStringSync()) as List).length, greaterThanOrEqualTo(25));
+      expect(((jsonDecode(File('assets/data/trivia.json').readAsStringSync()) as Map)['questions'] as List).length, greaterThanOrEqualTo(160));
+
+      // Verify «المسبحة» renamed everywhere in user-facing prayer-rope screens
+      for (final path in [
+        'lib/views/prayer_rope/coptic_prayer_rope_view.dart',
+        'lib/views/home/home_dashboard_view.dart',
+        'lib/views/liturgical/liturgical_hub_view.dart',
+      ]) {
+        expect(File(path).readAsStringSync().contains('المسبحة'), isFalse);
+      }
     });
   });
 }

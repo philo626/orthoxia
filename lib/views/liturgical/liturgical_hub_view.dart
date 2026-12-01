@@ -350,7 +350,7 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
               _hubRow(
                 p: p,
                 image: 'assets/images/thumb_agpeya.jpg',
-                title: 'المسبحة القبطية وعداد المطانيات',
+                title: 'صلاة يسوع وعداد المطانيات',
                 subtitle: 'صلاة يسوع السهمية بعداد هادئ',
                 onTap: () => Navigator.push(context, luxeRoute(const CopticPrayerRopeView())),
                 isLast: true,

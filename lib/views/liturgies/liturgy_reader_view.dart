@@ -24,6 +24,7 @@ import '../liturgical/raising_of_incense_view.dart';
 class _LiturgyStyles {
   final TextStyle arabic;
   final TextStyle arabicBold;
+  final TextStyle english;
   final TextStyle arabized;
   final TextStyle coptic;
   final TextStyle rubric;
@@ -35,6 +36,7 @@ class _LiturgyStyles {
   const _LiturgyStyles({
     required this.arabic,
     required this.arabicBold,
+    required this.english,
     required this.arabized,
     required this.coptic,
     required this.rubric,
@@ -58,6 +60,12 @@ class _LiturgyStyles {
         height: 1.85,
         color: p.ink,
         fontWeight: FontWeight.bold,
+      ),
+      english: GoogleFonts.crimsonPro(
+        fontSize: (fontSize - 0.5).clamp(15.0, 26.0) * s,
+        height: 1.6,
+        color: p.ink,
+        fontWeight: FontWeight.w500,
       ),
       arabized: GoogleFonts.cairo(
         fontSize: (fontSize - 3.2).clamp(12.5, 20.0) * s,
@@ -163,6 +171,8 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
   bool _showArabic = true;
   bool _showArabized = true;
   bool _showCoptic = true;
+  bool _showEnglish = false;
+  bool _seniorMode = false;
   bool _showSilentPrayers = false;
   bool _showRubrics = true;
   bool _synaxariumExpanded = true;
@@ -987,7 +997,7 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
         : (liturgy.id == 'liturgy_gregory' ? 'القداس الغريغوري' : 'القداس الكيرلسي');
 
     // Compute cached TextStyles ONCE per build (massive FPS & memory boost!)
-    final styles = _LiturgyStyles.build(p, _fontSize, fontScale);
+    final styles = _LiturgyStyles.build(p, _seniorMode ? 24.5 : _fontSize, fontScale);
     final rows = _buildVisibleRows(liturgy);
 
     return Scaffold(
@@ -1216,7 +1226,7 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
             ),
           ),
 
-          // Instant Language & Silent Priest Prayers Toggle Bar (ع | م | ق | ص.ك | كامل/محطات)
+          // Instant Language, English, Senior Large-Print & Silent Priest Prayers Toggle Bar
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
@@ -1225,23 +1235,51 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
             ),
             child: Row(
               children: [
-                _langTogglePill(p, 'ع', _showArabic, () {
-                  if (_showArabic && !_showArabized && !_showCoptic) return;
-                  setState(() => _showArabic = !_showArabic);
-                }),
-                const SizedBox(width: 5),
-                _langTogglePill(p, 'م', _showArabized, () {
-                  setState(() => _showArabized = !_showArabized);
-                }),
-                const SizedBox(width: 5),
-                _langTogglePill(p, 'ق', _showCoptic, () {
-                  setState(() => _showCoptic = !_showCoptic);
-                }),
-                const SizedBox(width: 5),
-                _langTogglePill(p, 'ص.ك', _showSilentPrayers, () {
-                  setState(() => _showSilentPrayers = !_showSilentPrayers);
-                }),
-                const Spacer(),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _langTogglePill(p, 'ع', _showArabic, () {
+                          if (_showArabic && !_showArabized && !_showCoptic && !_showEnglish) {
+                            return;
+                          }
+                          setState(() => _showArabic = !_showArabic);
+                        }),
+                        const SizedBox(width: 5),
+                        _langTogglePill(p, 'م', _showArabized && !_seniorMode, () {
+                          setState(() {
+                            _seniorMode = false;
+                            _showArabized = !_showArabized;
+                          });
+                        }),
+                        const SizedBox(width: 5),
+                        _langTogglePill(p, 'ق', _showCoptic && !_seniorMode, () {
+                          setState(() {
+                            _seniorMode = false;
+                            _showCoptic = !_showCoptic;
+                          });
+                        }),
+                        const SizedBox(width: 5),
+                        _langTogglePill(p, 'EN', _showEnglish, () {
+                          setState(() => _showEnglish = !_showEnglish);
+                        }),
+                        const SizedBox(width: 5),
+                        _langTogglePill(p, 'خط كبير', _seniorMode, () {
+                          setState(() {
+                            _seniorMode = !_seniorMode;
+                            if (_seniorMode) _showArabic = true;
+                          });
+                        }),
+                        const SizedBox(width: 5),
+                        _langTogglePill(p, 'ص.ك', _showSilentPrayers, () {
+                          setState(() => _showSilentPrayers = !_showSilentPrayers);
+                        }),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 InkWell(
                   borderRadius: BorderRadius.circular(10),
                   onTap: () {
@@ -1529,6 +1567,21 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                 CopticCross(size: 14, color: p.isDark ? p.gold : p.accent),
               ],
             ),
+            if (_showEnglish && sec.titleEn.trim().isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  sec.titleEn,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.crimsonPro(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+            ],
             if (sec.tafseer.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
@@ -2088,8 +2141,9 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
             const SizedBox(height: 7),
 
             // Mode A: Parallel 2-Column Coptic Reader Style (NO IntrinsicHeight — zero double-layout lag!)
-            if (_layoutMode == 'coptic_reader' &&
-                ((_showArabized && hasArabized) || (_showCoptic && hasCoptic)))
+            if (!_seniorMode &&
+                _layoutMode == 'coptic_reader' &&
+                ((_showArabized && hasArabized) || (_showCoptic && hasCoptic))) ...[
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2134,18 +2188,33 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                     ),
                   ),
                 ],
-              )
-            else ...[
+              ),
+              if (_showEnglish && verse.english.trim().isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(verse.english, style: styles.english),
+                ),
+              ],
+            ] else ...[
               if (_showArabic)
                 Text(
                   verse.arabic,
                   style: isPeople ? styles.arabicBold : styles.arabic,
                 ),
-              if (_showArabized && _layoutMode != 'arabic' && hasArabized) ...[
+              if (_showEnglish && verse.english.trim().isNotEmpty) ...[
+                const SizedBox(height: 5),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(verse.english, style: styles.english),
+                ),
+              ],
+              if (!_seniorMode && _showArabized && _layoutMode != 'arabic' && hasArabized) ...[
                 const SizedBox(height: 5),
                 Text(verse.arabized, style: styles.arabized),
               ],
-              if (_showCoptic &&
+              if (!_seniorMode &&
+                  _showCoptic &&
                   (_layoutMode == 'tri' || _layoutMode == 'kholagy_book') &&
                   hasCoptic) ...[
                 const SizedBox(height: 5),

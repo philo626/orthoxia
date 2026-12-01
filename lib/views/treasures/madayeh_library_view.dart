@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/patron_saint_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/blessing_poster_studio_sheet.dart';
@@ -14,7 +17,28 @@ import '../../providers/theme_provider.dart';
 
 List<Map<String, dynamic>> _parseMadayehJson(String raw) {
   final list = jsonDecode(raw) as List;
-  return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  return list.map((e) {
+    final m = Map<String, dynamic>.from(e as Map);
+    // Pre-build a lightweight normalized search blob (saint + title + refrain + lyrics)
+    final couplets = m['couplets'] as List? ?? const [];
+    final lyricsBuf = StringBuffer();
+    for (final rawPair in couplets) {
+      if (rawPair is List) {
+        for (final part in rawPair) {
+          lyricsBuf
+            ..write(part)
+            ..write(' ');
+        }
+      }
+    }
+    m['_normMeta'] = _normalizeArabicSearch(
+      '${m['saint'] ?? ''} ${m['title'] ?? ''} ${m['refrain'] ?? ''}',
+    );
+    m['_normFull'] = _normalizeArabicSearch(
+      '${m['saint'] ?? ''} ${m['title'] ?? ''} ${m['refrain'] ?? ''} ${lyricsBuf.toString()}',
+    );
+    return m;
+  }).toList();
 }
 
 String _normalizeArabicSearch(String input) {
@@ -29,13 +53,21 @@ String _normalizeArabicSearch(String input) {
       .toLowerCase();
 }
 
-/// Katameros-Organized Coptic Orthodox Madayeh & Tamagid Reader («مدايح الشهداء والقديسين»):
-/// Complete 338+ authentic Coptic Orthodox Church praises across 205+ saints & 24 Arabic letters!
-/// Exact 3-level cascading selector bar right under the Neo-Coptic Banner:
-///   1) الحرف الأبجدي (أ ← ي)
-///   2) اسم الشهيد أو القديس (يُظهر عدد المدائح لو للقديس أكتر من مديح)
-///   3) اسم المديح (للتنقل بين مدائح نفس القديس بسهولة)
-/// Plus lazy-virtualized 2-column poetic couplets reader (60fps even on 600+ couplet epics!).
+enum _MadayehCategory {
+  all,
+  favorites,
+  virginMary,
+  angels,
+  martyrs,
+  fathers,
+}
+
+/// Complete Coptic Orthodox Madayeh & Tamagid Reader («مدايح الشهداء والقديسين»):
+/// - 338 authentic Coptic Orthodox praises across 205 saints & 24 Arabic letters
+/// - Quick occasion/category chips (الكل • المفضلة • العذراء وكيهك • الملائكة • الشهداء • الآباء)
+/// - Full-text Arabic-normalized search across saint names, titles, refrains, AND verses
+/// - Persistent Favorites, Last-Read bookmark, saved font size, Focus Mode, Quiet Auto-Scroll,
+///   Sticky Refrain pill, Prev/Next praise navigation, & YouTube melody search!
 class MadayehLibraryView extends StatefulWidget {
   const MadayehLibraryView({super.key});
 
@@ -45,15 +77,26 @@ class MadayehLibraryView extends StatefulWidget {
 
 class _MadayehLibraryViewState extends State<MadayehLibraryView> {
   static List<Map<String, dynamic>>? _cachedItems;
+  static const String _kFavoritesKey = 'madayeh_favorites_v1';
+  static const String _kLastReadKey = 'madayeh_last_read_id_v1';
+  static const String _kFontBoostKey = 'madayeh_font_boost_v1';
+
   static const List<String> _arabicAlphaOrder = [
     'أ', 'ب', 'ت', 'ث', 'ج', 'ح', 'خ', 'د', 'ذ', 'ر', 'ز', 'س', 'ش', 'ص',
     'ض', 'ط', 'ظ', 'ع', 'غ', 'ف', 'ق', 'ك', 'ل', 'م', 'ن', 'ه', 'و', 'ي',
   ];
 
   final ScrollController _readerScrollCtrl = ScrollController();
+  final TextEditingController _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _items = [];
+  Set<String> _favoriteIds = {};
   bool _loading = true;
   bool _showSearch = false;
+  bool _focusMode = false;
+  bool _autoScrolling = false;
+  Timer? _autoScrollTimer;
+
+  _MadayehCategory _category = _MadayehCategory.all;
   String _selectedLetter = 'الكل';
   String _selectedSaint = '';
   String _selectedMadyhId = '';
@@ -68,7 +111,9 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
 
   @override
   void dispose() {
+    _stopAutoScroll(updateState: false);
     _readerScrollCtrl.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -78,9 +123,45 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
     }
   }
 
+  void _toggleAutoScroll() {
+    if (_autoScrolling) {
+      _stopAutoScroll();
+      return;
+    }
+    HapticFeedback.selectionClick();
+    setState(() => _autoScrolling = true);
+    _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 55), (t) {
+      if (!mounted || !_readerScrollCtrl.hasClients) {
+        t.cancel();
+        return;
+      }
+      final pos = _readerScrollCtrl.position;
+      if (pos.pixels >= pos.maxScrollExtent) {
+        _stopAutoScroll();
+        return;
+      }
+      _readerScrollCtrl.jumpTo((pos.pixels + 1.15).clamp(0.0, pos.maxScrollExtent));
+    });
+  }
+
+  void _stopAutoScroll({bool updateState = true}) {
+    _autoScrollTimer?.cancel();
+    _autoScrollTimer = null;
+    if (updateState && mounted && _autoScrolling) {
+      setState(() => _autoScrolling = false);
+    } else {
+      _autoScrolling = false;
+    }
+  }
+
   Future<void> _load() async {
     try {
       await PatronSaintService.ensureLoaded();
+      final prefs = await SharedPreferences.getInstance();
+      final savedFavs = prefs.getStringList(_kFavoritesKey) ?? const <String>[];
+      final savedLastId = prefs.getString(_kLastReadKey) ?? '';
+      final savedBoost = prefs.getDouble(_kFontBoostKey) ?? 0.0;
+
       if (_cachedItems != null) {
         _items = _cachedItems!;
       } else {
@@ -88,10 +169,18 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
         _items = await compute(_parseMadayehJson, raw);
         _cachedItems = _items;
       }
+
+      _favoriteIds = savedFavs.toSet();
+      _localFontBoost = savedBoost.clamp(-3.0, 10.0);
+
       if (_items.isNotEmpty) {
         _selectedLetter = 'الكل';
-        _selectedSaint = '${_items.first['saint']}';
-        _selectedMadyhId = '${_items.first['id']}';
+        final lastMatch = savedLastId.isNotEmpty
+            ? _items.where((m) => '${m['id']}' == savedLastId)
+            : const <Map<String, dynamic>>[];
+        final initial = lastMatch.isNotEmpty ? lastMatch.first : _items.first;
+        _selectedSaint = '${initial['saint']}';
+        _selectedMadyhId = '${initial['id']}';
       }
     } catch (_) {
     } finally {
@@ -99,6 +188,66 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
     }
   }
 
+  Future<void> _saveLastRead(String madyhId) async {
+    if (madyhId.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kLastReadKey, madyhId);
+    } catch (_) {}
+  }
+
+  Future<void> _saveFontBoost() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(_kFontBoostKey, _localFontBoost);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleFavorite(String id, String title) async {
+    HapticFeedback.lightImpact();
+    final added = !_favoriteIds.contains(id);
+    setState(() {
+      if (added) {
+        _favoriteIds.add(id);
+      } else {
+        _favoriteIds.remove(id);
+      }
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_kFavoritesKey, _favoriteIds.toList());
+    } catch (_) {}
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 2),
+        content: Text(
+          added ? 'تم حفظ «$title» في المفضلة ★' : 'تمت إزالة «$title» من المفضلة',
+          style: GoogleFonts.cairo(fontSize: 12.5),
+        ),
+      ),
+    );
+  }
+
+  bool _matchesCategory(Map<String, dynamic> item) {
+    final s = '${item['saint']}';
+    switch (_category) {
+      case _MadayehCategory.all:
+        return true;
+      case _MadayehCategory.favorites:
+        return _favoriteIds.contains('${item['id']}');
+      case _MadayehCategory.virginMary:
+        return s.contains('العذراء') || s.contains('مريم');
+      case _MadayehCategory.angels:
+        return s.contains('ملاك') || s.contains('الملائكة') || s.contains('ميخائيل') || s.contains('غبريال') || s.contains('رافائيل') || s.contains('سوريال');
+      case _MadayehCategory.martyrs:
+        return s.contains('الشهيد') || s.contains('الشهيدة') || s.contains('الشهداء') || s.contains('مارجرجس') || s.contains('مارمينا') || s.contains('سيفين') || s.contains('أبانوب') || s.contains('دميانة');
+      case _MadayehCategory.fathers:
+        return s.contains('البابا') || s.contains('الأنبا') || s.contains('أبونا') || s.contains('القديس') || s.contains('القمص') || s.contains('الأرشيذياكون') || s.contains('مارمرقس');
+    }
+  }
+
+  /// Resolves ONLY verified local assets in `assets/images/saints/` (zero broken paths!).
   String? _resolveSaintPortrait(String saintName) {
     final s = saintName;
     if (s.contains('العذراء')) return 'assets/images/saints/virgin_mary.jpg';
@@ -106,10 +255,7 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
     if (s.contains('مارجرجس')) return 'assets/images/saints/st_george.jpg';
     if (s.contains('مارمرقس')) return 'assets/images/saints/st_mark.jpg';
     if (s.contains('كيرلس السادس')) return 'assets/images/saints/pope_kyrillos.jpg';
-    if (s.contains('دميانة')) return 'assets/images/saints/st_demiana.jpg';
-    if (s.contains('أنطونيوس')) return 'assets/images/saints/st_anthony.jpg';
     if (s.contains('مارمينا')) return 'assets/images/saints/st_mina.jpg';
-    if (s.contains('موسى الأسود')) return 'assets/images/saints/st_moses.jpg';
     if (s.contains('أبانوب')) return 'assets/images/saints/st_abanoub.jpg';
     if (s.contains('أثناسيوس')) return 'assets/images/saints/st_athanasius.jpg';
     if (s.contains('أبو سيفين') || s.contains('مرقوريوس')) {
@@ -117,10 +263,21 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
     }
     for (final ps in PatronSaintService.saints) {
       if (ps.shortName.length >= 4 && s.contains(ps.shortName)) {
-        return PatronSaintService.getImageUrlForSaint(ps);
+        final url = PatronSaintService.getImageUrlForSaint(ps);
+        if (url.startsWith('http') || url.startsWith('assets/')) {
+          return url;
+        }
       }
     }
     return null;
+  }
+
+  Future<void> _openYoutubeSearch(String saintName, String title) async {
+    final q = Uri.encodeQueryComponent('مديح $saintName $title قبطي');
+    final uri = Uri.parse('https://www.youtube.com/results?search_query=$q');
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
   }
 
   @override
@@ -128,9 +285,12 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
     final p = context.palette;
     final fontScale = context.watch<ThemeProvider>().fontScale;
 
-    // 1. Build sorted available letters list
+    // 1. Filter by category first
+    final categoryItems = _items.where(_matchesCategory).toList();
+
+    // 2. Build sorted available letters list for current category
     final letterSet = <String>{};
-    for (final item in _items) {
+    for (final item in categoryItems) {
       final l = '${item['letter'] ?? ''}'.trim();
       if (l.isNotEmpty) letterSet.add(l);
     }
@@ -144,22 +304,18 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
     final safeLetter =
         letterOptions.contains(_selectedLetter) ? _selectedLetter : 'الكل';
 
-    // 2. Filter items by letter & smart Arabic-normalized search query
+    // 3. Filter items by letter & full-text Arabic-normalized search query
     final qNorm = _normalizeArabicSearch(_query);
-    final letterFiltered = _items.where((item) {
+    final letterFiltered = categoryItems.where((item) {
       if (safeLetter != 'الكل' && '${item['letter']}' != safeLetter) {
         return false;
       }
       if (qNorm.isEmpty) return true;
-      final saintNorm = _normalizeArabicSearch('${item['saint']}');
-      final titleNorm = _normalizeArabicSearch('${item['title']}');
-      final refrainNorm = _normalizeArabicSearch('${item['refrain'] ?? ''}');
-      return saintNorm.contains(qNorm) ||
-          titleNorm.contains(qNorm) ||
-          refrainNorm.contains(qNorm);
+      final normFull = '${item['_normFull'] ?? item['_normMeta'] ?? ''}';
+      return normFull.contains(qNorm);
     }).toList();
 
-    // 3. Group unique saints under current letter/query (preserving order)
+    // 4. Group unique saints under current filter (preserving order)
     final saintMap = <String, List<Map<String, dynamic>>>{};
     for (final item in letterFiltered) {
       final sName = '${item['saint']}';
@@ -170,7 +326,7 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
         ? ''
         : (saintMap.containsKey(_selectedSaint) ? _selectedSaint : uniqueSaints.first);
 
-    // 4. All madayeh belonging to the chosen saint!
+    // 5. All madayeh belonging to the chosen saint!
     final saintMadayeh = saintMap[safeSaint] ?? const <Map<String, dynamic>>[];
     final current = saintMadayeh.isEmpty
         ? null
@@ -180,7 +336,13 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
           );
     final safeMadyhId = current == null ? '' : '${current['id']}';
 
+    // Flat index for Prev / Next praise navigation across current filtered list
+    final currentFlatIndex = current == null
+        ? -1
+        : letterFiltered.indexWhere((m) => '${m['id']}' == safeMadyhId);
+
     final totalSaints = _items.map((e) => e['saint']).toSet().length;
+    final currentRefrain = current == null ? '' : '${current['refrain'] ?? ''}'.trim();
 
     return Scaffold(
       backgroundColor: p.canvas,
@@ -190,15 +352,35 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
         elevation: 0,
         title: Text(
           'مدايح الشهداء والقديسين',
+          overflow: TextOverflow.ellipsis,
           style: GoogleFonts.amiri(
             fontWeight: FontWeight.bold,
-            fontSize: 23,
+            fontSize: 22,
             color: p.ink,
           ),
         ),
         actions: [
           IconButton(
-            tooltip: 'بحث باسم القديس أو المديح',
+            tooltip: _focusMode ? 'إظهار القوائم' : 'وضع القراءة المركزة',
+            icon: Icon(
+              _focusMode ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+              color: _focusMode ? p.gold : p.inkSecondary,
+            ),
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              setState(() => _focusMode = !_focusMode);
+            },
+          ),
+          IconButton(
+            tooltip: _autoScrolling ? 'إيقاف التمرير التلقائي' : 'تمرير تلقائي أثناء التسبحة',
+            icon: Icon(
+              _autoScrolling ? Icons.pause_circle_filled_rounded : Icons.slow_motion_video_rounded,
+              color: _autoScrolling ? p.crimson : p.inkSecondary,
+            ),
+            onPressed: current == null ? null : _toggleAutoScroll,
+          ),
+          IconButton(
+            tooltip: 'بحث في القديسين والأبيات',
             icon: Icon(
               _showSearch ? Icons.close_rounded : Icons.search_rounded,
               color: p.accent,
@@ -207,23 +389,32 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
               HapticFeedback.selectionClick();
               setState(() {
                 _showSearch = !_showSearch;
-                if (!_showSearch) _query = '';
+                if (!_showSearch) {
+                  _query = '';
+                  _searchCtrl.clear();
+                }
               });
             },
           ),
           IconButton(
             tooltip: 'تكبير الخط',
             icon: Icon(Icons.text_increase_rounded, size: 20, color: p.inkSecondary),
-            onPressed: () => setState(
-              () => _localFontBoost = (_localFontBoost + 1.5).clamp(-3.0, 8.0),
-            ),
+            onPressed: () {
+              setState(
+                () => _localFontBoost = (_localFontBoost + 1.5).clamp(-3.0, 10.0),
+              );
+              _saveFontBoost();
+            },
           ),
           IconButton(
             tooltip: 'تصغير الخط',
             icon: Icon(Icons.text_decrease_rounded, size: 20, color: p.inkSecondary),
-            onPressed: () => setState(
-              () => _localFontBoost = (_localFontBoost - 1.5).clamp(-3.0, 8.0),
-            ),
+            onPressed: () {
+              setState(
+                () => _localFontBoost = (_localFontBoost - 1.5).clamp(-3.0, 10.0),
+              );
+              _saveFontBoost();
+            },
           ),
         ],
       ),
@@ -234,21 +425,11 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
                 constraints: const BoxConstraints(maxWidth: 740),
                 child: Column(
                   children: [
-                    // Handcrafted Neo-Coptic Angels & Praises Banner
-                    SacredSectionBanner(
-                      imageAsset: 'assets/images/banner_madayeh.jpg',
-                      title: 'المدائح والتماجيد القبطية الكاملة',
-                      subtitle:
-                          '${_items.length} مديحاً وتمجيداً كاملاً لـ $totalSaints قديساً وشهيداً — مرتبة بالحرف والقديس واسم المديح',
-                      badge: 'نصوص كنسية كاملة',
-                      height: 102,
-                      margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                    ),
-
                     if (_showSearch)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                         child: TextField(
+                          controller: _searchCtrl,
                           autofocus: true,
                           onChanged: (v) {
                             setState(() {
@@ -259,157 +440,251 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
                             _scrollToTop();
                           },
                           style: GoogleFonts.cairo(color: p.ink, fontSize: 13),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             isDense: true,
-                            hintText: 'ابحث باسم القديس أو الشهيد أو المديح...',
-                            prefixIcon: Icon(Icons.search_rounded, size: 19),
+                            hintText: 'ابحث باسم القديس أو المديح أو أي بيت جوا المديح...',
+                            prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                            suffixText: _query.trim().isNotEmpty
+                                ? '${letterFiltered.length} نتيجة'
+                                : null,
+                            suffixStyle: GoogleFonts.cairo(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: p.accent,
+                            ),
                           ),
                         ),
                       ),
 
-                    // ==============================================================
-                    // EXACT KATAMEROS-STYLE 3-DROPDOWN SELECTOR BAR:
-                    // [ الحرف ]  +  [ اسم الشهيد / القديس ]  +  [ اسم المديح ]
-                    // ==============================================================
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              // Dropdown 1: الحرف
-                              SizedBox(
-                                width: 84,
-                                child: LiturgicalDropdownBox<String>(
-                                  label: 'الحرف',
-                                  dense: true,
-                                  value: safeLetter,
-                                  items: letterOptions
-                                      .map(
-                                        (l) => DropdownMenuItem<String>(
-                                          value: l,
-                                          child: Text(
-                                            l,
-                                            style: GoogleFonts.cairo(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.bold,
-                                              color: p.ink,
-                                            ),
-                                          ),
-                                        ),
-                                      )
-                                      .toList(),
-                                  onChanged: (v) {
-                                    if (v == null) return;
-                                    HapticFeedback.selectionClick();
-                                    setState(() {
-                                      _selectedLetter = v;
-                                      _selectedSaint = '';
-                                      _selectedMadyhId = '';
-                                    });
-                                    _scrollToTop();
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              // Dropdown 2: اسم الشهيد أو القديس
-                              Expanded(
-                                child: uniqueSaints.isEmpty
-                                    ? Container(
-                                        padding: const EdgeInsets.all(10),
-                                        decoration: BoxDecoration(
-                                          color: p.surfaceSubtle,
-                                          borderRadius: BorderRadius.circular(13),
-                                          border: Border.all(color: p.border),
-                                        ),
-                                        child: Text(
-                                          'لا يوجد قديس مطابق',
-                                          style: GoogleFonts.cairo(
-                                              fontSize: 12, color: p.inkMuted),
-                                        ),
-                                      )
-                                    : LiturgicalDropdownBox<String>(
-                                        label: 'الشهيد / القديس (${uniqueSaints.length})',
-                                        dense: true,
-                                        value: safeSaint,
-                                        items: uniqueSaints.map((sName) {
-                                          final cnt = saintMap[sName]?.length ?? 1;
-                                          return DropdownMenuItem<String>(
-                                            value: sName,
+                    // Quick Category Chips + Cascading 3-Dropdown Selector (hidden cleanly in Focus Mode)
+                    if (!_focusMode) ...[
+                      SizedBox(
+                        height: 36,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          children: [
+                            _catChip(p, _MadayehCategory.all, 'الكل (${_items.length})'),
+                            const SizedBox(width: 6),
+                            _catChip(p, _MadayehCategory.favorites, '★ المفضلة (${_favoriteIds.length})'),
+                            const SizedBox(width: 6),
+                            _catChip(p, _MadayehCategory.virginMary, 'العذراء وكيهك'),
+                            const SizedBox(width: 6),
+                            _catChip(p, _MadayehCategory.angels, 'الملائكة'),
+                            const SizedBox(width: 6),
+                            _catChip(p, _MadayehCategory.martyrs, 'الشهداء'),
+                            const SizedBox(width: 6),
+                            _catChip(p, _MadayehCategory.fathers, 'الآباء والرهبان'),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                // Dropdown 1: الحرف
+                                SizedBox(
+                                  width: 84,
+                                  child: LiturgicalDropdownBox<String>(
+                                    label: 'الحرف',
+                                    dense: true,
+                                    value: safeLetter,
+                                    items: letterOptions
+                                        .map(
+                                          (l) => DropdownMenuItem<String>(
+                                            value: l,
                                             child: Text(
-                                              cnt > 1 ? '$sName ($cnt مدائح)' : sName,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
+                                              l,
                                               style: GoogleFonts.cairo(
-                                                fontSize: 12.2,
+                                                fontSize: 12.5,
                                                 fontWeight: FontWeight.bold,
                                                 color: p.ink,
                                               ),
                                             ),
-                                          );
-                                        }).toList(),
-                                        onChanged: (v) {
-                                          if (v == null) return;
-                                          HapticFeedback.selectionClick();
-                                          setState(() {
-                                            _selectedSaint = v;
-                                            _selectedMadyhId = '';
-                                          });
-                                          _scrollToTop();
-                                        },
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (v) {
+                                      if (v == null) return;
+                                      HapticFeedback.selectionClick();
+                                      _stopAutoScroll();
+                                      setState(() {
+                                        _selectedLetter = v;
+                                        _selectedSaint = '';
+                                        _selectedMadyhId = '';
+                                      });
+                                      _scrollToTop();
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                // Dropdown 2: اسم الشهيد أو القديس
+                                Expanded(
+                                  child: uniqueSaints.isEmpty
+                                      ? Container(
+                                          padding: const EdgeInsets.all(10),
+                                          decoration: BoxDecoration(
+                                            color: p.surfaceSubtle,
+                                            borderRadius: BorderRadius.circular(13),
+                                            border: Border.all(color: p.border),
+                                          ),
+                                          child: Text(
+                                            _category == _MadayehCategory.favorites
+                                                ? 'لم تضف مدائح للمفضلة بعد ★'
+                                                : 'لا يوجد قديس مطابق',
+                                            style: GoogleFonts.cairo(
+                                                fontSize: 12, color: p.inkMuted),
+                                          ),
+                                        )
+                                      : LiturgicalDropdownBox<String>(
+                                          label: 'الشهيد / القديس (${uniqueSaints.length})',
+                                          dense: true,
+                                          value: safeSaint,
+                                          items: uniqueSaints.map((sName) {
+                                            final cnt = saintMap[sName]?.length ?? 1;
+                                            return DropdownMenuItem<String>(
+                                              value: sName,
+                                              child: Text(
+                                                cnt > 1 ? '$sName ($cnt مدائح)' : sName,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: GoogleFonts.cairo(
+                                                  fontSize: 12.2,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: p.ink,
+                                                ),
+                                              ),
+                                            );
+                                          }).toList(),
+                                          onChanged: (v) {
+                                            if (v == null) return;
+                                            HapticFeedback.selectionClick();
+                                            _stopAutoScroll();
+                                            final firstOfSaint = saintMap[v]?.first;
+                                            final nextId = firstOfSaint == null
+                                                ? ''
+                                                : '${firstOfSaint['id']}';
+                                            setState(() {
+                                              _selectedSaint = v;
+                                              _selectedMadyhId = nextId;
+                                            });
+                                            _saveLastRead(nextId);
+                                            _scrollToTop();
+                                          },
+                                        ),
+                                ),
+                              ],
+                            ),
+                            // Dropdown 3: اسم المديح
+                            if (saintMadayeh.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              LiturgicalDropdownBox<String>(
+                                label: saintMadayeh.length > 1
+                                    ? 'اختر المديح (${saintMadayeh.length} مدائح لهذا القديس)'
+                                    : 'اسم المديح',
+                                dense: true,
+                                value: safeMadyhId,
+                                items: saintMadayeh.map((m) {
+                                  final cCount = (m['couplets'] as List?)?.length ?? 0;
+                                  final isFav = _favoriteIds.contains('${m['id']}');
+                                  return DropdownMenuItem<String>(
+                                    value: '${m['id']}',
+                                    child: Text(
+                                      '${isFav ? '★ ' : ''}${m['title']} ($cCount بيت)',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 12.2,
+                                        fontWeight: FontWeight.bold,
+                                        color: p.accent,
                                       ),
+                                    ),
+                                  );
+                                }).toList(),
+                                onChanged: (v) {
+                                  if (v == null) return;
+                                  HapticFeedback.selectionClick();
+                                  _stopAutoScroll();
+                                  setState(() => _selectedMadyhId = v);
+                                  _saveLastRead(v);
+                                  _scrollToTop();
+                                },
                               ),
                             ],
-                          ),
-                          // Dropdown 3: اسم المديح
-                          if (saintMadayeh.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            LiturgicalDropdownBox<String>(
-                              label: saintMadayeh.length > 1
-                                  ? 'اختر المديح (${saintMadayeh.length} مدائح لهذا القديس)'
-                                  : 'اسم المديح',
-                              dense: true,
-                              value: safeMadyhId,
-                              items: saintMadayeh.map((m) {
-                                final cCount = (m['couplets'] as List?)?.length ?? 0;
-                                return DropdownMenuItem<String>(
-                                  value: '${m['id']}',
-                                  child: Text(
-                                    '${m['title']} ($cCount بيت)',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 12.2,
-                                      fontWeight: FontWeight.bold,
-                                      color: p.accent,
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
-                              onChanged: (v) {
-                                if (v == null) return;
-                                HapticFeedback.selectionClick();
-                                setState(() => _selectedMadyhId = v);
-                                _scrollToTop();
-                              },
-                            ),
                           ],
-                        ],
+                        ),
                       ),
-                    ),
+                    ],
+
+                    // Sticky Refrain Bar in Focus Mode so the congregation never forgets the refrain!
+                    if (_focusMode && currentRefrain.isNotEmpty)
+                      Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: p.goldSoft,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: p.goldBorder),
+                        ),
+                        child: Text(
+                          'المرد: $currentRefrain',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.cairo(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                            color: p.crimson,
+                          ),
+                        ),
+                      ),
 
                     // Lazy-Virtualized 2-Column Traditional Poetic Couplets Reader
                     Expanded(
                       child: current == null
                           ? Center(
-                              child: Text('لا يوجد مديح مطابق للبحث.',
-                                  style: GoogleFonts.cairo(color: p.inkMuted)),
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Text(
+                                  _category == _MadayehCategory.favorites
+                                      ? 'قائمة المفضلة فارغة — اضغط على النجمة ★ بجوار أي مديح لحفظه هنا.'
+                                      : 'لا يوجد مديح مطابق للبحث.',
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.cairo(color: p.inkMuted, fontSize: 13),
+                                ),
+                              ),
                             )
-                          : _buildVirtualizedMadeyhReader(
-                              context,
-                              p,
-                              current,
-                              fontScale,
+                          : NotificationListener<UserScrollNotification>(
+                              onNotification: (_) {
+                                if (_autoScrolling) _stopAutoScroll();
+                                return false;
+                              },
+                              child: _buildVirtualizedMadeyhReader(
+                                context,
+                                p,
+                                current,
+                                fontScale,
+                                totalSaints: totalSaints,
+                                hasPrev: currentFlatIndex > 0,
+                                hasNext: currentFlatIndex >= 0 &&
+                                    currentFlatIndex < letterFiltered.length - 1,
+                                onPrev: () {
+                                  if (currentFlatIndex <= 0) return;
+                                  final prev = letterFiltered[currentFlatIndex - 1];
+                                  _selectPraiseItem(prev);
+                                },
+                                onNext: () {
+                                  if (currentFlatIndex < 0 ||
+                                      currentFlatIndex >= letterFiltered.length - 1) {
+                                    return;
+                                  }
+                                  final next = letterFiltered[currentFlatIndex + 1];
+                                  _selectPraiseItem(next);
+                                },
+                              ),
                             ),
                     ),
                   ],
@@ -419,22 +694,70 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
     );
   }
 
+  void _selectPraiseItem(Map<String, dynamic> target) {
+    HapticFeedback.selectionClick();
+    _stopAutoScroll();
+    final id = '${target['id']}';
+    setState(() {
+      _selectedSaint = '${target['saint']}';
+      _selectedMadyhId = id;
+    });
+    _saveLastRead(id);
+    _scrollToTop();
+  }
+
+  Widget _catChip(AppPalette p, _MadayehCategory cat, String label) {
+    final active = _category == cat;
+    return ChoiceChip(
+      selected: active,
+      onSelected: (_) {
+        HapticFeedback.selectionClick();
+        _stopAutoScroll();
+        setState(() {
+          _category = cat;
+          _selectedLetter = 'الكل';
+          _selectedSaint = '';
+          _selectedMadyhId = '';
+        });
+        _scrollToTop();
+      },
+      label: Text(
+        label,
+        style: GoogleFonts.cairo(
+          fontSize: 11.5,
+          fontWeight: active ? FontWeight.bold : FontWeight.w600,
+          color: active ? p.onAccent : p.ink,
+        ),
+      ),
+      selectedColor: p.accent,
+      backgroundColor: p.surface,
+      side: BorderSide(color: active ? p.accent : p.border),
+      visualDensity: VisualDensity.compact,
+    );
+  }
+
   Widget _buildVirtualizedMadeyhReader(
     BuildContext context,
     AppPalette p,
     Map<String, dynamic> item,
-    double fontScale,
-  ) {
+    double fontScale, {
+    required int totalSaints,
+    required bool hasPrev,
+    required bool hasNext,
+    required VoidCallback onPrev,
+    required VoidCallback onNext,
+  }) {
     final rawCouplets = item['couplets'] as List? ?? const [];
     final coupletCount = rawCouplets.length;
+    final id = '${item['id']}';
     final saintName = '${item['saint']}';
     final title = '${item['title']}';
     final refrain = '${item['refrain'] ?? ''}';
     final portraitUrl = _resolveSaintPortrait(saintName);
+    final isFav = _favoriteIds.contains(id);
 
     String buildFullPlain() {
-      final buf = StringBuffer()
-        ..writeln('$saintName — $title');
+      final buf = StringBuffer()..writeln('$saintName — $title');
       if (refrain.isNotEmpty) buf.writeln('المرد: $refrain');
       buf.writeln();
       for (final raw in rawCouplets) {
@@ -446,152 +769,237 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
       return buf.toString();
     }
 
-    // itemCount: 1 (header) + coupletCount (virtualized rows) + 1 (footer actions)
+    // itemCount: 1 (header + scrollable banner) + coupletCount + 1 (footer actions + prev/next)
     return ListView.builder(
       controller: _readerScrollCtrl,
       padding: const EdgeInsets.fromLTRB(16, 2, 16, 36),
       itemCount: coupletCount + 2,
       itemBuilder: (context, index) {
-        // 0. Illuminated Saint & Praise Header Card
+        // 0. Scrollable Banner (non-focus mode) + Illuminated Saint & Praise Header Card
         if (index == 0) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: p.goldSoft,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: p.goldBorder),
-              ),
-              child: Column(
-                children: [
-                  Row(
+            child: Column(
+              children: [
+                if (!_focusMode)
+                  SacredSectionBanner(
+                    imageAsset: 'assets/images/banner_madayeh.jpg',
+                    title: 'المدائح والتماجيد القبطية الكاملة',
+                    subtitle:
+                        '${_items.length} مديحاً وتمجيداً كاملاً لـ $totalSaints قديساً وشهيداً — مرتبة بالحرف والقديس والتصنيف',
+                    badge: 'نصوص كنسية كاملة',
+                    height: 92,
+                    margin: const EdgeInsets.only(bottom: 10),
+                  ),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: p.goldSoft,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: p.goldBorder),
+                  ),
+                  child: Column(
                     children: [
-                      if (portraitUrl != null) ...[
-                        SaintIconAvatar(
-                          imageUrl: portraitUrl,
-                          size: 56,
-                          shape: SaintAvatarShape.arch,
-                        ),
-                        const SizedBox(width: 12),
-                      ],
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: portraitUrl != null
-                              ? CrossAxisAlignment.start
-                              : CrossAxisAlignment.center,
-                          children: [
-                            Row(
-                              mainAxisAlignment: portraitUrl != null
-                                  ? MainAxisAlignment.start
-                                  : MainAxisAlignment.center,
+                      Row(
+                        children: [
+                          if (portraitUrl != null) ...[
+                            SaintIconAvatar(
+                              imageUrl: portraitUrl,
+                              size: 54,
+                              shape: SaintAvatarShape.arch,
+                            ),
+                            const SizedBox(width: 12),
+                          ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                CopticCross(size: 14, color: p.accent),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    saintName,
-                                    textAlign: portraitUrl != null
-                                        ? TextAlign.start
-                                        : TextAlign.center,
-                                    style: GoogleFonts.amiri(
-                                      fontSize: (20 + _localFontBoost * 0.4) *
-                                          fontScale.clamp(0.85, 1.3),
-                                      fontWeight: FontWeight.bold,
-                                      color: p.ink,
+                                Row(
+                                  children: [
+                                    CopticCross(size: 14, color: p.accent),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        saintName,
+                                        style: GoogleFonts.amiri(
+                                          fontSize: (20 + _localFontBoost * 0.4) *
+                                              fontScale.clamp(0.85, 1.3),
+                                          fontWeight: FontWeight.bold,
+                                          color: p.ink,
+                                        ),
+                                      ),
                                     ),
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  '$title  •  $coupletCount بيت كامل',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 11.8,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.accent,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '$title  •  $coupletCount بيت كامل',
-                              textAlign: portraitUrl != null
-                                  ? TextAlign.start
-                                  : TextAlign.center,
-                              style: GoogleFonts.cairo(
-                                fontSize: 11.8,
-                                fontWeight: FontWeight.w700,
-                                color: p.accent,
-                              ),
+                          ),
+                          IconButton(
+                            tooltip: isFav ? 'إزالة من المفضلة' : 'حفظ في المفضلة',
+                            icon: Icon(
+                              isFav ? Icons.star_rounded : Icons.star_outline_rounded,
+                              color: isFav ? p.gold : p.inkMuted,
+                              size: 26,
                             ),
-                          ],
+                            onPressed: () => _toggleFavorite(id, title),
+                          ),
+                        ],
+                      ),
+                      if (refrain.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: p.surface,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: p.border),
+                          ),
+                          child: Text(
+                            'المرد: $refrain',
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.cairo(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: p.crimson,
+                            ),
+                          ),
                         ),
+                      ],
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              side: BorderSide(color: p.goldBorder),
+                              foregroundColor: p.ink,
+                            ),
+                            onPressed: () => _openYoutubeSearch(saintName, title),
+                            icon: Icon(Icons.play_circle_outline_rounded,
+                                size: 17, color: p.crimson),
+                            label: Text(
+                              'استمع للّحن على يوتيوب',
+                              style: GoogleFonts.cairo(
+                                  fontSize: 11.5, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              side: BorderSide(color: p.goldBorder),
+                              foregroundColor: p.ink,
+                            ),
+                            onPressed: _toggleAutoScroll,
+                            icon: Icon(
+                              _autoScrolling
+                                  ? Icons.pause_rounded
+                                  : Icons.keyboard_double_arrow_down_rounded,
+                              size: 17,
+                              color: p.accent,
+                            ),
+                            label: Text(
+                              _autoScrolling ? 'إيقاف التمرير' : 'تمرير تلقائي',
+                              style: GoogleFonts.cairo(
+                                  fontSize: 11.5, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                  if (refrain.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: p.border),
-                      ),
-                      child: Text(
-                        'المرد: $refrain',
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.cairo(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: p.crimson,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
           );
         }
 
-        // Last item: Share & Copy Actions
+        // Last item: Prev/Next Praise + Share & Copy Actions
         if (index == coupletCount + 1) {
           return Padding(
             padding: const EdgeInsets.only(top: 14),
-            child: Row(
+            child: Column(
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      Clipboard.setData(ClipboardData(text: buildFullPlain()));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('تم نسخ المديح كاملاً ($coupletCount بيت)',
-                              style: GoogleFonts.cairo()),
+                if (hasPrev || hasNext) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: hasPrev ? onPrev : null,
+                          icon: const Icon(Icons.arrow_forward_rounded, size: 17),
+                          label: Text('المديح السابق',
+                              style: GoogleFonts.cairo(
+                                  fontSize: 12.5, fontWeight: FontWeight.bold)),
                         ),
-                      );
-                    },
-                    icon: Icon(Icons.copy_rounded, size: 17, color: p.accent),
-                    label: Text('نسخ المديح',
-                        style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: hasNext ? onNext : null,
+                          icon: const Icon(Icons.arrow_back_rounded, size: 17),
+                          label: Text('المديح التالي',
+                              style: GoogleFonts.cairo(
+                                  fontSize: 12.5, fontWeight: FontWeight.bold)),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      final preview = rawCouplets.take(4).map((raw) {
-                        final pair = raw as List;
-                        final a = pair.isNotEmpty ? '${pair[0]}' : '';
-                        final b = pair.length > 1 ? '${pair[1]}' : '';
-                        return b.isNotEmpty ? '$a — $b' : a;
-                      }).join('\n');
-                      BlessingPosterStudioSheet.show(
-                        context,
-                        title: saintName,
-                        bodyText: preview,
-                        reference: title,
-                      );
-                    },
-                    icon: const Icon(Icons.ios_share_rounded, size: 17),
-                    label: Text('مشاركة كبطاقة بركة',
-                        style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
-                  ),
+                  const SizedBox(height: 10),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          Clipboard.setData(ClipboardData(text: buildFullPlain()));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('تم نسخ المديح كاملاً ($coupletCount بيت)',
+                                  style: GoogleFonts.cairo()),
+                            ),
+                          );
+                        },
+                        icon: Icon(Icons.copy_rounded, size: 17, color: p.accent),
+                        label: Text('نسخ المديح',
+                            style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          final preview = rawCouplets.take(4).map((raw) {
+                            final pair = raw as List;
+                            final a = pair.isNotEmpty ? '${pair[0]}' : '';
+                            final b = pair.length > 1 ? '${pair[1]}' : '';
+                            return b.isNotEmpty ? '$a — $b' : a;
+                          }).join('\n');
+                          BlessingPosterStudioSheet.show(
+                            context,
+                            title: saintName,
+                            bodyText: preview,
+                            reference: title,
+                          );
+                        },
+                        icon: const Icon(Icons.ios_share_rounded, size: 17),
+                        label: Text('بطاقة بركة',
+                            style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

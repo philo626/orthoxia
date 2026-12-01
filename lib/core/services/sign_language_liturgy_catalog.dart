@@ -1,5 +1,9 @@
 import 'dart:convert';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'firebase_service.dart';
+import 'security_guard_service.dart';
+import 'storage_service.dart';
 
 class SignLanguageSectionMeta {
   final int sectionIndex;
@@ -7,6 +11,7 @@ class SignLanguageSectionMeta {
   final String altarActionAr;
   final String? reviewedYoutubeId;
   final String? reviewerNote;
+  final bool isCloudVerified;
 
   const SignLanguageSectionMeta({
     required this.sectionIndex,
@@ -14,6 +19,7 @@ class SignLanguageSectionMeta {
     required this.altarActionAr,
     this.reviewedYoutubeId,
     this.reviewerNote,
+    this.isCloudVerified = false,
   });
 
   bool get hasReviewedVideo =>
@@ -23,8 +29,9 @@ class SignLanguageSectionMeta {
 /// «القداس للجميع» — Sign-Language Synchronized Framework for Deaf & Hard-of-Hearing Congregants.
 /// - ZERO fake/AI-generated sign language: only plays clips explicitly recorded and reviewed
 ///   with Deaf community members and certified sign-language interpreters.
-/// - Provides clear, high-contrast visual altar cues for EVERY liturgy section right now,
-///   plus lets Deaf-ministry coordinators attach reviewed YouTube video links per section locally!
+/// - Provides clear, high-contrast visual altar cues for EVERY liturgy section right now.
+/// - Syncs church-verified clips from Firestore (`sign_language_clips`) automatically so all
+///   congregants see approved videos across devices, while also supporting local offline testing!
 class SignLanguageLiturgyCatalog {
   static final SignLanguageLiturgyCatalog _instance =
       SignLanguageLiturgyCatalog._internal();
@@ -32,8 +39,11 @@ class SignLanguageLiturgyCatalog {
   SignLanguageLiturgyCatalog._internal();
 
   static const String _prefsKey = 'sign_language_reviewed_links_v1';
-  Map<String, ({String youtubeId, String reviewer})> _customLinks = {};
-  bool _loaded = false;
+  static const String _collection = 'sign_language_clips';
+
+  Map<String, ({String youtubeId, String reviewer, bool cloud})> _clips = {};
+  bool _loadedLocal = false;
+  bool _syncedCloud = false;
 
   static const List<({String cue, String action})> _basilVisualCues = [
     (
@@ -82,25 +92,67 @@ class SignLanguageLiturgyCatalog {
     ),
   ];
 
-  Future<void> ensureLoaded() async {
-    if (_loaded) return;
-    _loaded = true;
+  Future<void> ensureLoaded({bool refreshCloud = true}) async {
+    if (!_loadedLocal) {
+      _loadedLocal = true;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final raw = prefs.getString(_prefsKey);
+        if (raw != null && raw.isNotEmpty) {
+          final decoded = jsonDecode(raw) as Map<String, dynamic>;
+          _clips = decoded.map((k, v) {
+            final m = Map<String, dynamic>.from(v as Map);
+            return MapEntry(
+              k,
+              (
+                youtubeId: '${m['youtubeId'] ?? ''}',
+                reviewer: '${m['reviewer'] ?? ''}',
+                cloud: m['cloud'] == true,
+              ),
+            );
+          });
+        }
+      } catch (_) {}
+    }
+
+    if (refreshCloud && !_syncedCloud && FirebaseService().isFirebaseReady) {
+      _syncedCloud = true;
+      try {
+        final snap = await FirebaseFirestore.instance
+            .collection(_collection)
+            .limit(60)
+            .get();
+        bool changed = false;
+        for (final doc in snap.docs) {
+          final data = doc.data();
+          final yt = extractYoutubeId('${data['youtubeId'] ?? ''}');
+          if (yt != null) {
+            _clips[doc.id] = (
+              youtubeId: yt,
+              reviewer: '${data['reviewerName'] ?? 'خدمة الصم المعتمدة'}',
+              cloud: true,
+            );
+            changed = true;
+          }
+        }
+        if (changed) {
+          await _persistLocal();
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _persistLocal() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_prefsKey);
-      if (raw != null && raw.isNotEmpty) {
-        final decoded = jsonDecode(raw) as Map<String, dynamic>;
-        _customLinks = decoded.map((k, v) {
-          final m = Map<String, dynamic>.from(v as Map);
-          return MapEntry(
-            k,
-            (
-              youtubeId: '${m['youtubeId'] ?? ''}',
-              reviewer: '${m['reviewer'] ?? ''}',
-            ),
-          );
-        });
-      }
+      await prefs.setString(
+        _prefsKey,
+        jsonEncode(_clips.map((k, v) => MapEntry(k, {
+              'youtubeId': v.youtubeId,
+              'reviewer': v.reviewer,
+              'cloud': v.cloud,
+            }))),
+      );
     } catch (_) {}
   }
 
@@ -124,7 +176,7 @@ class SignLanguageLiturgyCatalog {
 
   SignLanguageSectionMeta getSectionMeta(String liturgyId, int sectionIndex) {
     final key = '${liturgyId}_$sectionIndex';
-    final custom = _customLinks[key];
+    final custom = _clips[key];
     final safeIdx = sectionIndex.clamp(0, _basilVisualCues.length - 1);
     final info = _basilVisualCues[safeIdx];
     return SignLanguageSectionMeta(
@@ -135,48 +187,81 @@ class SignLanguageLiturgyCatalog {
           (custom != null && custom.youtubeId.isNotEmpty) ? custom.youtubeId : null,
       reviewerNote:
           (custom != null && custom.reviewer.isNotEmpty) ? custom.reviewer : null,
+      isCloudVerified: custom?.cloud ?? false,
     );
   }
 
+  /// Saves a reviewed Deaf-ministry clip locally, and ALSO publishes it church-wide to
+  /// Firestore `sign_language_clips` when executed from a verified registered Priest account.
   Future<bool> saveReviewedClip({
     required String liturgyId,
     required int sectionIndex,
     required String rawYoutubeUrlOrId,
     required String reviewerName,
   }) async {
-    await ensureLoaded();
-    final ytId = extractYoutubeId(rawYoutubeUrlOrId);
-    if (ytId == null) return false;
-    final key = '${liturgyId}_$sectionIndex';
-    _customLinks[key] = (
-      youtubeId: ytId,
-      reviewer: reviewerName.trim().isEmpty ? 'خدمة الصم وضعاف السمع' : reviewerName.trim(),
+    final res = await saveReviewedClipWithSyncStatus(
+      liturgyId: liturgyId,
+      sectionIndex: sectionIndex,
+      rawYoutubeUrlOrId: rawYoutubeUrlOrId,
+      reviewerName: reviewerName,
     );
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _prefsKey,
-        jsonEncode(_customLinks.map((k, v) => MapEntry(k, {
-              'youtubeId': v.youtubeId,
-              'reviewer': v.reviewer,
-            }))),
-      );
-    } catch (_) {}
-    return true;
+    return res.ok;
+  }
+
+  Future<({bool ok, bool syncedToCloud})> saveReviewedClipWithSyncStatus({
+    required String liturgyId,
+    required int sectionIndex,
+    required String rawYoutubeUrlOrId,
+    required String reviewerName,
+  }) async {
+    await ensureLoaded(refreshCloud: false);
+    final ytId = extractYoutubeId(rawYoutubeUrlOrId);
+    if (ytId == null) return (ok: false, syncedToCloud: false);
+
+    final key = '${liturgyId}_$sectionIndex';
+    final cleanReviewer = SecurityGuardService.sanitizeText(
+      reviewerName.trim().isEmpty ? 'خدمة الصم وضعاف السمع' : reviewerName,
+      maxLength: 100,
+    );
+
+    bool cloudSaved = false;
+    final fb = FirebaseService();
+    final uid = fb.currentUser?.uid;
+    if (fb.isFirebaseReady && uid != null && StorageService().isPriestRole()) {
+      try {
+        await FirebaseFirestore.instance.collection(_collection).doc(key).set({
+          'liturgyId': SecurityGuardService.sanitizeText(liturgyId, maxLength: 40),
+          'sectionIndex': sectionIndex,
+          'youtubeId': ytId,
+          'reviewerName': cleanReviewer,
+          'publishedByUid': uid,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+        cloudSaved = true;
+      } catch (_) {}
+    }
+
+    _clips[key] = (
+      youtubeId: ytId,
+      reviewer: cleanReviewer,
+      cloud: cloudSaved,
+    );
+    await _persistLocal();
+    return (ok: true, syncedToCloud: cloudSaved);
   }
 
   Future<void> clearReviewedClip(String liturgyId, int sectionIndex) async {
-    await ensureLoaded();
-    _customLinks.remove('${liturgyId}_$sectionIndex');
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _prefsKey,
-        jsonEncode(_customLinks.map((k, v) => MapEntry(k, {
-              'youtubeId': v.youtubeId,
-              'reviewer': v.reviewer,
-            }))),
-      );
-    } catch (_) {}
+    await ensureLoaded(refreshCloud: false);
+    final key = '${liturgyId}_$sectionIndex';
+    _clips.remove(key);
+    await _persistLocal();
+
+    final fb = FirebaseService();
+    final uid = fb.currentUser?.uid;
+    if (fb.isFirebaseReady && uid != null && StorageService().isPriestRole()) {
+      try {
+        await FirebaseFirestore.instance.collection(_collection).doc(key).delete();
+      } catch (_) {}
+    }
   }
 }

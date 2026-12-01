@@ -2,13 +2,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../core/services/content_moderation_service.dart';
 import '../../core/services/firebase_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../providers/prayer_wall_provider.dart';
 import '../onboarding/auth_view.dart';
 
-class PrayerWallView extends StatelessWidget {
+class PrayerWallView extends StatefulWidget {
   const PrayerWallView({super.key});
+
+  @override
+  State<PrayerWallView> createState() => _PrayerWallViewState();
+}
+
+class _PrayerWallViewState extends State<PrayerWallView> {
+  final ContentModerationService _moderation = ContentModerationService();
+
+  @override
+  void initState() {
+    super.initState();
+    _moderation.ensureLoaded().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   String _relativeArabicTime(DateTime createdAt) {
     final diff = DateTime.now().difference(createdAt);
@@ -241,7 +257,9 @@ class PrayerWallView extends StatelessWidget {
 
     return Consumer<PrayerWallProvider>(
       builder: (context, prayerProv, _) {
-        final requests = prayerProv.requests;
+        final requests = prayerProv.requests
+            .where((r) => !_moderation.isHidden('prayer_request', r.id))
+            .toList();
 
         return Scaffold(
           backgroundColor: p.background,
@@ -281,7 +299,7 @@ class PrayerWallView extends StatelessWidget {
           body: ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 95),
             itemCount: requests.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
               final req = requests[index];
               final isMine = prayerProv.isOwnRequest(req);
@@ -347,6 +365,24 @@ class PrayerWallView extends StatelessWidget {
                               HapticFeedback.mediumImpact();
                               await prayerProv.deleteRequest(req.id);
                             },
+                          ),
+                        ] else ...[
+                          const SizedBox(width: 4),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(Icons.flag_outlined,
+                                size: 18, color: p.inkMuted),
+                            tooltip: 'إبلاغ أو إخفاء',
+                            onPressed: () =>
+                                ContentModerationService.showReportAndHideDialog(
+                              context,
+                              targetType: 'prayer_request',
+                              targetId: req.id,
+                              itemTitle: req.title,
+                              onHidden: () {
+                                if (mounted) setState(() {});
+                              },
+                            ),
                           ),
                         ],
                       ],

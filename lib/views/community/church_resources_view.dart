@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/services/church_resources_service.dart';
+import '../../core/services/content_moderation_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
@@ -30,6 +31,7 @@ class ChurchResourcesView extends StatefulWidget {
 
 class _ChurchResourcesViewState extends State<ChurchResourcesView> {
   final ChurchResourcesService _service = ChurchResourcesService();
+  final ContentModerationService _moderation = ContentModerationService();
   final StorageService _storage = StorageService();
 
   String _selectedTab = 'all'; // 'all' | 'need' | 'available'
@@ -37,9 +39,18 @@ class _ChurchResourcesViewState extends State<ChurchResourcesView> {
   String _selectedDiocese = 'الكل';
   String _searchQuery = '';
 
+  @override
+  void initState() {
+    super.initState();
+    _moderation.ensureLoaded().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
   List<ChurchResourcePost> _filterPosts(List<ChurchResourcePost> posts) {
     final q = _searchQuery.trim().toLowerCase();
     return posts.where((post) {
+      if (_moderation.isHidden('church_resource', post.id)) return false;
       if (_selectedTab != 'all' && post.postType != _selectedTab) return false;
       if (_selectedCategory != 'all' && post.category != _selectedCategory) {
         return false;
@@ -1209,6 +1220,22 @@ class _ChurchResourcesViewState extends State<ChurchResourcesView> {
                     PopupMenuItem(value: 'open', child: Text('إعادة الفتح')),
                     PopupMenuItem(value: 'delete', child: Text('حذف الطلب')),
                   ],
+                ),
+              ] else ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: 'إبلاغ أو إخفاء',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.flag_outlined, size: 19, color: p.inkMuted),
+                  onPressed: () => ContentModerationService.showReportAndHideDialog(
+                    context,
+                    targetType: 'church_resource',
+                    targetId: post.id,
+                    itemTitle: post.title,
+                    onHidden: () {
+                      if (mounted) setState(() {});
+                    },
+                  ),
                 ),
               ],
             ],

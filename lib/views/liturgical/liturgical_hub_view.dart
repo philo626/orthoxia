@@ -15,6 +15,7 @@ import '../liturgies/live_liturgy_sync_view.dart';
 import '../prayer_rope/coptic_prayer_rope_view.dart';
 import '../search/global_search_view.dart';
 import '../synaxarium/synaxarium_daily_view.dart';
+import '../treasures/madayeh_library_view.dart';
 import 'agpeya_view.dart';
 import 'church_sacraments_rites_view.dart';
 import 'fractions_library_view.dart';
@@ -289,6 +290,13 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
                 title: 'صلوات القِسَم (٣٩ قسمة سنوية وموسمية)',
                 subtitle: 'الميلاد • الغطاس • الصوم الكبير • الشعانين • القيامة • النيروز • العذراء',
                 onTap: () => Navigator.push(context, luxeRoute(const FractionsLibraryView())),
+              ),
+              _hubRow(
+                p: p,
+                image: 'assets/images/banner_madayeh.jpg',
+                title: 'المدائح والتماجيد الكاملة (٣٣٨ مديحاً)',
+                subtitle: 'العذراء وكيهك • الملائكة • الشهداء والقديسين — مع المفضلة والتمرير التلقائي',
+                onTap: () => Navigator.push(context, luxeRoute(const MadayehLibraryView())),
               ),
               _hubRow(
                 p: p,

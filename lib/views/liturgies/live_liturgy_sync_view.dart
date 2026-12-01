@@ -1926,13 +1926,13 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: p.accent, foregroundColor: p.onAccent),
               onPressed: () async {
-                final ok = await _signCatalog.saveReviewedClip(
+                final res = await _signCatalog.saveReviewedClipWithSyncStatus(
                   liturgyId: liturgyId,
                   sectionIndex: sectionIndex,
                   rawYoutubeUrlOrId: urlCtrl.text,
                   reviewerName: reviewerCtrl.text,
                 );
-                if (!ok) {
+                if (!res.ok) {
                   setDialogState(() {
                     errorMsg = 'رابط YouTube غير صالح. الصق رابطاً مثل https://youtu.be/XXXXXXXXXXX';
                   });
@@ -1941,7 +1941,11 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
                 if (ctx.mounted) Navigator.pop(ctx);
                 if (mounted) {
                   setState(() {});
-                  _toast('تم حفظ مقطع لغة الإشارة المُراجَع لهذا الجزء ✓');
+                  _toast(
+                    res.syncedToCloud
+                        ? 'تم نشر مقطع لغة الإشارة المُراجَع لجميع المستخدمين ✓'
+                        : 'تم حفظ المقطع محلياً على جهازك ✓ (النشر العام لكل الكنائس يتم من حساب قدس أبونا)',
+                  );
                 }
               },
               child: Text('حفظ المقطع', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),

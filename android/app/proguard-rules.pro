@@ -6,8 +6,15 @@
 -keep class io.flutter.** { *; }
 -keep class io.flutter.plugins.** { *; }
 
-# Keep MainActivity & MethodChannel bridge
--keep class com.orthodox.app.orthodox_app.MainActivity { *; }
+# Keep MainActivity, MediaService, WidgetProvider & MethodChannel bridge
+-keep class com.orthodox.app.orthodox_app.** { *; }
+
+# Keep Home Widget, Audio / Media3 / ExoPlayer & WorkManager
+-keep class es.antonborri.home_widget.** { *; }
+-keep class com.ryanheise.** { *; }
+-keep class androidx.media3.** { *; }
+-keep class androidx.media.** { *; }
+-keep class androidx.work.** { *; }
 
 # Keep Firebase, Firestore, Google Sign-In & Play Services
 -keep class com.google.firebase.** { *; }
@@ -28,8 +35,14 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 
-# Optional Flutter Play Store deferred components (not used)
+# Optional / compile-only annotations that R8 can safely ignore
 -dontwarn com.google.android.play.core.**
+-dontwarn javax.annotation.**
+-dontwarn com.google.errorprone.**
+-dontwarn org.joda.convert.**
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**
+-dontwarn org.bouncycastle.**
 
 # Strip verbose debug logs in Release builds
 -assumenosideeffects class android.util.Log {

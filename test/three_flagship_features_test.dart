@@ -4,14 +4,18 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:orthodox_app/core/services/content_moderation_service.dart';
 import 'package:orthodox_app/core/services/live_liturgy_service.dart';
 import 'package:orthodox_app/core/services/sign_language_liturgy_catalog.dart';
 import 'package:orthodox_app/models/church_resource_model.dart';
 import 'package:orthodox_app/models/church_time_travel_model.dart';
 import 'package:orthodox_app/models/liturgy_model.dart';
+import 'package:orthodox_app/providers/theme_provider.dart';
 import 'package:orthodox_app/views/community/church_resources_view.dart';
 import 'package:orthodox_app/views/liturgies/live_liturgy_sync_view.dart';
 import 'package:orthodox_app/views/treasures/church_time_travel_view.dart';
+import 'package:orthodox_app/views/treasures/madayeh_library_view.dart';
+import 'package:provider/provider.dart';
 
 void main() {
   group('Feature 1 — «محتاجين / عندنا» Inter-Church Resource Sharing Network', () {
@@ -350,6 +354,98 @@ void main() {
       );
       expect(find.textContaining('وضع لغة الإشارة والتنبيه البصري'), findsOneWidget);
       expect(find.textContaining('ما يحدث الآن على المذبح'), findsOneWidget);
+    });
+  });
+
+  group('v1.2.1 Polish — All 3 English Liturgies, Madayeh Upgrade, UGC Safety & Privacy Policy', () {
+    test('ALL 3 Divine Liturgies (Basil, Gregory, Cyril) have 100% English titleEn and verse coverage', () {
+      final raw = File('assets/data/liturgies.json').readAsStringSync();
+      final liturgies = (jsonDecode(raw) as List)
+          .whereType<Map<String, dynamic>>()
+          .map(Liturgy.fromJson)
+          .toList();
+
+      expect(liturgies.length, 3);
+      int totalTranslated = 0;
+      for (final lit in liturgies) {
+        for (final sec in lit.sections) {
+          expect(sec.titleEn.trim(), isNotEmpty,
+              reason: 'Missing titleEn on ${lit.id} -> ${sec.title}');
+          for (final v in sec.verses) {
+            if (v.role == 'rubric' || v.role == 'reading_slot') continue;
+            expect(v.english.trim(), isNotEmpty,
+                reason: 'Missing English on ${lit.id} -> ${sec.title} -> ${v.arabic}');
+            totalTranslated++;
+          }
+        }
+      }
+      expect(totalTranslated, greaterThanOrEqualTo(780));
+    });
+
+    test('ContentModerationService immediately hides reported UGC items locally', () async {
+      SharedPreferences.setMockInitialValues({});
+      final mod = ContentModerationService();
+      await mod.clearHiddenForTests();
+
+      expect(mod.isHidden('church_resource', 'post_42'), isFalse);
+      await mod.submitReportAndHide(
+        targetType: 'church_resource',
+        targetId: 'post_42',
+        reasonId: 'personal_phone_or_data',
+      );
+      expect(mod.isHidden('church_resource', 'post_42'), isTrue);
+      expect(mod.isHidden('prayer_request', 'post_42'), isFalse);
+      await mod.clearHiddenForTests();
+    });
+
+    test('Madayeh JSON has 338 clean praises, fixed saint names, and Play Store privacy policy HTML exists', () {
+      final madRaw = File('assets/data/madayeh_tamagid.json').readAsStringSync();
+      expect(madRaw.contains('غريرغوريوس'), isFalse);
+      final list = jsonDecode(madRaw) as List;
+      expect(list.length, 338);
+
+      final privacyHtml = File('docs/privacy-policy.html');
+      expect(privacyHtml.existsSync(), isTrue);
+      final html = privacyHtml.readAsStringSync();
+      expect(html.contains('سياسة الخصوصية'), isTrue);
+      expect(html.contains('Privacy Policy'), isTrue);
+      expect(html.contains('com.philo626.copticcompanion'), isTrue);
+    });
+
+    testWidgets('MadayehLibraryView renders category chips, favorites toggle, and focus mode cleanly', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => ThemeProvider(),
+          child: const MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: MadayehLibraryView(),
+            ),
+          ),
+        ),
+      );
+      for (int i = 0; i < 30; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+        await tester.pump();
+        if (find.text('العذراء وكيهك').evaluate().isNotEmpty) break;
+      }
+
+      expect(find.text('مدايح الشهداء والقديسين'), findsOneWidget);
+      expect(find.text('العذراء وكيهك'), findsOneWidget);
+      expect(find.textContaining('المفضلة'), findsOneWidget);
+
+      // Tap favorite star icon -> favorites count updates to 1
+      final starBtn = find.byIcon(Icons.star_outline_rounded);
+      expect(starBtn, findsOneWidget);
+      await tester.tap(starBtn);
+      await tester.pump();
+      expect(find.byIcon(Icons.star_rounded), findsOneWidget);
+
+      // Toggle Focus Mode -> selector chips hide cleanly
+      await tester.tap(find.byIcon(Icons.fullscreen_rounded));
+      await tester.pump();
+      expect(find.byIcon(Icons.fullscreen_exit_rounded), findsOneWidget);
     });
   });
 }

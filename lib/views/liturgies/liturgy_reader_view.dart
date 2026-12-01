@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../core/services/coptic_calendar_service.dart';
 import '../../core/services/speech_pronunciation_service.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../models/hymn_model.dart';
@@ -15,6 +16,7 @@ import '../../providers/church_mode_provider.dart';
 import '../../providers/liturgy_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../hymns/hymn_detail_view.dart';
+import '../liturgical/fractions_library_view.dart';
 import '../liturgical/raising_of_incense_view.dart';
 
 /// Cached TextStyle bundle computed once per build so ListView.builder items
@@ -1266,6 +1268,134 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                 ),
               ],
             ),
+          ),
+
+          // Live Seasonal Tone + 1-Tap Seasonal Fraction + AMOLED Church Night Mode Strip
+          Builder(
+            builder: (context) {
+              final churchProv = context.watch<ChurchModeProvider>();
+              final themeProv = context.watch<ThemeProvider>();
+              final isChurchNight =
+                  churchProv.isChurchMode || themeProv.mode == AppThemeMode.amoledChurch;
+              final activeSeason = _liturgicalSeasons.firstWhere(
+                (s) => s.key == _activeSeasonKey,
+                orElse: () => _liturgicalSeasons.first,
+              );
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  border: Border(bottom: BorderSide(color: p.border, width: 0.7)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.music_note_rounded, size: 13.5, color: p.gold),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        '${_copticToday.seasonName} • ${activeSeason.tune}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.cairo(
+                          fontSize: 10.8,
+                          fontWeight: FontWeight.w600,
+                          color: p.inkSecondary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        Navigator.push(
+                          context,
+                          luxeRoute(const FractionsLibraryView()),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                        decoration: BoxDecoration(
+                          color: p.goldSoft,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: p.goldBorder),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.auto_stories_rounded, size: 12, color: p.accent),
+                            const SizedBox(width: 4),
+                            Text(
+                              'قسمة الموسم',
+                              style: GoogleFonts.cairo(
+                                fontSize: 10.2,
+                                fontWeight: FontWeight.bold,
+                                color: p.accent,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () {
+                        HapticFeedback.mediumImpact();
+                        final next = !isChurchNight;
+                        churchProv.setChurchMode(next);
+                        if (next) {
+                          themeProv.setThemeMode(AppThemeMode.amoledChurch);
+                        } else {
+                          themeProv.setThemeMode(AppThemeMode.darkGold);
+                        }
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            behavior: SnackBarBehavior.floating,
+                            duration: const Duration(seconds: 2),
+                            content: Text(
+                              next
+                                  ? 'تم تفعيل وضع الكنيسة الليلي (شاشة داكنة ومنع القفل) ☦'
+                                  : 'تم إيقاف وضع الكنيسة الليلي',
+                              style: GoogleFonts.cairo(fontSize: 12),
+                            ),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                        decoration: BoxDecoration(
+                          color: isChurchNight ? p.accent : p.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: isChurchNight ? p.accent : p.border),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isChurchNight
+                                  ? Icons.dark_mode_rounded
+                                  : Icons.nights_stay_outlined,
+                              size: 12,
+                              color: isChurchNight ? p.onAccent : p.inkSecondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'وضع الكنيسة',
+                              style: GoogleFonts.cairo(
+                                fontSize: 10.2,
+                                fontWeight: FontWeight.bold,
+                                color: isChurchNight ? p.onAccent : p.inkSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
 
           // Zero-Lag Virtualized Lazy ListView.builder

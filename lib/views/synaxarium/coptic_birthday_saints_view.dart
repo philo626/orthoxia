@@ -62,11 +62,13 @@ class _CopticBirthdaySaintsViewState extends State<CopticBirthdaySaintsView> {
   bool _hasSelectedDate = false;
   bool _isSavedAsMine = false;
   final Set<int> _expandedIndices = {0};
+  List<Map<String, String>> _familyBirthdays = [];
 
   @override
   void initState() {
     super.initState();
     _initSelectedDate();
+    _familyBirthdays = _storage.getSavedFamilyBirthdays();
     _loadData();
   }
 
@@ -168,6 +170,7 @@ class _CopticBirthdaySaintsViewState extends State<CopticBirthdaySaintsView> {
     final iso =
         '${_selectedYear.toString().padLeft(4, '0')}-${_selectedMonth.toString().padLeft(2, '0')}-${_selectedDay.toString().padLeft(2, '0')}';
     await _storage.setUserBirthDateIso(iso);
+    await NotificationService().syncScheduledNotifications();
     if (!mounted) return;
     setState(() {
       _hasSelectedDate = true;
@@ -176,11 +179,111 @@ class _CopticBirthdaySaintsViewState extends State<CopticBirthdaySaintsView> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'تم حفظ تاريخ ميلادك على موبايلك ✨',
+          'تم حفظ تاريخ ميلادك وهنبعتلك تهنئة في عيد ميلادك القبطي ✨',
           style: GoogleFonts.cairo(fontSize: 13),
         ),
       ),
     );
+  }
+
+  Future<void> _promptSaveFamilyBirthday() async {
+    HapticFeedback.selectionClick();
+    final p = context.palette;
+    final nameCtrl = TextEditingController();
+    final iso =
+        '${_selectedYear.toString().padLeft(4, '0')}-${_selectedMonth.toString().padLeft(2, '0')}-${_selectedDay.toString().padLeft(2, '0')}';
+
+    final pickedName = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: p.surface,
+        title: Text(
+          'حفظ في أعياد العيلة والأصحاب',
+          style: GoogleFonts.amiri(
+            fontSize: 21,
+            fontWeight: FontWeight.bold,
+            color: p.ink,
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'التاريخ المختار: $_selectedDay ${_arMonths[_selectedMonth - 1]} $_selectedYear',
+              style: GoogleFonts.cairo(fontSize: 12, color: p.accent, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: nameCtrl,
+              autofocus: true,
+              style: GoogleFonts.cairo(color: p.ink, fontSize: 14),
+              decoration: InputDecoration(
+                hintText: 'اكتب الاسم (مثال: ماما، بابا، مينا...)',
+                hintStyle: GoogleFonts.cairo(color: p.inkMuted, fontSize: 12.5),
+                filled: true,
+                fillColor: p.surfaceSubtle,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('إلغاء', style: GoogleFonts.cairo(color: p.inkMuted)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, nameCtrl.text.trim()),
+            child: Text('حفظ', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    if (pickedName == null || pickedName.isEmpty) return;
+
+    final updated = List<Map<String, String>>.from(_familyBirthdays)
+      ..removeWhere((e) => e['name'] == pickedName)
+      ..insert(0, {'name': pickedName, 'iso': iso});
+    await _storage.saveFamilyBirthdays(updated);
+    if (!mounted) return;
+    setState(() {
+      _familyBirthdays = updated;
+      _hasSelectedDate = true;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'تم حفظ عيد ميلاد «$pickedName» في قائمتك ✨',
+          style: GoogleFonts.cairo(fontSize: 12.5),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteFamilyBirthday(int idx) async {
+    HapticFeedback.selectionClick();
+    final updated = List<Map<String, String>>.from(_familyBirthdays)..removeAt(idx);
+    await _storage.saveFamilyBirthdays(updated);
+    if (mounted) setState(() => _familyBirthdays = updated);
+  }
+
+  void _selectFamilyBirthday(Map<String, String> entry) {
+    final dt = DateTime.tryParse(entry['iso'] ?? '');
+    if (dt == null) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectedYear = dt.year.clamp(1925, DateTime.now().year);
+      _selectedMonth = dt.month.clamp(1, 12);
+      _selectedDay = dt.day.clamp(1, _daysInMonth(_selectedYear, _selectedMonth));
+      _hasSelectedDate = true;
+      _isSavedAsMine = false;
+      _expandedIndices
+        ..clear()
+        ..add(0);
+    });
   }
 
   Future<void> _pickWithCalendarDialog() async {
@@ -520,6 +623,88 @@ class _CopticBirthdaySaintsViewState extends State<CopticBirthdaySaintsView> {
                           ),
                         ],
                       ),
+                    ],
+                  ),
+                ),
+
+                // Family & Friends Saved Birthdays Strip («أعياد العيلة والأصحاب»)
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.family_restroom_rounded, size: 17, color: p.gold),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'أعياد العيلة والأصحاب',
+                              style: GoogleFonts.cairo(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: p.ink,
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            onPressed: _promptSaveFamilyBirthday,
+                            icon: Icon(Icons.person_add_alt_1_rounded, size: 15, color: p.accent),
+                            label: Text(
+                              'احفظ هذا التاريخ',
+                              style: GoogleFonts.cairo(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold,
+                                color: p.accent,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (_familyBirthdays.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            'احفظ تواريخ ميلاد أسرتك وأصحابك هنا عشان تفتح قديسين يوم ميلادهم بلمسة واحدة.',
+                            style: GoogleFonts.cairo(fontSize: 11, color: p.inkMuted),
+                          ),
+                        )
+                      else ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: List.generate(_familyBirthdays.length, (i) {
+                            final item = _familyBirthdays[i];
+                            return InputChip(
+                              backgroundColor: p.goldSoft,
+                              side: BorderSide(color: p.goldBorder),
+                              label: Text(
+                                '${item['name']}',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: p.ink,
+                                ),
+                              ),
+                              onPressed: () => _selectFamilyBirthday(item),
+                              deleteIcon: Icon(Icons.close_rounded, size: 15, color: p.inkMuted),
+                              onDeleted: () => _deleteFamilyBirthday(i),
+                            );
+                          }),
+                        ),
+                      ],
                     ],
                   ),
                 ),

@@ -8,6 +8,7 @@ import '../../core/widgets/luxe_widgets.dart';
 import '../../models/bible_model.dart';
 import '../../providers/bible_provider.dart';
 import 'bible_reader_view.dart';
+import 'bible_reading_plans_view.dart';
 
 class BibleExplorerView extends StatefulWidget {
   final bool embedded;
@@ -46,95 +47,221 @@ class _BibleExplorerViewState extends State<BibleExplorerView> {
   void _openFavoritesSheet(BuildContext context, BibleProvider bible) {
     final p = context.palette;
     final favs = _readingState.favoriteVerses;
+    final notes = _readingState.allNotes;
+    int tabIdx = 0;
     showModalBottomSheet(
       context: context,
       backgroundColor: p.surface,
       isScrollControlled: true,
-      builder: (ctx) => Container(
-        height: MediaQuery.of(ctx).size.height * 0.72,
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: p.border,
-                  borderRadius: BorderRadius.circular(4),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Container(
+          height: MediaQuery.of(ctx).size.height * 0.78,
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: p.border,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'آياتي المفضلة (${favs.length})',
-              style: GoogleFonts.amiri(fontSize: 22, fontWeight: FontWeight.bold, color: p.ink),
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: favs.isEmpty
-                  ? Center(
-                      child: Text(
-                        'اضغط على أي آية أثناء القراءة لحفظها هنا والرجوع إليها في أي وقت.',
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.cairo(color: p.inkMuted, fontSize: 13),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ChoiceChip(
+                      showCheckmark: false,
+                      selected: tabIdx == 0,
+                      selectedColor: p.accent,
+                      backgroundColor: p.surfaceSubtle,
+                      label: Center(
+                        child: Text(
+                          'آياتي المفضلة (${favs.length})',
+                          style: GoogleFonts.cairo(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: tabIdx == 0 ? p.onAccent : p.ink,
+                          ),
+                        ),
                       ),
-                    )
-                  : ListView.separated(
-                      itemCount: favs.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (_, idx) {
-                        final fv = favs[idx];
-                        return Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: p.surfaceSubtle,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: p.border),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '«${fv.text}»',
-                                style: GoogleFonts.amiri(fontSize: 18, color: p.ink, height: 1.65),
-                              ),
-                              const SizedBox(height: 6),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    '${fv.bookName} ${fv.chapter}:${fv.verse}',
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: p.accent,
-                                    ),
-                                  ),
-                                  TextButton(
-                                    onPressed: () {
-                                      final matching = bible.allBooks.where((b) => b.abbrev == fv.bookAbbrev);
-                                      if (matching.isNotEmpty) {
-                                        bible.setCurrentBookAndChapter(matching.first, fv.chapter);
-                                        Navigator.pop(ctx);
-                                        Navigator.push(context, luxeRoute(const BibleReaderView()))
-                                            .then((_) {
-                                          if (mounted) setState(() {});
-                                        });
-                                      }
-                                    },
-                                    child: Text('فتح الإصحاح', style: GoogleFonts.cairo(fontSize: 12)),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+                      onSelected: (_) => setSheet(() => tabIdx = 0),
                     ),
-            ),
-          ],
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ChoiceChip(
+                      showCheckmark: false,
+                      selected: tabIdx == 1,
+                      selectedColor: p.accent,
+                      backgroundColor: p.surfaceSubtle,
+                      label: Center(
+                        child: Text(
+                          'تأملاتي الشخصية (${notes.length})',
+                          style: GoogleFonts.cairo(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: tabIdx == 1 ? p.onAccent : p.ink,
+                          ),
+                        ),
+                      ),
+                      onSelected: (_) => setSheet(() => tabIdx = 1),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: tabIdx == 0
+                    ? (favs.isEmpty
+                        ? Center(
+                            child: Text(
+                              'اضغط على أي آية أثناء القراءة لحفظها هنا أو تظليلها بألوان.',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.cairo(color: p.inkMuted, fontSize: 13),
+                            ),
+                          )
+                        : ListView.separated(
+                            itemCount: favs.length,
+                            separatorBuilder: (_, _) => const SizedBox(height: 8),
+                            itemBuilder: (_, idx) {
+                              final fv = favs[idx];
+                              return Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: p.surfaceSubtle,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: p.border),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '«${fv.text}»',
+                                      style: GoogleFonts.amiri(fontSize: 18, color: p.ink, height: 1.65),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          '${fv.bookName} ${fv.chapter}:${fv.verse}',
+                                          style: GoogleFonts.cairo(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: p.accent,
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: () {
+                                            final matching = bible.allBooks
+                                                .where((b) => b.abbrev == fv.bookAbbrev);
+                                            if (matching.isNotEmpty) {
+                                              bible.setCurrentBookAndChapter(
+                                                  matching.first, fv.chapter);
+                                              Navigator.pop(ctx);
+                                              Navigator.push(
+                                                context,
+                                                luxeRoute(const BibleReaderView()),
+                                              ).then((_) {
+                                                if (mounted) setState(() {});
+                                              });
+                                            }
+                                          },
+                                          child: Text('فتح الإصحاح',
+                                              style: GoogleFonts.cairo(fontSize: 12)),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ))
+                    : (notes.isEmpty
+                        ? Center(
+                            child: Text(
+                              'اضغط على أي آية في الكتاب المقدس واختر «تأملي الشخصي» لتسجيل تأملاتك هنا.',
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.cairo(color: p.inkMuted, fontSize: 13),
+                            ),
+                          )
+                        : ListView.separated(
+                            itemCount: notes.length,
+                            separatorBuilder: (_, _) => const SizedBox(height: 8),
+                            itemBuilder: (_, idx) {
+                              final nt = notes[idx];
+                              return Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: p.goldSoft,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: p.goldBorder),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      nt.note,
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: p.ink,
+                                        height: 1.55,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      '«${nt.verseText}»',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.amiri(
+                                          fontSize: 15.5, color: p.inkSecondary),
+                                    ),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          '${nt.bookName} ${nt.chapter}:${nt.verse}',
+                                          style: GoogleFonts.cairo(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: p.accent,
+                                          ),
+                                        ),
+                                        TextButton(
+                                          onPressed: () {
+                                            final matching = bible.allBooks
+                                                .where((b) => b.abbrev == nt.bookAbbrev);
+                                            if (matching.isNotEmpty) {
+                                              bible.setCurrentBookAndChapter(
+                                                  matching.first, nt.chapter);
+                                              Navigator.pop(ctx);
+                                              Navigator.push(
+                                                context,
+                                                luxeRoute(const BibleReaderView()),
+                                              ).then((_) {
+                                                if (mounted) setState(() {});
+                                              });
+                                            }
+                                          },
+                                          child: Text('فتح الإصحاح',
+                                              style: GoogleFonts.cairo(fontSize: 12)),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          )),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -263,7 +390,10 @@ class _BibleExplorerViewState extends State<BibleExplorerView> {
                   if (widget.embedded)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
-                      child: Row(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             '٧٣ سفراً • فانديك الكنسية',
@@ -273,36 +403,69 @@ class _BibleExplorerViewState extends State<BibleExplorerView> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const Spacer(),
-                          ValueListenableBuilder<int>(
-                            valueListenable: _readingState.favoritesCountNotifier,
-                            builder: (_, count, _) => InkWell(
-                              borderRadius: BorderRadius.circular(20),
-                              onTap: () => _openFavoritesSheet(context, bible),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: p.goldSoft,
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: p.goldBorder),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.bookmark_outline_rounded, size: 15, color: p.accent),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      count > 0 ? 'آياتي المفضلة ($count)' : 'آياتي المفضلة',
-                                      style: GoogleFonts.cairo(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: p.accent,
-                                      ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(20),
+                            onTap: () => Navigator.push(
+                              context,
+                              luxeRoute(const BibleReadingPlansView()),
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: p.accentSoft,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: p.goldBorder),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.event_note_rounded, size: 14, color: p.accent),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'خطط القراءة',
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: p.accent,
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
+                          ),
+                          ValueListenableBuilder<int>(
+                            valueListenable: _readingState.favoritesCountNotifier,
+                            builder: (_, count, _) {
+                              final notesCount = _readingState.allNotes.length;
+                              final total = count + notesCount;
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: () => _openFavoritesSheet(context, bible),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: p.goldSoft,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: p.goldBorder),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.bookmark_outline_rounded, size: 14, color: p.accent),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        total > 0 ? 'مفضلتي وتأملاتي ($total)' : 'مفضلتي وتأملاتي',
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: p.accent,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                         ],
                       ),

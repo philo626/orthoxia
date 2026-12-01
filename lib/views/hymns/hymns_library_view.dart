@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/coptic_calendar_service.dart';
+import '../../core/services/offline_audio_cache_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../models/hymn_model.dart';
@@ -21,14 +22,17 @@ class HymnsLibraryView extends StatefulWidget {
 }
 
 class _HymnsLibraryViewState extends State<HymnsLibraryView> {
+  final OfflineAudioCacheService _audioCache = OfflineAudioCacheService();
   List<Hymn> _allHymns = [];
   String _selectedCategory = 'all';
   String _searchQuery = '';
   bool _isLoading = true;
 
-  // Only real populated categories (removed empty dead `agpeya_coptic` chip!)
+  // Only real populated categories + smart Offline & Favorites playlists
   static const List<Map<String, String>> _categories = [
     {'id': 'all', 'name': 'جميع الألحان'},
+    {'id': 'favorites', 'name': '♥ مفضلتي الصوتية'},
+    {'id': 'offline', 'name': '⬇ بدون نت'},
     {'id': 'liturgical', 'name': 'القداس ورفع البخور'},
     {'id': 'resurrection', 'name': 'القيامة والخماسين'},
     {'id': 'holy_week', 'name': 'أسبوع الآلام'},
@@ -41,7 +45,23 @@ class _HymnsLibraryViewState extends State<HymnsLibraryView> {
   @override
   void initState() {
     super.initState();
+    _audioCache.ensureInitialized().then((_) {
+      if (mounted) setState(() {});
+    });
+    _audioCache.favoritesNotifier.addListener(_onAudioCacheChanged);
+    _audioCache.cachedIdsNotifier.addListener(_onAudioCacheChanged);
     _loadHymns();
+  }
+
+  void _onAudioCacheChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _audioCache.favoritesNotifier.removeListener(_onAudioCacheChanged);
+    _audioCache.cachedIdsNotifier.removeListener(_onAudioCacheChanged);
+    super.dispose();
   }
 
   Future<void> _loadHymns() async {
@@ -87,8 +107,16 @@ class _HymnsLibraryViewState extends State<HymnsLibraryView> {
   List<Hymn> get _filteredHymns {
     final q = _searchQuery.toLowerCase();
     return _allHymns.where((h) {
-      final matchCat =
-          _selectedCategory == 'all' || h.categoryId == _selectedCategory;
+      final bool matchCat;
+      if (_selectedCategory == 'all') {
+        matchCat = true;
+      } else if (_selectedCategory == 'favorites') {
+        matchCat = _audioCache.isFavorite(h.id);
+      } else if (_selectedCategory == 'offline') {
+        matchCat = _audioCache.isCached(h.id);
+      } else {
+        matchCat = h.categoryId == _selectedCategory;
+      }
       final matchSearch = q.isEmpty ||
           h.title.toLowerCase().contains(q) ||
           h.cantor.toLowerCase().contains(q) ||
@@ -182,7 +210,7 @@ class _HymnsLibraryViewState extends State<HymnsLibraryView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'اتعلّم المرد معايا — مرد أوشية الراقدين',
+                              'اتعلّم المرد معايا — أكثر من ٣٠٠ مرد ولحن',
                               style: GoogleFonts.cairo(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
@@ -389,21 +417,88 @@ class _HymnsLibraryViewState extends State<HymnsLibraryView> {
 
             const SizedBox(height: 8),
 
+            // Sequential "Play All" banner for Favorites / Offline playlists
+            if ((_selectedCategory == 'favorites' || _selectedCategory == 'offline') &&
+                _filteredHymns.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(
+                  children: [
+                    Icon(
+                      _selectedCategory == 'favorites'
+                          ? Icons.favorite_rounded
+                          : Icons.offline_pin_rounded,
+                      size: 16,
+                      color: p.accent,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _selectedCategory == 'favorites'
+                            ? 'قائمة مفضلتي (${_filteredHymns.length} لحن)'
+                            : 'المحفوظة بدون إنترنت (${_filteredHymns.length} لحن)',
+                        style: GoogleFonts.cairo(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: p.ink,
+                        ),
+                      ),
+                    ),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: p.accent,
+                        foregroundColor: p.onAccent,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () {
+                        HapticFeedback.mediumImpact();
+                        audioProv.play(_filteredHymns.first, playlist: _filteredHymns);
+                      },
+                      icon: const Icon(Icons.playlist_play_rounded, size: 18),
+                      label: Text(
+                        'تشغيل الكل',
+                        style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
             // Main scrollable body (Seasonal Strip + Filtered Hymns List)
             Expanded(
               child: _filteredHymns.isEmpty
                   ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.music_off_rounded,
-                              size: 40, color: p.inkSubtle),
-                          const SizedBox(height: 8),
-                          Text(
-                            'لا توجد ألحان مطابقة للبحث',
-                            style: GoogleFonts.cairo(color: p.inkMuted),
-                          ),
-                        ],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 28),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _selectedCategory == 'favorites'
+                                  ? Icons.favorite_border_rounded
+                                  : (_selectedCategory == 'offline'
+                                      ? Icons.download_for_offline_outlined
+                                      : Icons.music_off_rounded),
+                              size: 40,
+                              color: p.inkSubtle,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              _selectedCategory == 'favorites'
+                                  ? 'مفضلتي الصوتية لسه فاضية — اضغط علامة القلب ♥ على أي لحن لإضافته هنا.'
+                                  : (_selectedCategory == 'offline'
+                                      ? 'مفيش ألحان محفوظة بدون نت بعد — افتح مشغل الصوت واضغط «حفظ بدون نت».'
+                                      : 'لا توجد ألحان مطابقة للبحث'),
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.cairo(color: p.inkMuted, fontSize: 12.5),
+                            ),
+                          ],
+                        ),
                       ),
                     )
                   : ListView.builder(
@@ -560,6 +655,8 @@ class _HymnsLibraryViewState extends State<HymnsLibraryView> {
     final isCurrent = audioProv.currentHymn?.id == hymn.id;
     final isCurrentPlaying = isCurrent && audioProv.isPlaying;
     final isCurrentLoading = isCurrent && audioProv.isLoading;
+    final isFav = _audioCache.isFavorite(hymn.id);
+    final isOffline = _audioCache.isCached(hymn.id);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 9),
@@ -663,10 +760,38 @@ class _HymnsLibraryViewState extends State<HymnsLibraryView> {
             ],
           ),
         ),
-        trailing: Icon(
-          Icons.chevron_left_rounded,
-          size: 22,
-          color: p.inkSubtle,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isOffline)
+              Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: Icon(
+                  Icons.offline_pin_rounded,
+                  size: 18,
+                  color: Colors.green.shade600,
+                ),
+              ),
+            IconButton(
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              padding: EdgeInsets.zero,
+              tooltip: isFav ? 'إزالة من مفضلتي' : 'إضافة لمفضلتي',
+              icon: Icon(
+                isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                size: 20,
+                color: isFav ? p.crimson : p.inkSubtle,
+              ),
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                _audioCache.toggleFavorite(hymn.id);
+              },
+            ),
+            Icon(
+              Icons.chevron_left_rounded,
+              size: 20,
+              color: p.inkSubtle,
+            ),
+          ],
         ),
         onTap: () {
           Navigator.push(

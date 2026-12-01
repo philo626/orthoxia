@@ -1,26 +1,154 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/services/offline_audio_cache_service.dart';
 import '../../../models/hymn_model.dart';
 import '../../../providers/audio_provider.dart';
 
-class FullAudioPlayerSheet extends StatelessWidget {
+class FullAudioPlayerSheet extends StatefulWidget {
   final Hymn hymn;
 
   const FullAudioPlayerSheet({super.key, required this.hymn});
 
+  @override
+  State<FullAudioPlayerSheet> createState() => _FullAudioPlayerSheetState();
+}
+
+class _FullAudioPlayerSheetState extends State<FullAudioPlayerSheet> {
+  final OfflineAudioCacheService _cache = OfflineAudioCacheService();
+
+  @override
+  void initState() {
+    super.initState();
+    _cache.ensureInitialized();
+  }
+
   String _formatDuration(Duration d) {
+    final hours = d.inHours;
     final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
     final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    if (hours > 0) return '$hours:$minutes:$seconds';
     return '$minutes:$seconds';
+  }
+
+  Future<void> _handleOfflineDownload(Hymn track) async {
+    HapticFeedback.selectionClick();
+    if (_cache.isCached(track.id)) {
+      await _cache.deleteCachedTrack(track.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              'تم حذف الملف الصوتي المحفوظ من الجهاز',
+              style: GoogleFonts.cairo(fontSize: 12),
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+          content: Text(
+            'جارٍ حفظ «${track.title}» للاستماع بدون إنترنت...',
+            style: GoogleFonts.cairo(fontSize: 12),
+          ),
+        ),
+      );
+    }
+
+    final savedPath = await _cache.downloadTrack(track);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(
+          savedPath != null
+              ? 'تم الحفظ بنجاح — يمكنك تشغيله الآن بدون إنترنت ✓'
+              : 'تعذر تحميل الصوت حالياً — تأكد من اتصال الإنترنت.',
+          style: GoogleFonts.cairo(fontSize: 12),
+        ),
+      ),
+    );
+  }
+
+  void _showSleepTimerPicker(BuildContext context, AudioProvider audioProv) {
+    HapticFeedback.selectionClick();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.cardNavy,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) {
+        const options = <(String, Duration?)>[
+          ('إيقاف مؤقت النوم', null),
+          ('١٥ دقيقة', Duration(minutes: 15)),
+          ('٣٠ دقيقة', Duration(minutes: 30)),
+          ('٤٥ دقيقة', Duration(minutes: 45)),
+          ('٦٠ دقيقة', Duration(minutes: 60)),
+        ];
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'مؤقت النوم الصوتي',
+                  style: GoogleFonts.amiri(
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primaryGold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'يوقف الصوت تلقائياً بهدوء بعد المدة المختارة',
+                  style: GoogleFonts.cairo(fontSize: 12, color: AppColors.textMuted),
+                ),
+                const SizedBox(height: 12),
+                for (final opt in options)
+                  ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    leading: Icon(
+                      opt.$2 == null ? Icons.timer_off_rounded : Icons.bedtime_rounded,
+                      color: opt.$2 == null ? Colors.redAccent : AppColors.primaryGold,
+                    ),
+                    title: Text(
+                      opt.$1,
+                      style: GoogleFonts.cairo(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textLight,
+                      ),
+                    ),
+                    onTap: () {
+                      audioProv.setSleepTimer(opt.$2);
+                      Navigator.pop(ctx);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Consumer<AudioProvider>(
       builder: (context, audioProv, _) {
-        final activeHymn = audioProv.currentHymn ?? hymn;
+        final activeHymn = audioProv.currentHymn ?? widget.hymn;
         final currentPos = audioProv.position;
         final totalDur = audioProv.duration;
         final maxSeconds = totalDur.inSeconds > 0 ? totalDur.inSeconds.toDouble() : 1.0;
@@ -31,10 +159,13 @@ class FullAudioPlayerSheet extends StatelessWidget {
           (verses.length - 1).clamp(0, 999),
         );
         final curVerse = verses.isNotEmpty ? verses[activeIdx] : null;
+        final sleepRem = audioProv.sleepTimerRemaining;
+        final loopA = audioProv.loopPointA;
+        final loopB = audioProv.loopPointB;
 
         return Container(
-          height: MediaQuery.of(context).size.height * 0.80,
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+          height: MediaQuery.of(context).size.height * 0.86,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           decoration: const BoxDecoration(
             color: AppColors.deepNavy,
             borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
@@ -77,7 +208,7 @@ class FullAudioPlayerSheet extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
 
               // Hymn Title & Cantor
               Text(
@@ -86,33 +217,94 @@ class FullAudioPlayerSheet extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.amiri(
-                  fontSize: 22,
+                  fontSize: 21,
                   fontWeight: FontWeight.bold,
                   color: AppColors.primaryGold,
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
                 audioProv.activeCantor.isNotEmpty
                     ? audioProv.activeCantor
                     : activeHymn.cantor,
                 textAlign: TextAlign.center,
                 style: GoogleFonts.cairo(
-                  fontSize: 12.5,
+                  fontSize: 12,
                   color: AppColors.textMuted,
                 ),
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
+
+              // Utility Actions Row: Favorite + Offline Download + Sleep Timer
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                alignment: WrapAlignment.center,
+                children: [
+                  ValueListenableBuilder<Set<String>>(
+                    valueListenable: _cache.favoritesNotifier,
+                    builder: (_, favs, _) {
+                      final isFav = favs.contains(activeHymn.id);
+                      return _utilityPill(
+                        icon: isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                        label: isFav ? 'في مفضلتي' : 'مفضلتي',
+                        active: isFav,
+                        activeColor: Colors.redAccent,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          _cache.toggleFavorite(activeHymn.id);
+                        },
+                      );
+                    },
+                  ),
+                  ValueListenableBuilder<Set<String>>(
+                    valueListenable: _cache.cachedIdsNotifier,
+                    builder: (_, cachedIds, _) {
+                      return ValueListenableBuilder<Set<String>>(
+                        valueListenable: _cache.downloadingIdsNotifier,
+                        builder: (_, downloadingIds, _) {
+                          final isSaved = cachedIds.contains(activeHymn.id);
+                          final isBusy = downloadingIds.contains(activeHymn.id);
+                          return _utilityPill(
+                            icon: isBusy
+                                ? Icons.hourglass_top_rounded
+                                : (isSaved
+                                    ? Icons.offline_pin_rounded
+                                    : Icons.download_for_offline_outlined),
+                            label: isBusy
+                                ? 'جارٍ الحفظ...'
+                                : (isSaved ? 'محفوظ بدون نت ✓' : 'حفظ بدون نت'),
+                            active: isSaved,
+                            activeColor: Colors.greenAccent.shade400,
+                            onTap: isBusy ? null : () => _handleOfflineDownload(activeHymn),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                  _utilityPill(
+                    icon: Icons.bedtime_rounded,
+                    label: sleepRem != null
+                        ? 'نوم ${_formatDuration(sleepRem)}'
+                        : 'مؤقت النوم',
+                    active: sleepRem != null,
+                    activeColor: AppColors.primaryGold,
+                    onTap: () => _showSleepTimerPicker(context, audioProv),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 10),
 
               // LIVE SYNCED LYRICS SPOTLIGHT («اللي بيتقال دلوقتي»)
               Expanded(
                 child: Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: AppColors.cardNavy,
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: AppColors.primaryGold.withValues(alpha: 0.45),
                       width: 1.2,
@@ -122,7 +314,7 @@ class FullAudioPlayerSheet extends StatelessWidget {
                       ? Center(
                           child: Icon(
                             Icons.music_note_rounded,
-                            size: 64,
+                            size: 56,
                             color: AppColors.primaryGold.withValues(alpha: 0.6),
                           ),
                         )
@@ -146,40 +338,41 @@ class FullAudioPlayerSheet extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 12),
                               if (curVerse.coptic.isNotEmpty) ...[
                                 Text(
                                   curVerse.coptic,
                                   textAlign: TextAlign.center,
                                   textDirection: TextDirection.ltr,
-                                  style: GoogleFonts.cairo(
-                                    fontSize: 15,
+                                  style: const TextStyle(
+                                    fontFamily: 'Coptic',
+                                    fontSize: 16,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.primaryGold,
                                     height: 1.5,
                                   ),
                                 ),
-                                const SizedBox(height: 10),
+                                const SizedBox(height: 8),
                               ],
                               if (curVerse.arabized.isNotEmpty) ...[
                                 Text(
                                   curVerse.arabized,
                                   textAlign: TextAlign.center,
                                   style: GoogleFonts.cairo(
-                                    fontSize: 14.5,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w600,
                                     color: const Color(0xFFF3B4A7),
                                     height: 1.5,
                                   ),
                                 ),
-                                const SizedBox(height: 10),
+                                const SizedBox(height: 8),
                               ],
                               if (curVerse.arabic.isNotEmpty)
                                 Text(
                                   curVerse.arabic,
                                   textAlign: TextAlign.center,
                                   style: GoogleFonts.amiri(
-                                    fontSize: 21,
+                                    fontSize: 20,
                                     fontWeight: FontWeight.bold,
                                     color: AppColors.textLight,
                                     height: 1.6,
@@ -191,7 +384,7 @@ class FullAudioPlayerSheet extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
 
               // Slider
               Slider(
@@ -218,7 +411,77 @@ class FullAudioPlayerSheet extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: 10),
+              const SizedBox(height: 6),
+
+              // A-B Segment Loop Control Bar (for chanting & memorizing difficult phrases!)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.cardNavy,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: audioProv.hasABLoop
+                        ? AppColors.primaryGold
+                        : Colors.white.withValues(alpha: 0.08),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.loop_rounded,
+                      size: 16,
+                      color: audioProv.hasABLoop
+                          ? AppColors.primaryGold
+                          : AppColors.textMuted,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      audioProv.hasABLoop
+                          ? 'تكرار ${_formatDuration(loopA!)} ← ${_formatDuration(loopB!)}'
+                          : 'تكرار مقطع A-B:',
+                      style: GoogleFonts.cairo(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: audioProv.hasABLoop
+                            ? AppColors.primaryGold
+                            : AppColors.textMuted,
+                      ),
+                    ),
+                    const Spacer(),
+                    _abChip(
+                      label: loopA != null ? 'A ${_formatDuration(loopA)}' : 'تحديد A',
+                      active: loopA != null,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        audioProv.setLoopPointA();
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    _abChip(
+                      label: loopB != null ? 'B ${_formatDuration(loopB)}' : 'تحديد B',
+                      active: loopB != null,
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        audioProv.setLoopPointB();
+                      },
+                    ),
+                    if (loopA != null || loopB != null) ...[
+                      const SizedBox(width: 6),
+                      GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          audioProv.clearABLoop();
+                        },
+                        child: const Icon(Icons.close_rounded,
+                            size: 18, color: Colors.redAccent),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 8),
 
               // Media Controls
               Row(
@@ -240,8 +503,8 @@ class FullAudioPlayerSheet extends StatelessWidget {
                     onPressed: () => audioProv.skipPrevious(),
                   ),
                   Container(
-                    width: 62,
-                    height: 62,
+                    width: 60,
+                    height: 60,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: AppColors.primaryGold,
@@ -259,7 +522,7 @@ class FullAudioPlayerSheet extends StatelessWidget {
                             ? Icons.pause_rounded
                             : Icons.play_arrow_rounded,
                         color: Colors.black,
-                        size: 34,
+                        size: 32,
                       ),
                       onPressed: () {
                         if (audioProv.isPlaying) {
@@ -305,6 +568,73 @@ class FullAudioPlayerSheet extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _utilityPill({
+    required IconData icon,
+    required String label,
+    required bool active,
+    required Color activeColor,
+    VoidCallback? onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: active ? activeColor.withValues(alpha: 0.16) : AppColors.cardNavy,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: active ? activeColor : Colors.white.withValues(alpha: 0.12),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 15, color: active ? activeColor : AppColors.textMuted),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: GoogleFonts.cairo(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: active ? activeColor : AppColors.textLight,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _abChip({
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: active
+              ? AppColors.primaryGold.withValues(alpha: 0.22)
+              : Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: active ? AppColors.primaryGold : Colors.white24,
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.cairo(
+            fontSize: 10.5,
+            fontWeight: FontWeight.bold,
+            color: active ? AppColors.primaryGold : AppColors.textLight,
+          ),
+        ),
+      ),
     );
   }
 }

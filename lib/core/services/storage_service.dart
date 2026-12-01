@@ -89,6 +89,29 @@ class StorageService {
     await _prefs?.setString('user_birth_date_iso_v1', isoDate.trim());
   }
 
+  // Family & Friends Saved Birthdays ([{'name': 'ماما', 'iso': '1970-05-12'}], 100% local)
+  List<Map<String, String>> getSavedFamilyBirthdays() {
+    final raw = _prefs?.getString('saved_family_birthdays_v1');
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final list = jsonDecode(raw) as List;
+      return list
+          .whereType<Map>()
+          .map((m) => {
+                'name': '${m['name'] ?? ''}'.trim(),
+                'iso': '${m['iso'] ?? ''}'.trim(),
+              })
+          .where((m) => m['name']!.isNotEmpty && m['iso']!.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> saveFamilyBirthdays(List<Map<String, String>> entries) async {
+    await _prefs?.setString('saved_family_birthdays_v1', jsonEncode(entries));
+  }
+
   // Account Role ('member' = فرد من الشعب, 'priest' = أب كاهن)
   String getUserRole() => _prefs?.getString('user_role_v1') ?? 'member';
   bool isPriestRole() => getUserRole() == 'priest';

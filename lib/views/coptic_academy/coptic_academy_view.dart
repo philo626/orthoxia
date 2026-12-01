@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../core/widgets/sacred_section_banner.dart';
@@ -154,17 +155,110 @@ class CopticAcademyView extends StatefulWidget {
 }
 
 class _CopticAcademyViewState extends State<CopticAcademyView> {
-  int _activeTab = 0; // 0: الأبجدية الـ 32, 1: بطاقات الكلمات, 2: اختبار سريع
+  static const String _kMasteredLettersKey = 'coptic_academy_mastered_letters_v1';
+  static const String _kMasteredWordsKey = 'coptic_academy_mastered_words_v1';
+  static const String _kBestQuizKey = 'coptic_academy_best_quiz_v1';
+  static const int _quizTotalQuestions = 20;
+
+  int _activeTab = 0; // 0: الأبجدية الـ 32, 1: بطاقات الكلمات, 2: اختبار (٢٠ سؤال)
   int _selectedLetterIdx = 0;
+
+  // Persistent Mastery Progress
+  Set<int> _masteredLetters = {};
+  Set<int> _masteredWords = {};
+  int _bestQuizScore = 0;
 
   // Flashcards state
   int _flashcardIdx = 0;
   bool _flashcardFlipped = false;
 
-  // Mini Quiz state
+  // 20-Question Mixed Quiz state
   int _quizIdx = 0;
   int _quizScore = 0;
   int? _selectedOptionIdx;
+  bool _quizFinished = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProgress();
+  }
+
+  Future<void> _loadProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final letters = (prefs.getStringList(_kMasteredLettersKey) ?? const [])
+          .map(int.tryParse)
+          .whereType<int>()
+          .toSet();
+      final words = (prefs.getStringList(_kMasteredWordsKey) ?? const [])
+          .map(int.tryParse)
+          .whereType<int>()
+          .toSet();
+      final best = prefs.getInt(_kBestQuizKey) ?? 0;
+      if (mounted) {
+        setState(() {
+          _masteredLetters = letters;
+          _masteredWords = words;
+          _bestQuizScore = best;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        _kMasteredLettersKey,
+        _masteredLetters.map((i) => '$i').toList(),
+      );
+      await prefs.setStringList(
+        _kMasteredWordsKey,
+        _masteredWords.map((i) => '$i').toList(),
+      );
+      await prefs.setInt(_kBestQuizKey, _bestQuizScore);
+    } catch (_) {}
+  }
+
+  void _toggleLetterMastered(int idx) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (_masteredLetters.contains(idx)) {
+        _masteredLetters.remove(idx);
+      } else {
+        _masteredLetters.add(idx);
+      }
+    });
+    _saveProgress();
+  }
+
+  void _toggleWordMastered(int idx) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (_masteredWords.contains(idx)) {
+        _masteredWords.remove(idx);
+      } else {
+        _masteredWords.add(idx);
+      }
+    });
+    _saveProgress();
+  }
+
+  String get _levelTitle {
+    final totalMastered = _masteredLetters.length + _masteredWords.length;
+    if (totalMastered >= 45 || _bestQuizScore >= 16) return 'متقن القبطي ☦';
+    if (totalMastered >= 15 || _bestQuizScore >= 10) return 'قارئ قداس ✨';
+    return 'مبتدئ';
+  }
+
+  double get _overallProgress {
+    final total =
+        CopticAcademyView.alphabet.length + CopticAcademyView.flashcards.length;
+    if (total == 0) return 0;
+    return ((_masteredLetters.length + _masteredWords.length) / total)
+        .clamp(0.0, 1.0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -197,8 +291,56 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
                 title: 'الأبجدية القبطية البحيرية',
                 subtitle: '٣٢ حرفاً بقواعد النطق الدقيقة وأشهر كلمات القداس',
                 badge: 'تراث الكنيسة القبطية',
-                height: 112,
-                margin: EdgeInsets.fromLTRB(16, 4, 16, 10),
+                height: 102,
+                margin: EdgeInsets.fromLTRB(16, 4, 16, 8),
+              ),
+
+              // Live Persistent Level & Mastery Progress Strip
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.goldBorder),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.workspace_premium_rounded, size: 17, color: p.gold),
+                        const SizedBox(width: 6),
+                        Text(
+                          'المستوى: $_levelTitle',
+                          style: GoogleFonts.cairo(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: p.ink,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          'حروف ${_masteredLetters.length}/32 • كلمات ${_masteredWords.length}/${CopticAcademyView.flashcards.length} • اختبار $_bestQuizScore/$_quizTotalQuestions',
+                          style: GoogleFonts.cairo(
+                            fontSize: 10.5,
+                            color: p.accent,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: _overallProgress,
+                        minHeight: 5,
+                        backgroundColor: p.surfaceSubtle,
+                        valueColor: AlwaysStoppedAnimation<Color>(p.gold),
+                      ),
+                    ),
+                  ],
+                ),
               ),
 
               // 3 Interactive Tabs Bar
@@ -206,11 +348,11 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                 child: Row(
                   children: [
-                    _buildTabChip(p, 0, 'الأبجدية (٣٢ حرفاً)'),
+                    _buildTabChip(p, 0, 'الأبجدية (٣٢)'),
                     const SizedBox(width: 6),
-                    _buildTabChip(p, 1, 'بطاقات الكلمات'),
+                    _buildTabChip(p, 1, 'الكلمات (${CopticAcademyView.flashcards.length})'),
                     const SizedBox(width: 6),
-                    _buildTabChip(p, 2, 'اختبار سريع'),
+                    _buildTabChip(p, 2, 'اختبار (٢٠ سؤال)'),
                   ],
                 ),
               ),
@@ -404,6 +546,46 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
                     ],
                   ),
                 ],
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: _masteredLetters.contains(_selectedLetterIdx)
+                        ? p.sage.withValues(alpha: 0.14)
+                        : Colors.transparent,
+                    side: BorderSide(
+                      color: _masteredLetters.contains(_selectedLetterIdx)
+                          ? p.sage
+                          : p.border,
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => _toggleLetterMastered(_selectedLetterIdx),
+                  icon: Icon(
+                    _masteredLetters.contains(_selectedLetterIdx)
+                        ? Icons.check_circle_rounded
+                        : Icons.check_circle_outline_rounded,
+                    size: 16,
+                    color: _masteredLetters.contains(_selectedLetterIdx)
+                        ? p.sage
+                        : p.inkMuted,
+                  ),
+                  label: Text(
+                    _masteredLetters.contains(_selectedLetterIdx)
+                        ? 'أتقنت حرف ${letter.name} ✓'
+                        : 'سجّل أنك أتقنت حرف ${letter.name}',
+                    style: GoogleFonts.cairo(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: _masteredLetters.contains(_selectedLetterIdx)
+                          ? p.sage
+                          : p.ink,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -602,7 +784,47 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                backgroundColor: _masteredWords.contains(_flashcardIdx % cards.length)
+                    ? p.sage.withValues(alpha: 0.14)
+                    : Colors.transparent,
+                side: BorderSide(
+                  color: _masteredWords.contains(_flashcardIdx % cards.length)
+                      ? p.sage
+                      : p.border,
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () => _toggleWordMastered(_flashcardIdx % cards.length),
+              icon: Icon(
+                _masteredWords.contains(_flashcardIdx % cards.length)
+                    ? Icons.check_circle_rounded
+                    : Icons.check_circle_outline_rounded,
+                size: 17,
+                color: _masteredWords.contains(_flashcardIdx % cards.length)
+                    ? p.sage
+                    : p.inkMuted,
+              ),
+              label: Text(
+                _masteredWords.contains(_flashcardIdx % cards.length)
+                    ? 'أتقنت هذه الكلمة ✓'
+                    : 'سجّل أنك أتقنت هذه الكلمة',
+                style: GoogleFonts.cairo(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: _masteredWords.contains(_flashcardIdx % cards.length)
+                      ? p.sage
+                      : p.ink,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -636,19 +858,123 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
   }
 
   Widget _buildQuizTab(AppPalette p) {
+    if (_quizFinished) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: p.goldBorder, width: 1.4),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.workspace_premium_rounded, size: 52, color: p.gold),
+                const SizedBox(height: 10),
+                Text(
+                  _quizScore >= 16
+                      ? 'رائع! مستواك متقن القبطي ☦'
+                      : (_quizScore >= 10
+                          ? 'ممتاز! أنت في مستوى قارئ قداس ✨'
+                          : 'بداية جميلة — كرّر التدريب على الحروف والكلمات'),
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.amiri(
+                    fontSize: 23,
+                    fontWeight: FontWeight.bold,
+                    color: p.ink,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '$_quizScore / $_quizTotalQuestions',
+                  style: GoogleFonts.roboto(
+                    fontSize: 42,
+                    fontWeight: FontWeight.w800,
+                    color: p.accent,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'أعلى نتيجة مسجّلة: $_bestQuizScore / $_quizTotalQuestions',
+                  style: GoogleFonts.cairo(fontSize: 12.5, color: p.inkSecondary),
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _quizIdx = 0;
+                      _quizScore = 0;
+                      _selectedOptionIdx = null;
+                      _quizFinished = false;
+                    });
+                  },
+                  icon: const Icon(Icons.replay_rounded),
+                  label: Text(
+                    'إعادة الاختبار (٢٠ سؤال)',
+                    style: GoogleFonts.cairo(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final isLetterQ = _quizIdx % 3 == 2; // Mixes Word-Meaning & Letter-Sound questions!
     final cards = CopticAcademyView.flashcards;
-    final current = cards[_quizIdx % cards.length];
-    final options = <CopticFlashcardItem>[
-      current,
-      cards[(_quizIdx + 3) % cards.length],
-      cards[(_quizIdx + 7) % cards.length],
-      cards[(_quizIdx + 11) % cards.length],
-    ];
-    final shift = _quizIdx % 4;
-    final rotated = [
-      ...options.sublist(shift),
-      ...options.sublist(0, shift),
-    ];
+    final letters = CopticAcademyView.alphabet;
+
+    final String promptTitle;
+    final String copticDisplay;
+    final String subtitleDisplay;
+    final List<({String label, bool isCorrect})> rotated;
+
+    if (isLetterQ) {
+      final lIdx = (_quizIdx * 3) % letters.length;
+      final curL = letters[lIdx];
+      promptTitle = 'ما هو اسم ونطق الحرف القبطي التالي؟';
+      copticDisplay = curL.symbol;
+      subtitleDisplay = 'مثال: ${curL.exampleCoptic} (${curL.exampleMeaning})';
+      final rawOpts = [
+        (label: '${curL.name} (${curL.sound})', isCorrect: true),
+        (
+          label:
+              '${letters[(lIdx + 5) % letters.length].name} (${letters[(lIdx + 5) % letters.length].sound})',
+          isCorrect: false,
+        ),
+        (
+          label:
+              '${letters[(lIdx + 11) % letters.length].name} (${letters[(lIdx + 11) % letters.length].sound})',
+          isCorrect: false,
+        ),
+        (
+          label:
+              '${letters[(lIdx + 17) % letters.length].name} (${letters[(lIdx + 17) % letters.length].sound})',
+          isCorrect: false,
+        ),
+      ];
+      final shift = _quizIdx % 4;
+      rotated = [...rawOpts.sublist(shift), ...rawOpts.sublist(0, shift)];
+    } else {
+      final wIdx = (_quizIdx * 3) % cards.length;
+      final current = cards[wIdx];
+      promptTitle = 'ما هو معنى الكلمة القبطية الكنسية التالية؟';
+      copticDisplay = current.coptic;
+      subtitleDisplay = '(${current.arabized})';
+      final rawOpts = [
+        (label: current.meaning, isCorrect: true),
+        (label: cards[(wIdx + 5) % cards.length].meaning, isCorrect: false),
+        (label: cards[(wIdx + 13) % cards.length].meaning, isCorrect: false),
+        (label: cards[(wIdx + 23) % cards.length].meaning, isCorrect: false),
+      ];
+      final shift = _quizIdx % 4;
+      rotated = [...rawOpts.sublist(shift), ...rawOpts.sublist(0, shift)];
+    }
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -657,7 +983,7 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'السؤال ${_quizIdx + 1}',
+              'السؤال ${_quizIdx + 1} من $_quizTotalQuestions',
               style: GoogleFonts.cairo(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
@@ -672,7 +998,7 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
                 border: Border.all(color: p.goldBorder),
               ),
               child: Text(
-                'النتيجة: $_quizScore',
+                'النتيجة: $_quizScore / $_quizTotalQuestions',
                 style: GoogleFonts.cairo(
                   fontSize: 12.5,
                   fontWeight: FontWeight.bold,
@@ -693,12 +1019,12 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
           child: Column(
             children: [
               Text(
-                'ما هو معنى الكلمة القبطية الكنسية التالية؟',
+                promptTitle,
                 style: GoogleFonts.cairo(fontSize: 13, color: p.inkSecondary),
               ),
               const SizedBox(height: 10),
               Text(
-                current.coptic,
+                copticDisplay,
                 style: TextStyle(
                   fontFamily: 'Coptic',
                   fontSize: 28,
@@ -708,9 +1034,9 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
               ),
               const SizedBox(height: 4),
               Text(
-                '(${current.arabized})',
+                subtitleDisplay,
                 style: GoogleFonts.cairo(
-                  fontSize: 17,
+                  fontSize: 16,
                   fontWeight: FontWeight.bold,
                   color: p.crimson,
                 ),
@@ -721,7 +1047,7 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
         const SizedBox(height: 14),
         ...List.generate(rotated.length, (i) {
           final opt = rotated[i];
-          final isCorrect = opt.coptic == current.coptic;
+          final isCorrect = opt.isCorrect;
           final isPicked = _selectedOptionIdx == i;
           Color borderCol = p.border;
           Color bgCol = p.surface;
@@ -757,12 +1083,14 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      opt.meaning,
-                      style: GoogleFonts.cairo(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.bold,
-                        color: p.ink,
+                    Expanded(
+                      child: Text(
+                        opt.label,
+                        style: GoogleFonts.cairo(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.bold,
+                          color: p.ink,
+                        ),
                       ),
                     ),
                     if (_selectedOptionIdx != null && isCorrect)
@@ -777,14 +1105,30 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
           ElevatedButton.icon(
             onPressed: () {
               HapticFeedback.selectionClick();
-              setState(() {
-                _quizIdx++;
-                _selectedOptionIdx = null;
-              });
+              if (_quizIdx + 1 >= _quizTotalQuestions) {
+                setState(() {
+                  _quizFinished = true;
+                  if (_quizScore > _bestQuizScore) {
+                    _bestQuizScore = _quizScore;
+                  }
+                });
+                _saveProgress();
+              } else {
+                setState(() {
+                  _quizIdx++;
+                  _selectedOptionIdx = null;
+                });
+              }
             },
-            icon: const Icon(Icons.navigate_next_rounded),
+            icon: Icon(
+              _quizIdx + 1 >= _quizTotalQuestions
+                  ? Icons.emoji_events_rounded
+                  : Icons.navigate_next_rounded,
+            ),
             label: Text(
-              'السؤال التالي',
+              _quizIdx + 1 >= _quizTotalQuestions
+                  ? 'عرض نتيجتي النهائية'
+                  : 'السؤال التالي',
               style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 14),
             ),
           ),

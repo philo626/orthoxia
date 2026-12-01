@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../core/constants/app_colors.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/services/speech_pronunciation_service.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../providers/spiritual_tracker_provider.dart';
 
 class CopticPrayerRopeView extends StatefulWidget {
   const CopticPrayerRopeView({super.key});
@@ -17,11 +20,20 @@ class CopticPrayerRopeView extends StatefulWidget {
 
 class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
     with SingleTickerProviderStateMixin {
+  static const String _kTodayIsoKey = 'prayer_rope_today_iso_v1';
+  static const String _kTodayRoundsKey = 'prayer_rope_today_rounds_v1';
+  static const String _kTodayMetaniasKey = 'prayer_rope_today_metanias_v1';
+  static const String _kTotalRoundsKey = 'prayer_rope_total_rounds_v1';
+  static const String _kTotalMetaniasKey = 'prayer_rope_total_metanias_v1';
+
   int _totalBeads = 41; // 41 (Coptic Kyrie Eleison count) or 33 (Years of Christ)
   int _currentBead = 0;
-  int _completedRopes = 0;
-  int _metaniaCount = 0;
+  int _todayRounds = 0;
+  int _totalRounds = 0;
+  int _todayMetanias = 0;
+  int _totalMetanias = 0;
   int _selectedPrayerIdx = 0;
+  bool _eyesClosedMode = false;
 
   late final AnimationController _pulseCtrl = AnimationController(
     vsync: this,
@@ -39,7 +51,7 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
     },
     {
       'title': 'كيرياليسون (٤١ مرة)',
-      'coptic': 'Ⲕⲩⲣⲓⲉ ⲉ̀ⲗⲉⲏ̀ⲥⲟⲛ (overline{ⲙⲁ})',
+      'coptic': 'Ⲕⲩⲣⲓⲉ ⲉ̀ⲗⲉⲏ̀ⲥⲟⲛ (ⲙ̅ⲁ̅)',
       'arabized': 'كيرياليسون • يا رب ارحم',
       'arabic': 'يا رب ارحم (٤١ حبة على مثال الـ ٣٩ جلدة والحربة وإكليل الشوك).',
     },
@@ -52,38 +64,206 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _loadStats();
+  }
+
+  String _todayIso() {
+    final now = DateTime.now();
+    return '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+  }
+
+  Future<void> _loadStats() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final savedDate = prefs.getString(_kTodayIsoKey) ?? '';
+      final today = _todayIso();
+      final sameDay = savedDate == today;
+      if (!mounted) return;
+      setState(() {
+        _todayRounds = sameDay ? (prefs.getInt(_kTodayRoundsKey) ?? 0) : 0;
+        _todayMetanias = sameDay ? (prefs.getInt(_kTodayMetaniasKey) ?? 0) : 0;
+        _totalRounds = prefs.getInt(_kTotalRoundsKey) ?? 0;
+        _totalMetanias = prefs.getInt(_kTotalMetaniasKey) ?? 0;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveStats() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kTodayIsoKey, _todayIso());
+      await prefs.setInt(_kTodayRoundsKey, _todayRounds);
+      await prefs.setInt(_kTodayMetaniasKey, _todayMetanias);
+      await prefs.setInt(_kTotalRoundsKey, _totalRounds);
+      await prefs.setInt(_kTotalMetaniasKey, _totalMetanias);
+    } catch (_) {}
+  }
+
+  @override
   void dispose() {
+    SpeechPronunciationService().stop();
     _pulseCtrl.dispose();
     super.dispose();
   }
 
+  Future<void> _celebrateRoundComplete() async {
+    HapticFeedback.heavyImpact();
+    await Future.delayed(const Duration(milliseconds: 110));
+    HapticFeedback.heavyImpact();
+    await Future.delayed(const Duration(milliseconds: 110));
+    HapticFeedback.heavyImpact();
+  }
+
   void _advanceBead() {
-    HapticFeedback.mediumImpact();
-    setState(() {
-      if (_currentBead + 1 >= _totalBeads) {
+    final nextBead = _currentBead + 1;
+    if (nextBead >= _totalBeads) {
+      setState(() {
         _currentBead = 0;
-        _completedRopes++;
+        _todayRounds++;
+        _totalRounds++;
+      });
+      _saveStats();
+      _celebrateRoundComplete();
+      try {
+        context.read<SpiritualTrackerProvider>().addPersonalPrayerMinutes(2);
+      } catch (_) {}
+      if (mounted && !_eyesClosedMode) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+            content: Text(
+              'أتممت دورة $_totalBeads صلاة — الرب يقبل صلاتك ☦',
+              style: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.w600),
+            ),
+          ),
+        );
+      }
+    } else {
+      if (nextBead % 10 == 0) {
         HapticFeedback.heavyImpact();
       } else {
-        _currentBead++;
+        HapticFeedback.lightImpact();
       }
+      setState(() => _currentBead = nextBead);
+    }
+  }
+
+  void _recordMetania() {
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _todayMetanias++;
+      _totalMetanias++;
     });
+    _saveStats();
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final prayer = _prayers[_selectedPrayerIdx];
 
+    // Eyes-closed contemplative full-canvas counting mode (dark calm surface + tactile pulses)
+    if (_eyesClosedMode) {
+      return Scaffold(
+        backgroundColor: Colors.black,
+        body: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _advanceBead,
+          child: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _eyesClosedMode = false);
+                        },
+                        icon: Icon(Icons.visibility_rounded,
+                            size: 18, color: p.gold.withValues(alpha: 0.8)),
+                        label: Text(
+                          'رجوع للوضع العادي',
+                          style: GoogleFonts.cairo(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                            color: p.gold.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        'دورات اليوم: $_todayRounds • مطانيات: $_todayMetanias',
+                        style: GoogleFonts.cairo(
+                          fontSize: 11.5,
+                          color: Colors.white38,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CopticCross(size: 52, color: p.gold.withValues(alpha: 0.45)),
+                        const SizedBox(height: 22),
+                        Text(
+                          '${_currentBead + 1} / $_totalBeads',
+                          style: GoogleFonts.roboto(
+                            fontSize: 52,
+                            fontWeight: FontWeight.w300,
+                            color: p.gold.withValues(alpha: 0.65),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          child: Text(
+                            prayer['arabic']!,
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.amiri(
+                              fontSize: 21,
+                              color: Colors.white54,
+                              height: 1.6,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 28),
+                        Text(
+                          'وضع العين المغمضة — المس أي مكان في الشاشة للتسبيح\nنبضة خفيفة لكل صلاة، وثلاث نبضات قوية عند تمام $_totalBeads',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.cairo(
+                            fontSize: 11.5,
+                            color: Colors.white30,
+                            height: 1.6,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
-      backgroundColor: AppColors.deepNavy,
+      backgroundColor: p.canvas,
       body: SafeArea(
         child: Column(
           children: [
             // Top Header
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   // Toggle 41 vs 33 beads
                   GestureDetector(
@@ -95,37 +275,91 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
                       });
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: AppColors.cardNavy,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: AppColors.primaryGold.withValues(alpha: 0.45),
-                        ),
+                        color: p.surfaceElevated,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: p.goldBorder),
                       ),
                       child: Text(
                         '$_totalBeads حبة',
                         style: GoogleFonts.cairo(
-                          fontSize: 12,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.bold,
-                          color: AppColors.primaryGoldLight,
+                          color: p.accent,
                         ),
                       ),
                     ),
                   ),
-                  Text(
-                    'صلاة يسوع والمطانيات',
-                    style: GoogleFonts.cairo(
-                      fontSize: 17.5,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textLight,
+                  const SizedBox(width: 6),
+                  // Eyes-closed contemplative mode button
+                  GestureDetector(
+                    onTap: () {
+                      HapticFeedback.mediumImpact();
+                      setState(() => _eyesClosedMode = true);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: p.goldSoft,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: p.goldBorder),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.visibility_off_rounded, size: 14, color: p.gold),
+                          const SizedBox(width: 4),
+                          Text(
+                            'العين المغمضة',
+                            style: GoogleFonts.cairo(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: p.ink,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
+                  const Spacer(),
+                  Text(
+                    'صلاة يسوع',
+                    style: GoogleFonts.amiri(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: p.ink,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   LuxeCircleButton(
                     icon: Icons.chevron_right_rounded,
                     onTap: () => Navigator.pop(context),
                   ),
                 ],
+              ),
+            ),
+
+            // Persistent Daily & Total Spiritual Stats Ribbon
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 2, 18, 6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.border),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _statPill(p, 'دورات اليوم', '$_todayRounds'),
+                    Container(width: 1, height: 18, color: p.border),
+                    _statPill(p, 'مطانيات اليوم', '$_todayMetanias'),
+                    Container(width: 1, height: 18, color: p.border),
+                    _statPill(p, 'الإجمالي', '$_totalRounds دورة • $_totalMetanias م'),
+                  ],
+                ),
               ),
             ),
 
@@ -136,7 +370,7 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 itemCount: _prayers.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
                 itemBuilder: (context, idx) {
                   final sel = idx == _selectedPrayerIdx;
                   return ChoiceChip(
@@ -145,16 +379,14 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
                       style: GoogleFonts.cairo(
                         fontSize: 11.5,
                         fontWeight: FontWeight.bold,
-                        color: sel ? Colors.black : AppColors.textLight,
+                        color: sel ? p.onAccent : p.ink,
                       ),
                     ),
                     selected: sel,
-                    selectedColor: AppColors.primaryGold,
-                    backgroundColor: AppColors.cardNavy,
+                    selectedColor: p.accent,
+                    backgroundColor: p.surfaceElevated,
                     side: BorderSide(
-                      color: sel
-                          ? AppColors.primaryGold
-                          : Colors.white.withValues(alpha: 0.08),
+                      color: sel ? p.accent : p.border,
                     ),
                     onSelected: (_) {
                       HapticFeedback.selectionClick();
@@ -173,43 +405,48 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
                 child: Center(
                   child: AnimatedBuilder(
                     animation: _pulseCtrl,
-                    builder: (_, __) {
+                    builder: (_, _) {
                       return SizedBox(
-                        width: 300,
-                        height: 300,
+                        width: 280,
+                        height: 280,
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
                             CustomPaint(
-                              size: const Size(300, 300),
+                              size: const Size(280, 280),
                               painter: _PrayerRopePainter(
                                 totalBeads: _totalBeads,
                                 currentBead: _currentBead,
                                 phase: _pulseCtrl.value,
+                                palette: p,
                               ),
                             ),
                             // Center Counter & Coptic Cross
                             Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const CopticCross(size: 46, glow: 0.8),
-                                const SizedBox(height: 8),
+                                CopticCross(
+                                  size: 42,
+                                  color: p.gold,
+                                  glow: p.isDark ? 0.7 : 0.2,
+                                ),
+                                const SizedBox(height: 6),
                                 Text(
                                   '${_currentBead + 1} / $_totalBeads',
                                   style: GoogleFonts.roboto(
-                                    fontSize: 28,
+                                    fontSize: 27,
                                     fontWeight: FontWeight.bold,
-                                    color: AppColors.primaryGoldLight,
+                                    color: p.ink,
                                   ),
                                 ),
                                 Text(
                                   'اضغط في أي مكان للتسبيح',
                                   style: GoogleFonts.cairo(
                                     fontSize: 11.5,
-                                    color: AppColors.textMuted,
+                                    color: p.inkMuted,
                                   ),
                                 ),
-                                if (_completedRopes > 0) ...[
+                                if (_todayRounds > 0) ...[
                                   const SizedBox(height: 4),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
@@ -217,15 +454,16 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
                                       vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: AppColors.primaryGold.withValues(alpha: 0.18),
+                                      color: p.goldSoft,
                                       borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(color: p.goldBorder),
                                     ),
                                     child: Text(
-                                      'أكملت $_completedRopes دورة صلاة يسوع ☦',
+                                      'أكملت $_todayRounds دورة اليوم ☦',
                                       style: GoogleFonts.cairo(
                                         fontSize: 11,
                                         fontWeight: FontWeight.bold,
-                                        color: AppColors.primaryGoldLight,
+                                        color: p.accent,
                                       ),
                                     ),
                                   ),
@@ -241,20 +479,18 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
               ),
             ),
 
-            // Trilingual Jesus Prayer Card
+            // Trilingual Jesus Prayer Card (adapts to Dark & Light Parchment!)
             Container(
               margin: const EdgeInsets.symmetric(horizontal: 18),
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                gradient: AppColors.obsidianCard,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: AppColors.primaryGold.withValues(alpha: 0.4),
-                ),
+                color: p.surfaceElevated,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: p.goldBorder),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.5),
-                    blurRadius: 18,
+                    color: Colors.black.withValues(alpha: p.isDark ? 0.42 : 0.08),
+                    blurRadius: 16,
                   ),
                 ],
               ),
@@ -264,29 +500,30 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
                     prayer['coptic']!,
                     textAlign: TextAlign.center,
                     textDirection: TextDirection.ltr,
-                    style: GoogleFonts.cairo(
-                      fontSize: 14.5,
+                    style: TextStyle(
+                      fontFamily: 'Coptic',
+                      fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.primaryGoldLight,
+                      color: p.gold,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 5),
                   Text(
                     prayer['arabized']!,
                     textAlign: TextAlign.center,
                     style: GoogleFonts.cairo(
-                      fontSize: 12.5,
-                      color: AppColors.textArabized,
+                      fontSize: 12,
+                      color: p.inkSecondary,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 5),
                   Text(
                     prayer['arabic']!,
                     textAlign: TextAlign.center,
                     style: GoogleFonts.amiri(
-                      fontSize: 18,
+                      fontSize: 17.5,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.textLight,
+                      color: p.ink,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -294,51 +531,48 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
                     textToSpeak: '${prayer['arabized']}. ${prayer['arabic']}',
                     label: prayer['title']!,
                     playText: 'استمع لنطق الصلاة السهمية',
-                    stopText: 'إيقاف الصوت ⏹️',
+                    stopText: 'إيقاف الصوت',
                     compact: true,
                   ),
                 ],
               ),
-            ).animate(key: ValueKey(_selectedPrayerIdx)).fadeIn(duration: 280.ms),
+            ).animate(key: ValueKey(_selectedPrayerIdx)).fadeIn(duration: 260.ms),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
 
-            // Bottom Row: Metanias Counter + Reset
+            // Bottom Row: Metanias Counter + Reset Current Bead
             Padding(
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
               child: Row(
                 children: [
                   Expanded(
                     child: PressScale(
-                      onTap: () {
-                        HapticFeedback.mediumImpact();
-                        setState(() => _metaniaCount++);
-                      },
+                      onTap: _recordMetania,
                       child: Container(
-                        height: 52,
+                        height: 50,
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         decoration: BoxDecoration(
-                          gradient: AppColors.champagne,
-                          borderRadius: BorderRadius.circular(26),
+                          color: p.accent,
+                          borderRadius: BorderRadius.circular(24),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.primaryGold.withValues(alpha: 0.3),
-                              blurRadius: 14,
+                              color: p.accent.withValues(alpha: 0.28),
+                              blurRadius: 12,
                             ),
                           ],
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.self_improvement_rounded,
-                                color: Colors.black, size: 22),
+                            Icon(Icons.self_improvement_rounded,
+                                color: p.onAccent, size: 22),
                             const SizedBox(width: 8),
                             Text(
-                              'تسجيل مطانية ($_metaniaCount)',
+                              'تسجيل مطانية ($_todayMetanias)',
                               style: GoogleFonts.cairo(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.black,
+                                color: p.onAccent,
                               ),
                             ),
                           ],
@@ -349,13 +583,11 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
                   const SizedBox(width: 10),
                   LuxeCircleButton(
                     icon: Icons.refresh_rounded,
-                    size: 50,
+                    size: 48,
+                    tooltip: 'تصفير الدورة الحالية',
                     onTap: () {
                       HapticFeedback.lightImpact();
-                      setState(() {
-                        _currentBead = 0;
-                        _metaniaCount = 0;
-                      });
+                      setState(() => _currentBead = 0);
                     },
                   ),
                 ],
@@ -366,17 +598,39 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
       ),
     );
   }
+
+  Widget _statPill(AppPalette p, String label, String value) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.cairo(fontSize: 10, color: p.inkMuted),
+        ),
+        Text(
+          value,
+          style: GoogleFonts.cairo(
+            fontSize: 11.5,
+            fontWeight: FontWeight.bold,
+            color: p.accent,
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _PrayerRopePainter extends CustomPainter {
   final int totalBeads;
   final int currentBead;
   final double phase;
+  final AppPalette palette;
 
   _PrayerRopePainter({
     required this.totalBeads,
     required this.currentBead,
     required this.phase,
+    required this.palette,
   });
 
   @override
@@ -391,7 +645,7 @@ class _PrayerRopePainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.0
-        ..color = AppColors.primaryGold.withValues(alpha: 0.25),
+        ..color = palette.gold.withValues(alpha: 0.28),
     );
 
     for (int i = 0; i < totalBeads; i++) {
@@ -411,16 +665,20 @@ class _PrayerRopePainter extends CustomPainter {
           pos,
           glowR,
           Paint()
-            ..color = AppColors.primaryGold.withValues(alpha: 0.45)
+            ..color = palette.gold.withValues(alpha: 0.45)
             ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
         );
       }
 
+      final unpassedColors = palette.isDark
+          ? const [Color(0xFF3A3630), Color(0xFF1B1916)]
+          : const [Color(0xFFD6CBB8), Color(0xFFB3A58F)];
+
       final beadPaint = Paint()
         ..shader = RadialGradient(
           colors: isPassed
-              ? [const Color(0xFFFFF2D6), AppColors.primaryGold, AppColors.primaryGoldDark]
-              : [const Color(0xFF3A3630), const Color(0xFF1B1916)],
+              ? [const Color(0xFFFFF2D6), palette.gold, palette.accent]
+              : unpassedColors,
         ).createShader(Rect.fromCircle(center: pos, radius: beadRadius));
 
       canvas.drawCircle(pos, beadRadius, beadPaint);
@@ -431,8 +689,8 @@ class _PrayerRopePainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.0
           ..color = isPassed
-              ? AppColors.primaryGoldLight
-              : Colors.white.withValues(alpha: 0.15),
+              ? palette.gold
+              : palette.border,
       );
     }
   }
@@ -441,5 +699,6 @@ class _PrayerRopePainter extends CustomPainter {
   bool shouldRepaint(covariant _PrayerRopePainter old) =>
       old.currentBead != currentBead ||
       old.totalBeads != totalBeads ||
-      old.phase != phase;
+      old.phase != phase ||
+      old.palette.isDark != palette.isDark;
 }

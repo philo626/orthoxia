@@ -6,6 +6,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../core/widgets/sacred_section_banner.dart';
 import '../../providers/trivia_provider.dart';
+import 'daily_five_trivia_view.dart';
 import 'online_trivia_arena_view.dart';
 
 class TriviaGameView extends StatelessWidget {
@@ -200,6 +201,79 @@ class TriviaGameView extends StatelessWidget {
                 ),
 
                 const SizedBox(height: 12),
+
+                // 1a. OFFLINE-READY DAILY 5-QUESTION DETERMINISTIC CHALLENGE
+                PressScale(
+                  scale: 0.985,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    Navigator.push(
+                      context,
+                      luxeRoute(const DailyFiveTriviaView()),
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF2B2111), Color(0xFF17131A)],
+                        begin: Alignment.centerRight,
+                        end: Alignment.centerLeft,
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: AppColors.primaryGold.withValues(alpha: 0.6),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryGold.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.bolt_rounded,
+                            color: AppColors.primaryGold,
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'تحدي النهاردة (٥ أسئلة يومية) 🔥',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primaryGoldLight,
+                                ),
+                              ),
+                              Text(
+                                'نفس الـ ٥ أسئلة لكل أصحابك اليوم (حتى بدون نت) + بطاقة مشاركة',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 11,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_left_rounded,
+                          color: AppColors.primaryGold,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 10),
 
                 // 1b. FREE LIVE ONLINE MULTIPLAYER WITH FRIENDS + DAILY LEADERBOARD BANNER
                 Row(

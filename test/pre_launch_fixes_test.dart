@@ -7,12 +7,19 @@ import 'package:orthodox_app/core/services/coptic_calendar_service.dart';
 import 'package:orthodox_app/core/services/coptic_fast_service.dart';
 import 'package:orthodox_app/core/services/fcm_push_service.dart';
 import 'package:orthodox_app/core/services/firebase_service.dart';
+import 'package:orthodox_app/core/services/infinite_trivia_engine.dart';
+import 'package:orthodox_app/core/services/notification_service.dart';
+import 'package:orthodox_app/core/services/offline_audio_cache_service.dart';
 import 'package:orthodox_app/core/services/patron_saint_service.dart';
+import 'package:orthodox_app/core/services/reading_state_service.dart';
 import 'package:orthodox_app/core/services/response_learning_service.dart';
 import 'package:orthodox_app/core/services/storage_service.dart';
+import 'package:orthodox_app/views/bible/bible_reading_plans_view.dart';
+import 'package:orthodox_app/views/community/daily_five_trivia_view.dart';
 import 'package:orthodox_app/views/coptic_academy/coptic_academy_view.dart';
 import 'package:orthodox_app/views/home/spiritual_prescription_view.dart';
 import 'package:orthodox_app/views/icons/christ_icons_gallery_view.dart';
+import 'package:orthodox_app/views/prayer_rope/coptic_prayer_rope_view.dart';
 import 'package:orthodox_app/views/synaxarium/coptic_birthday_saints_view.dart';
 import 'package:orthodox_app/views/treasures/sermons_library_view.dart';
 import 'package:orthodox_app/providers/audio_provider.dart';
@@ -445,6 +452,155 @@ void main() {
       ]) {
         expect(File(path).readAsStringSync().contains('المسبحة'), isFalse);
       }
+    });
+
+    test('v1.1.0 Bible diacritic-free search, verse highlights/notes, offline audio favorites, sleep timer, A-B loop, family birthdays & feast parsing', () async {
+      SharedPreferences.setMockInitialValues({});
+      await StorageService().init();
+
+      // 1. Arabic normalization & diacritic-free Bible search
+      expect(
+        BibleProvider.normalizeArabic('اَلرَّبُّ رَاعِيَّ فَلاَ يُعْوِزُنِي شَيْءٌ'),
+        'الرب راعي فلا يعوزني شيء',
+      );
+      expect(BibleProvider.normalizeArabic('إِنجِيلُ مَتَّى'), 'انجيل متي');
+
+      final bibleProv = BibleProvider();
+      await bibleProv.loadBible();
+      expect(bibleProv.allBooks.length, 73);
+      bibleProv.setTestament('العهد الجديد');
+      bibleProv.searchVerses('الله محبة');
+      expect(bibleProv.searchResults.isNotEmpty, isTrue);
+
+      // 2. ReadingStateService 4-color highlights & personal reflections
+      final rs = ReadingStateService();
+      await rs.ensureLoaded();
+      await rs.setVerseHighlight('jn', 3, 16, 'gold');
+      expect(rs.getVerseHighlight('jn', 3, 16), 'gold');
+      await rs.setVerseHighlight('jn', 3, 16, null);
+      expect(rs.getVerseHighlight('jn', 3, 16), isNull);
+      await rs.saveVerseNote(
+        VerseNote(
+          bookAbbrev: 'jn',
+          bookName: 'يوحنا',
+          chapter: 3,
+          verse: 16,
+          verseText: 'لأنه هكذا أحب الله العالم',
+          note: 'محبة ربنا لا حدود لها',
+          updatedAt: DateTime(2026, 12, 1),
+        ),
+      );
+      expect(rs.getVerseNote('jn', 3, 16)?.note, 'محبة ربنا لا حدود لها');
+      expect(rs.allNotes.any((n) => n.key == 'jn_3_16'), isTrue);
+
+      // 3. Offline audio favorites + A-B loop & Sleep timer state
+      final audioCache = OfflineAudioCacheService();
+      audioCache.resetForTest();
+      await audioCache.ensureInitialized();
+      expect(audioCache.isFavorite('hymn_test_1'), isFalse);
+      await audioCache.toggleFavorite('hymn_test_1');
+      expect(audioCache.isFavorite('hymn_test_1'), isTrue);
+
+      final audioProv = AudioProvider();
+      audioProv.setLoopPointA(const Duration(seconds: 10));
+      audioProv.setLoopPointB(const Duration(seconds: 25));
+      expect(audioProv.hasABLoop, isTrue);
+      expect(audioProv.loopPointA, const Duration(seconds: 10));
+      expect(audioProv.loopPointB, const Duration(seconds: 25));
+      audioProv.clearABLoop();
+      expect(audioProv.hasABLoop, isFalse);
+
+      audioProv.setSleepTimer(const Duration(minutes: 15));
+      expect(audioProv.sleepTimerRemaining, const Duration(minutes: 15));
+      audioProv.setSleepTimer(null);
+      expect(audioProv.sleepTimerRemaining, isNull);
+
+      // 4. Family & Friends birthdays persistence
+      final storage = StorageService();
+      await storage.saveFamilyBirthdays([
+        {'name': 'ماما', 'iso': '1970-05-12'},
+        {'name': 'مينا', 'iso': '2001-01-07'},
+      ]);
+      final savedFam = storage.getSavedFamilyBirthdays();
+      expect(savedFam.length, 2);
+      expect(savedFam.first['name'], 'ماما');
+
+      // 5. Patron saint feast date parser
+      final p1 = NotificationService.parseCopticFeastDayMonth('١٥ هاتور');
+      expect(p1?.month, 3);
+      expect(p1?.day, 15);
+      final p2 = NotificationService.parseCopticFeastDayMonth('29 برمهات');
+      expect(p2?.month, 7);
+      expect(p2?.day, 29);
+      final p3 = NotificationService.parseCopticFeastDayMonth('٢١ بابه');
+      expect(p3?.month, 2);
+      expect(p3?.day, 21);
+
+      // 6. Deterministic daily 5-question Trivia match
+      final engine = InfiniteTriviaEngine();
+      await engine.ensureLoaded();
+      final seed = DailyFiveTriviaView.seedForDate(DateTime(2026, 12, 1));
+      final m1 = engine.generateSeededMatch(seed: seed, count: 5);
+      final m2 = engine.generateSeededMatch(seed: seed, count: 5);
+      expect(m1.length, 5);
+      expect(m1.map((q) => q.question).toList(), m2.map((q) => q.question).toList());
+
+      // 7. Zero literal `overline{` glitch in Jesus Prayer
+      expect(
+        File('lib/views/prayer_rope/coptic_prayer_rope_view.dart')
+            .readAsStringSync()
+            .contains('overline{'),
+        isFalse,
+      );
+    });
+
+    testWidgets('v1.1.0 BibleReadingPlansView & CopticPrayerRopeView eyes-closed mode render cleanly', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.runAsync(() => StorageService().init());
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => ThemeProvider()),
+            ChangeNotifierProvider(create: (_) => BibleProvider()),
+            ChangeNotifierProvider(create: (_) => SpiritualTrackerProvider()),
+          ],
+          child: const MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: BibleReadingPlansView(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('خطط قراءة الكتاب المقدس'), findsOneWidget);
+      expect(find.textContaining('العهد الجديد في ٩٠ يوماً'), findsAtLeastNWidgets(1));
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => ThemeProvider()),
+            ChangeNotifierProvider(create: (_) => SpiritualTrackerProvider()),
+          ],
+          child: const MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: CopticPrayerRopeView(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('العين المغمضة'), findsOneWidget);
+      await tester.tap(find.text('العين المغمضة'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('رجوع للوضع العادي'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 350));
     });
   });
 }

@@ -52,8 +52,22 @@ class BibleProvider extends ChangeNotifier {
     if (_searchQuery.trim().isEmpty) {
       return list;
     }
-    final q = _searchQuery.trim().toLowerCase();
-    return list.where((b) => b.name.toLowerCase().contains(q)).toList();
+    final q = normalizeArabic(_searchQuery.trim());
+    return list.where((b) => normalizeArabic(b.name).contains(q)).toList();
+  }
+
+  static final RegExp _tashkeelRegex = RegExp(r'[\u064B-\u065F\u0670\u0640]');
+
+  /// Strips Arabic diacritics (تشكيل) and normalizes Alef/Ta-Marbuta/Ya for instant search.
+  static String normalizeArabic(String input) {
+    return input
+        .replaceAll(_tashkeelRegex, '')
+        .replaceAll('أ', 'ا')
+        .replaceAll('إ', 'ا')
+        .replaceAll('آ', 'ا')
+        .replaceAll('ة', 'ه')
+        .replaceAll('ى', 'ي')
+        .toLowerCase();
   }
 
   Future<void> loadBible() async {
@@ -62,7 +76,11 @@ class BibleProvider extends ChangeNotifier {
     _safeNotify();
 
     try {
-      final jsonString = await rootBundle.loadString('assets/data/bible.json');
+      final bd = await rootBundle.load('assets/data/bible.json');
+      final jsonString = utf8.decode(
+        bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes),
+        allowMalformed: true,
+      );
       if (_disposed) return;
       final List<dynamic> data = json.decode(jsonString);
       
@@ -89,6 +107,10 @@ class BibleProvider extends ChangeNotifier {
 
   void setTestament(String testament) {
     _selectedTestament = testament;
+    if (_searchQuery.trim().length >= 2) {
+      searchVerses(_searchQuery);
+      return;
+    }
     notifyListeners();
   }
 
@@ -138,16 +160,20 @@ class BibleProvider extends ChangeNotifier {
       return;
     }
 
-    final q = query.trim().toLowerCase();
+    final q = normalizeArabic(query.trim());
     final results = <BibleSearchResult>[];
 
-    // Search through all books
-    for (final book in _allBooks) {
+    final booksToSearch = _selectedTestament == 'OLD'
+        ? oldTestamentBooks
+        : (_selectedTestament == 'NEW' ? newTestamentBooks : _allBooks);
+
+    // Diacritic-free instant search across all 35,470 vocalized Arabic verses
+    for (final book in booksToSearch) {
       for (int chIdx = 0; chIdx < book.chapters.length; chIdx++) {
         final chapter = book.chapters[chIdx];
         for (int vIdx = 0; vIdx < chapter.length; vIdx++) {
           final verse = chapter[vIdx];
-          if (verse.toLowerCase().contains(q)) {
+          if (normalizeArabic(verse).contains(q)) {
             results.add(
               BibleSearchResult(
                 book: book,
@@ -156,7 +182,6 @@ class BibleProvider extends ChangeNotifier {
                 verseText: verse,
               ),
             );
-            // Limit search results to 150 for ultra fast UI rendering
             if (results.length >= 150) break;
           }
         }

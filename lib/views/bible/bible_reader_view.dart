@@ -22,10 +22,26 @@ class BibleReaderView extends StatefulWidget {
 
 class _BibleReaderViewState extends State<BibleReaderView> {
   double _fontSize = 19.5;
+  bool _focusMode = false;
   final ScrollController _scrollController = ScrollController();
   final SpeechPronunciationService _speech = SpeechPronunciationService();
   final BibleReadingProgressService _progress = BibleReadingProgressService();
   final ReadingStateService _readingState = ReadingStateService();
+
+  Color? _highlightBgColor(String? id, AppPalette p) {
+    switch (id) {
+      case 'gold':
+        return const Color(0xFFE8BE55).withValues(alpha: p.isDark ? 0.24 : 0.30);
+      case 'sage':
+        return const Color(0xFF4CAF7D).withValues(alpha: p.isDark ? 0.22 : 0.24);
+      case 'sapphire':
+        return const Color(0xFF4A90E2).withValues(alpha: p.isDark ? 0.22 : 0.22);
+      case 'crimson':
+        return const Color(0xFFD14B5A).withValues(alpha: p.isDark ? 0.22 : 0.20);
+      default:
+        return null;
+    }
+  }
 
   @override
   void initState() {
@@ -70,149 +86,278 @@ class _BibleReaderViewState extends State<BibleReaderView> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) {
-          final isFav = _readingState.isVerseFavorited(book.abbrev, chapter, verseNum);
-          return Container(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
-            decoration: BoxDecoration(
-              color: p.surface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              border: Border(top: BorderSide(color: p.border)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: p.border,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
+      isScrollControlled: true,
+      builder: (ctx) {
+        final existingNote = _readingState.getVerseNote(book.abbrev, chapter, verseNum);
+        final noteCtrl = TextEditingController(text: existingNote?.note ?? '');
+        bool showNoteEditor = existingNote != null;
+        return StatefulBuilder(
+          builder: (ctx, setSheet) {
+            final isFav = _readingState.isVerseFavorited(book.abbrev, chapter, verseNum);
+            final currentHl = _readingState.getVerseHighlight(book.abbrev, chapter, verseNum);
+            final colors = [
+              ('gold', 'ذهبي', const Color(0xFFE8BE55)),
+              ('sage', 'أخضر', const Color(0xFF4CAF7D)),
+              ('sapphire', 'أزرق', const Color(0xFF4A90E2)),
+              ('crimson', 'نبيذي', const Color(0xFFD14B5A)),
+            ];
+            return Padding(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                  border: Border(top: BorderSide(color: p.border)),
                 ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    IconButton(
-                      tooltip: isFav ? 'إزالة من المفضلة' : 'حفظ في المفضلة',
-                      icon: Icon(
-                        isFav ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                        color: p.accent,
-                      ),
-                      onPressed: () async {
-                        HapticFeedback.lightImpact();
-                        await _readingState.toggleFavoriteVerse(
-                          FavoriteVerse(
-                            bookAbbrev: book.abbrev,
-                            bookName: book.name,
-                            chapter: chapter,
-                            verse: verseNum,
-                            text: verseText,
-                            savedAt: DateTime.now(),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: p.border,
+                            borderRadius: BorderRadius.circular(4),
                           ),
-                        );
-                        setSheet(() {});
-                        if (mounted) setState(() {});
-                      },
-                    ),
-                    Expanded(
-                      child: Text(
-                        '${book.name} $chapter : $verseNum',
-                        style: GoogleFonts.amiri(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: p.ink,
                         ),
                       ),
-                    ),
-                    SpeechPlayStopButton(
-                      textToSpeak: '$verseText. ${book.name} إصحاح $chapter آية $verseNum',
-                      label: '${book.name} $chapter:$verseNum',
-                      playText: 'استماع',
-                      stopText: 'إيقاف',
-                      compact: true,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: p.surfaceSubtle,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    verseText,
-                    style: GoogleFonts.amiri(
-                      fontSize: 19,
-                      color: p.ink,
-                      height: 1.7,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        icon: const Icon(Icons.copy_rounded, size: 17),
-                        label: const Text('نسخ الآية'),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          IconButton(
+                            tooltip: isFav ? 'إزالة من المفضلة' : 'حفظ في المفضلة',
+                            icon: Icon(
+                              isFav ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                              color: p.accent,
+                            ),
+                            onPressed: () async {
+                              HapticFeedback.lightImpact();
+                              await _readingState.toggleFavoriteVerse(
+                                FavoriteVerse(
+                                  bookAbbrev: book.abbrev,
+                                  bookName: book.name,
+                                  chapter: chapter,
+                                  verse: verseNum,
+                                  text: verseText,
+                                  savedAt: DateTime.now(),
+                                ),
+                              );
+                              setSheet(() {});
+                              if (mounted) setState(() {});
+                            },
+                          ),
+                          Expanded(
+                            child: Text(
+                              '${book.name} $chapter : $verseNum',
+                              style: GoogleFonts.amiri(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: p.ink,
+                              ),
+                            ),
+                          ),
+                          SpeechPlayStopButton(
+                            textToSpeak: '$verseText. ${book.name} إصحاح $chapter آية $verseNum',
+                            label: '${book.name} $chapter:$verseNum',
+                            playText: 'استماع',
+                            stopText: 'إيقاف',
+                            compact: true,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: _highlightBgColor(currentHl, p) ?? p.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          verseText,
+                          style: GoogleFonts.amiri(
+                            fontSize: 19,
+                            color: p.ink,
+                            height: 1.7,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // 4-Color Verse Highlighter Row
+                      Row(
+                        children: [
+                          Text(
+                            'تظليل:',
+                            style: GoogleFonts.cairo(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: p.inkSecondary,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          for (final c in colors) ...[
+                            GestureDetector(
+                              onTap: () async {
+                                HapticFeedback.selectionClick();
+                                await _readingState.setVerseHighlight(
+                                  book.abbrev,
+                                  chapter,
+                                  verseNum,
+                                  currentHl == c.$1 ? null : c.$1,
+                                );
+                                setSheet(() {});
+                                if (mounted) setState(() {});
+                              },
+                              child: Container(
+                                width: 28,
+                                height: 28,
+                                margin: const EdgeInsets.only(left: 8),
+                                decoration: BoxDecoration(
+                                  color: c.$3,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: currentHl == c.$1 ? p.ink : Colors.transparent,
+                                    width: 2.2,
+                                  ),
+                                ),
+                                child: currentHl == c.$1
+                                    ? const Icon(Icons.check, size: 16, color: Colors.white)
+                                    : null,
+                              ),
+                            ),
+                          ],
+                          const Spacer(),
+                          TextButton.icon(
+                            onPressed: () => setSheet(() => showNoteEditor = !showNoteEditor),
+                            icon: Icon(Icons.edit_note_rounded, size: 18, color: p.accent),
+                            label: Text(
+                              existingNote != null ? 'تعديل تأملي' : 'تأملي الشخصي',
+                              style: GoogleFonts.cairo(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.bold,
+                                color: p.accent,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      if (showNoteEditor) ...[
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: noteCtrl,
+                          maxLines: 3,
+                          style: GoogleFonts.cairo(fontSize: 13, color: p.ink),
+                          decoration: InputDecoration(
+                            hintText: 'اكتب تأملك الشخصي أو رسالتك من هذه الآية...',
+                            hintStyle: GoogleFonts.cairo(fontSize: 12, color: p.inkMuted),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: ElevatedButton.icon(
+                            onPressed: () async {
+                              await _readingState.saveVerseNote(
+                                VerseNote(
+                                  bookAbbrev: book.abbrev,
+                                  bookName: book.name,
+                                  chapter: chapter,
+                                  verse: verseNum,
+                                  verseText: verseText,
+                                  note: noteCtrl.text,
+                                  updatedAt: DateTime.now(),
+                                ),
+                              );
+                              if (!ctx.mounted) return;
+                              Navigator.pop(ctx);
+                              if (mounted) setState(() {});
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    noteCtrl.text.trim().isEmpty
+                                        ? 'تم مسح التأمل'
+                                        : 'تم حفظ تأملك الشخصي على الآية ✓',
+                                    style: GoogleFonts.cairo(fontSize: 12.5),
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.save_outlined, size: 16),
+                            label: Text(
+                              'حفظ التأمل',
+                              style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              icon: const Icon(Icons.copy_rounded, size: 17),
+                              label: const Text('نسخ الآية'),
+                              onPressed: () {
+                                Clipboard.setData(
+                                  ClipboardData(text: '«$verseText» (${book.name} $chapter: $verseNum)'),
+                                );
+                                Navigator.pop(ctx);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('تم نسخ الآية', style: GoogleFonts.cairo())),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              icon: const Icon(Icons.share_rounded, size: 17),
+                              label: const Text('مشاركة'),
+                              onPressed: () {
+                                SharePlus.instance.share(
+                                  ShareParams(text: '«$verseText»\n(${book.name} $chapter: $verseNum)'),
+                                );
+                                Navigator.pop(ctx);
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: p.goldSoft,
+                          side: BorderSide(color: p.goldBorder),
+                        ),
+                        icon: Icon(Icons.photo_camera_back_outlined, size: 18, color: p.accent),
+                        label: Text(
+                          'تصميم الآية كبطاقة مصورة',
+                          style: GoogleFonts.cairo(fontWeight: FontWeight.bold, color: p.ink),
+                        ),
                         onPressed: () {
-                          Clipboard.setData(
-                            ClipboardData(text: '«$verseText» (${book.name} $chapter: $verseNum)'),
-                          );
                           Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('تم نسخ الآية', style: GoogleFonts.cairo())),
+                          BlessingPosterStudioSheet.show(
+                            context,
+                            title: 'آية من الكتاب المقدس',
+                            bodyText: verseText,
+                            reference: '${book.name} $chapter : $verseNum',
                           );
                         },
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        icon: const Icon(Icons.share_rounded, size: 17),
-                        label: const Text('مشاركة'),
-                        onPressed: () {
-                          SharePlus.instance.share(
-                            ShareParams(text: '«$verseText»\n(${book.name} $chapter: $verseNum)'),
-                          );
-                          Navigator.pop(ctx);
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: p.goldSoft,
-                    side: BorderSide(color: p.goldBorder),
+                    ],
                   ),
-                  icon: Icon(Icons.photo_camera_back_outlined, size: 18, color: p.accent),
-                  label: Text(
-                    'تصميم الآية كبطاقة مصورة',
-                    style: GoogleFonts.cairo(fontWeight: FontWeight.bold, color: p.ink),
-                  ),
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    BlessingPosterStudioSheet.show(
-                      context,
-                      title: 'آية من الكتاب المقدس',
-                      bodyText: verseText,
-                      reference: '${book.name} $chapter : $verseNum',
-                    );
-                  },
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -304,6 +449,17 @@ class _BibleReaderViewState extends State<BibleReaderView> {
             },
           ),
           IconButton(
+            tooltip: _focusMode ? 'إظهار القوائم' : 'وضع القراءة الهادئ',
+            icon: Icon(
+              _focusMode ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+              color: _focusMode ? p.accent : p.ink,
+            ),
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              setState(() => _focusMode = !_focusMode);
+            },
+          ),
+          IconButton(
             tooltip: 'حجم الخط',
             icon: Icon(Icons.format_size_rounded, color: p.ink),
             onPressed: () {
@@ -316,7 +472,8 @@ class _BibleReaderViewState extends State<BibleReaderView> {
       ),
       body: Column(
         children: [
-          // Quick Chapter Selector Strip
+          // Quick Chapter Selector Strip (hidden in Focus Mode)
+          if (!_focusMode)
           Container(
             height: 44,
             decoration: BoxDecoration(
@@ -363,7 +520,8 @@ class _BibleReaderViewState extends State<BibleReaderView> {
             ),
           ),
 
-          // Chapter Navigation & Completion Strip
+          // Chapter Navigation & Completion Strip (hidden in Focus Mode)
+          if (!_focusMode)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
@@ -440,71 +598,125 @@ class _BibleReaderViewState extends State<BibleReaderView> {
             ),
           ),
 
-          // Book-Printed Verses List
+          // Book-Printed Verses List with Swipe-to-Turn-Chapter, Highlights & Personal Notes
           Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 36),
-                  itemCount: verses.length,
-                  itemBuilder: (ctx, idx) {
-                    final vNum = idx + 1;
-                    final vText = verses[idx];
-                    final isFav = _readingState.isVerseFavorited(book.abbrev, chapter, vNum);
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragEnd: (details) {
+                final v = details.primaryVelocity ?? 0;
+                if (v.abs() < 350) return;
+                HapticFeedback.selectionClick();
+                _speech.stop();
+                // In RTL Arabic: swipe right -> next chapter, swipe left -> previous chapter
+                if (v > 0) {
+                  bible.nextChapter();
+                } else {
+                  bible.previousChapter();
+                }
+                _saveCurrentLocation();
+                if (_scrollController.hasClients) _scrollController.jumpTo(0);
+              },
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 36),
+                    itemCount: verses.length,
+                    itemBuilder: (ctx, idx) {
+                      final vNum = idx + 1;
+                      final vText = verses[idx];
+                      final isFav = _readingState.isVerseFavorited(book.abbrev, chapter, vNum);
+                      final hlId = _readingState.getVerseHighlight(book.abbrev, chapter, vNum);
+                      final hlColor = _highlightBgColor(hlId, p);
+                      final noteObj = _readingState.getVerseNote(book.abbrev, chapter, vNum);
 
-                    return InkWell(
-                      onTap: () => _onVerseTapped(context, book, chapter, vNum, vText),
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
-                        decoration: isFav
-                            ? BoxDecoration(
-                                color: p.goldSoft.withValues(alpha: 0.55),
-                                borderRadius: BorderRadius.circular(10),
-                              )
-                            : null,
-                        child: RichText(
-                          textDirection: TextDirection.rtl,
-                          text: TextSpan(
+                      return InkWell(
+                        onTap: () => _onVerseTapped(context, book, chapter, vNum, vText),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 3),
+                          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
+                          decoration: (hlColor != null || isFav)
+                              ? BoxDecoration(
+                                  color: hlColor ?? p.goldSoft.withValues(alpha: 0.55),
+                                  borderRadius: BorderRadius.circular(10),
+                                )
+                              : null,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              WidgetSpan(
-                                alignment: PlaceholderAlignment.middle,
-                                child: Container(
-                                  margin: const EdgeInsets.only(left: 8),
-                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                              RichText(
+                                textDirection: TextDirection.rtl,
+                                text: TextSpan(
+                                  children: [
+                                    WidgetSpan(
+                                      alignment: PlaceholderAlignment.middle,
+                                      child: Container(
+                                        margin: const EdgeInsets.only(left: 8),
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: isFav ? p.accent : p.goldSoft,
+                                          borderRadius: BorderRadius.circular(6),
+                                          border: Border.all(
+                                            color: isFav ? p.accent : p.goldBorder,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '$vNum',
+                                          style: GoogleFonts.cairo(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                            color: isFav ? p.onAccent : p.accent,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: vText,
+                                      style: GoogleFonts.amiri(
+                                        fontSize: _fontSize + 2,
+                                        color: p.ink,
+                                        height: 1.85,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (noteObj != null) ...[
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                   decoration: BoxDecoration(
-                                    color: isFav ? p.accent : p.goldSoft,
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color: isFav ? p.accent : p.goldBorder,
-                                    ),
+                                    color: p.surface.withValues(alpha: 0.85),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: p.goldBorder),
                                   ),
-                                  child: Text(
-                                    '$vNum',
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: isFav ? p.onAccent : p.accent,
-                                    ),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(Icons.edit_note_rounded, size: 15, color: p.gold),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          noteObj.note,
+                                          style: GoogleFonts.cairo(
+                                            fontSize: 11.5,
+                                            color: p.inkSecondary,
+                                            height: 1.45,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                              TextSpan(
-                                text: vText,
-                                style: GoogleFonts.amiri(
-                                  fontSize: _fontSize + 2,
-                                  color: p.ink,
-                                  height: 1.85,
-                                ),
-                              ),
+                              ],
                             ],
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

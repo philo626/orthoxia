@@ -1,4 +1,6 @@
 import 'package:flutter/services.dart';
+import 'coptic_calendar_service.dart';
+import 'coptic_fast_service.dart';
 
 class DailyCompanionMoment {
   final String headline;
@@ -109,13 +111,20 @@ class HomeWidgetSyncService {
     return '$streakDays أيام';
   }
 
-  /// Pushes latest spiritual streak + comforting daily text to the native Android Home Widget.
+  /// Pushes latest spiritual streak, Coptic date + fasting badge, and comforting daily text
+  /// to the native Android Home Screen Widget.
   Future<void> syncToHomeWidget({
     required int streakDays,
     required bool prayedToday,
   }) async {
     final m = todayMoment();
     final progressPct = (weeklyProgressRatio(streakDays) * 100).round().clamp(0, 100);
+    final coptic = CopticCalendarService.todayLiturgical();
+    final fast = CopticFastService.getTodayFastStatus();
+    final fastLabel = !fast.isFastingToday
+        ? 'فطار'
+        : (fast.fishAllowed ? 'صوم بسمك' : 'صوم نباتي');
+    final copticBadge = '${coptic.formatted} • $fastLabel ☦';
     try {
       await _channel.invokeMethod('updateWidget', {
         'headline': m.headline,
@@ -127,6 +136,7 @@ class HomeWidgetSyncService {
         'milestone': milestoneLabelAr(streakDays),
         'progressPct': progressPct,
         'prayedToday': prayedToday,
+        'copticBadge': copticBadge,
       });
     } catch (_) {
       // Safe no-op on non-Android platforms or headless tests

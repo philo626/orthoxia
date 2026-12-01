@@ -31,7 +31,8 @@ class OrthodoxiaCompanionWidgetProvider : AppWidgetProvider() {
             verse: String,
             verseRef: String,
             milestone: String,
-            progressPct: Int
+            progressPct: Int,
+            copticBadge: String = "تقويم الكنيسة القبطية الأرثوذكسية ☦"
         ) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             prefs.edit()
@@ -41,6 +42,7 @@ class OrthodoxiaCompanionWidgetProvider : AppWidgetProvider() {
                 .putString("verse", verse)
                 .putString("verseRef", verseRef)
                 .putString("milestone", milestone)
+                .putString("copticBadge", copticBadge)
                 .putInt("progressPct", progressPct.coerceIn(0, 100))
                 .apply()
 
@@ -71,9 +73,12 @@ class OrthodoxiaCompanionWidgetProvider : AppWidgetProvider() {
             val verseRef = prefs.getString("verseRef", "مزمور ١٤٥ : ١٨") ?: "مزمور ١٤٥ : ١٨"
             val milestone = prefs.getString("milestone", "ابدأ أول يوم في نوتتك الروحية النهاردة")
                 ?: "ابدأ أول يوم في نوتتك الروحية النهاردة"
+            val copticBadge = prefs.getString("copticBadge", "تقويم الكنيسة القبطية الأرثوذكسية ☦")
+                ?: "تقويم الكنيسة القبطية الأرثوذكسية ☦"
             val progressPct = prefs.getInt("progressPct", 14).coerceIn(5, 100)
 
             val views = RemoteViews(context.packageName, R.layout.orthodoxia_companion_widget)
+            views.setTextViewText(R.id.widget_coptic_badge, copticBadge)
             views.setTextViewText(R.id.widget_headline, headline)
             views.setTextViewText(R.id.widget_arrow_prayer, arrowPrayer)
             views.setTextViewText(R.id.widget_streak_value, "$streakLabel 🔥")

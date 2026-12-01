@@ -3,6 +3,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import 'coptic_calendar_service.dart';
 import 'patron_saint_service.dart';
 import 'storage_service.dart';
 
@@ -25,6 +26,8 @@ class NotificationService {
   static const int _dailyVerseBaseId = 1100; // 1100..1113 (14 distinct days)
   static const int _patronSaintBaseId = 3100; // 3100..3113 (14 distinct days)
   static const int _familyPrayerNotificationId = 2001;
+  static const int _copticBirthdayNotificationId = 5001;
+  static const int _patronFeastNotificationId = 5002;
   static const String agpeyaAlarmsPrefsKey = 'agpeya_optional_alarms_v1';
 
   static const Map<String, ({int id, int hour, int minute, String title, String body})> agpeyaAlarmCatalog = {
@@ -338,6 +341,132 @@ class NotificationService {
     final prefs = await SharedPreferences.getInstance();
     final enabledHours = (prefs.getStringList(agpeyaAlarmsPrefsKey) ?? []).toSet();
     await syncAgpeyaAlarms(enabledHours);
+
+    // 4. User's Next Coptic Birthday & Patron Saint's Next Coptic Feast Day!
+    await _syncCopticBirthdayAndPatronFeast(storage, now);
+  }
+
+  /// Parses an Arabic Coptic date like «١٥ هاتور» or «29 برمهات» into `(month, day)`.
+  static ({int month, int day})? parseCopticFeastDayMonth(String raw) {
+    if (raw.trim().isEmpty) return null;
+    const arDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    var norm = raw.trim();
+    for (int i = 0; i < arDigits.length; i++) {
+      norm = norm.replaceAll(arDigits[i], '$i');
+    }
+    int? monthIdx;
+    for (int m = 0; m < CopticCalendarService.copticMonths.length; m++) {
+      final mName = CopticCalendarService.copticMonths[m];
+      if (norm.contains(mName)) {
+        monthIdx = m + 1;
+        break;
+      }
+    }
+    if (monthIdx == null) return null;
+    final match = RegExp(r'(\d{1,2})').firstMatch(norm);
+    if (match == null) return null;
+    final day = int.tryParse(match.group(1) ?? '');
+    if (day == null || day < 1 || day > 30) return null;
+    return (month: monthIdx, day: day);
+  }
+
+  Future<void> _syncCopticBirthdayAndPatronFeast(
+    StorageService storage,
+    tz.TZDateTime now,
+  ) async {
+    await _plugin.cancel(_copticBirthdayNotificationId);
+    await _plugin.cancel(_patronFeastNotificationId);
+
+    // A) User's next Coptic Birthday
+    final birthIso = storage.getUserBirthDateIso();
+    final birthDt = birthIso.isNotEmpty ? DateTime.tryParse(birthIso) : null;
+    if (birthDt != null) {
+      final copticBirth = CopticCalendarService.fromGregorian(birthDt);
+      final nextGreg = CopticCalendarService.nextGregorianOccurrence(
+        copticBirth.month,
+        copticBirth.day,
+      );
+      var scheduled = tz.TZDateTime(
+        tz.local,
+        nextGreg.year,
+        nextGreg.month,
+        nextGreg.day,
+        9,
+        0,
+      );
+      if (!scheduled.isAfter(now)) {
+        final nextYear = CopticCalendarService.nextGregorianOccurrence(
+          copticBirth.month,
+          copticBirth.day,
+          nextGreg.add(const Duration(days: 2)),
+        );
+        scheduled = tz.TZDateTime(
+          tz.local,
+          nextYear.year,
+          nextYear.month,
+          nextYear.day,
+          9,
+          0,
+        );
+      }
+      if (scheduled.isAfter(now)) {
+        await _scheduleOneShot(
+          id: _copticBirthdayNotificationId,
+          scheduled: scheduled,
+          channelId: 'orthodoxia_feasts_birthdays',
+          channelName: 'أعياد الميلاد وشفيعك القبطي',
+          channelDesc: 'تهنئة بعيد ميلادك القبطي وعيد شفيعك المختار',
+          title: 'كل سنة وأنت طيب — عيد ميلادك القبطي النهاردة ☦✨',
+          body:
+              'النهاردة ${copticBirth.day} ${copticBirth.monthName} — نفس اليوم القبطي اللي اتولدت فيه! افتح «اتولدت إمتى؟» وتأمل في قديسين يوم ميلادك.',
+        );
+      }
+    }
+
+    // B) User's Patron Saint next Coptic Feast Day
+    final saint = PatronSaintService.getSaintById(storage.getPatronSaintId());
+    final parsed = parseCopticFeastDayMonth(saint.feastDate);
+    if (parsed != null) {
+      final nextFeast = CopticCalendarService.nextGregorianOccurrence(
+        parsed.month,
+        parsed.day,
+      );
+      var scheduled = tz.TZDateTime(
+        tz.local,
+        nextFeast.year,
+        nextFeast.month,
+        nextFeast.day,
+        9,
+        30,
+      );
+      if (!scheduled.isAfter(now)) {
+        final nextYearFeast = CopticCalendarService.nextGregorianOccurrence(
+          parsed.month,
+          parsed.day,
+          nextFeast.add(const Duration(days: 2)),
+        );
+        scheduled = tz.TZDateTime(
+          tz.local,
+          nextYearFeast.year,
+          nextYearFeast.month,
+          nextYearFeast.day,
+          9,
+          30,
+        );
+      }
+      if (scheduled.isAfter(now)) {
+        await _scheduleOneShot(
+          id: _patronFeastNotificationId,
+          scheduled: scheduled,
+          channelId: 'orthodoxia_feasts_birthdays',
+          channelName: 'أعياد الميلاد وشفيعك القبطي',
+          channelDesc: 'تهنئة بعيد ميلادك القبطي وعيد شفيعك المختار',
+          title: 'النهاردة عيد شفيعك: ${saint.shortName} ☦',
+          body:
+              'كل سنة وأنت بخير في تذكار ${saint.name} (${saint.feastDate}) — اطلب شفاعته اليوم وتأمل في سيرته.',
+        );
+      }
+    }
   }
 
   /// Actually schedules or cancels real repeating daily OS notifications for each Agpeya hour!

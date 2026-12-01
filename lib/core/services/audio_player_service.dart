@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import '../../models/hymn_model.dart';
+import 'offline_audio_cache_service.dart';
 import 'security_guard_service.dart';
 
 class AudioPlayerService {
@@ -32,6 +34,11 @@ class AudioPlayerService {
   Duration _position = Duration.zero;
   double _playbackSpeed = 1.0;
   bool _isLooping = false;
+  Timer? _sleepTimer;
+  Duration? _sleepTimerRemaining;
+  Duration? _loopPointA;
+  Duration? _loopPointB;
+  DateTime _lastAbLoopJump = DateTime.fromMillisecondsSinceEpoch(0);
 
   final _hymnStreamController = StreamController<Hymn?>.broadcast();
   final _playingStreamController = StreamController<bool>.broadcast();
@@ -39,6 +46,9 @@ class AudioPlayerService {
   final _errorStreamController = StreamController<String?>.broadcast();
   final _positionStreamController = StreamController<Duration>.broadcast();
   final _durationStreamController = StreamController<Duration>.broadcast();
+  final _sleepTimerStreamController = StreamController<Duration?>.broadcast();
+  final _abLoopStreamController =
+      StreamController<(Duration?, Duration?)>.broadcast();
 
   Stream<Hymn?> get currentHymnStream => _hymnStreamController.stream;
   Stream<bool> get isPlayingStream => _playingStreamController.stream;
@@ -46,6 +56,9 @@ class AudioPlayerService {
   Stream<String?> get errorStream => _errorStreamController.stream;
   Stream<Duration> get positionStream => _positionStreamController.stream;
   Stream<Duration> get durationStream => _durationStreamController.stream;
+  Stream<Duration?> get sleepTimerStream => _sleepTimerStreamController.stream;
+  Stream<(Duration?, Duration?)> get abLoopStream =>
+      _abLoopStreamController.stream;
 
   Hymn? get currentHymn => _currentHymn;
   String get activeAudioUrl => _activeAudioUrl;
@@ -57,6 +70,11 @@ class AudioPlayerService {
   Duration get position => _position;
   double get playbackSpeed => _playbackSpeed;
   bool get isLooping => _isLooping;
+  Duration? get sleepTimerRemaining => _sleepTimerRemaining;
+  Duration? get loopPointA => _loopPointA;
+  Duration? get loopPointB => _loopPointB;
+  bool get hasABLoop =>
+      _loopPointA != null && _loopPointB != null && _loopPointB! > _loopPointA!;
 
   AudioPlayerService._internal() {
     _mediaChannel.setMethodCallHandler((call) async {
@@ -115,13 +133,31 @@ class AudioPlayerService {
     _player.onPositionChanged.listen((newPosition) {
       _position = newPosition;
       _positionStreamController.add(_position);
+      if (hasABLoop && newPosition >= _loopPointB!) {
+        final now = DateTime.now();
+        if (now.difference(_lastAbLoopJump).inMilliseconds > 350) {
+          _lastAbLoopJump = now;
+          seek(_loopPointA!);
+        }
+      }
       _syncNativeMediaNotification();
     });
 
     _player.onPlayerComplete.listen((_) {
       if (_isLooping) {
-        seek(Duration.zero);
+        seek(hasABLoop ? _loopPointA! : Duration.zero);
         resume();
+      } else if (_playlist.length > 1 && _currentHymn != null) {
+        final idx = _playlist.indexWhere((h) => h.id == _currentHymn!.id);
+        if (idx >= 0 && idx + 1 < _playlist.length) {
+          playHymn(_playlist[idx + 1]);
+          return;
+        }
+        _isPlaying = false;
+        _position = Duration.zero;
+        _playingStreamController.add(false);
+        _positionStreamController.add(Duration.zero);
+        _syncNativeMediaNotification(force: true);
       } else {
         _isPlaying = false;
         _position = Duration.zero;
@@ -253,6 +289,9 @@ class AudioPlayerService {
     String? customAudioUrl,
     String? customCantor,
   }) async {
+    if (_currentHymn?.id != hymn.id) {
+      clearABLoop();
+    }
     _currentHymn = hymn;
     _activeCantor = customCantor ?? hymn.cantor;
     _isLoading = true;
@@ -267,6 +306,34 @@ class AudioPlayerService {
     _positionStreamController.add(Duration.zero);
     _durationStreamController.add(Duration.zero);
     _errorStreamController.add(null);
+
+    // 0. Offline-first: if user downloaded this track locally, play directly without network!
+    if (customAudioUrl == null || customAudioUrl.isEmpty) {
+      final offlineCache = OfflineAudioCacheService();
+      await offlineCache.ensureInitialized();
+      final localPath = offlineCache.getCachedPath(hymn.id);
+      if (localPath != null && File(localPath).existsSync()) {
+        try {
+          await _player.stop();
+          await _player.setPlayerMode(PlayerMode.mediaPlayer);
+          await _player.play(DeviceFileSource(localPath));
+          await _player.setPlaybackRate(_playbackSpeed);
+          _activeAudioUrl = localPath;
+          _activeCantor = customCantor ?? hymn.cantor;
+          _isLoading = false;
+          _isPlaying = true;
+          _lastError = null;
+          _loadingStreamController.add(false);
+          _playingStreamController.add(true);
+          _errorStreamController.add(null);
+          _hymnStreamController.add(_currentHymn);
+          _syncNativeMediaNotification(force: true);
+          return true;
+        } catch (_) {
+          // Fall through to remote/asset candidates
+        }
+      }
+    }
 
     final candidates = <Map<String, String>>[];
 
@@ -393,6 +460,8 @@ class AudioPlayerService {
   }
 
   Future<void> stop() async {
+    clearABLoop();
+    setSleepTimer(null);
     _isPlaying = false;
     _isLoading = false;
     _lastError = null;
@@ -431,7 +500,62 @@ class AudioPlayerService {
     _isLooping = !_isLooping;
   }
 
+  /// Sets or cancels the playback sleep timer. Automatically pauses audio when it hits zero.
+  void setSleepTimer(Duration? duration) {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    if (duration == null || duration <= Duration.zero) {
+      _sleepTimerRemaining = null;
+      _sleepTimerStreamController.add(null);
+      return;
+    }
+    _sleepTimerRemaining = duration;
+    _sleepTimerStreamController.add(_sleepTimerRemaining);
+    _sleepTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      final rem = _sleepTimerRemaining;
+      if (rem == null || rem <= const Duration(seconds: 1)) {
+        timer.cancel();
+        _sleepTimer = null;
+        _sleepTimerRemaining = null;
+        _sleepTimerStreamController.add(null);
+        pause();
+      } else {
+        _sleepTimerRemaining = rem - const Duration(seconds: 1);
+        _sleepTimerStreamController.add(_sleepTimerRemaining);
+      }
+    });
+  }
+
+  /// Marks point A for A-B segment looping (defaults to current playback position).
+  void setLoopPointA([Duration? point]) {
+    _loopPointA = point ?? _position;
+    if (_loopPointB != null && _loopPointB! <= _loopPointA!) {
+      _loopPointB = null;
+    }
+    _abLoopStreamController.add((_loopPointA, _loopPointB));
+  }
+
+  /// Marks point B for A-B segment looping and immediately loops between A and B.
+  void setLoopPointB([Duration? point]) {
+    final targetB = point ?? _position;
+    _loopPointA ??= Duration.zero;
+    if (targetB <= _loopPointA!) {
+      _loopPointB = _loopPointA! + const Duration(seconds: 3);
+    } else {
+      _loopPointB = targetB;
+    }
+    _abLoopStreamController.add((_loopPointA, _loopPointB));
+  }
+
+  void clearABLoop() {
+    if (_loopPointA == null && _loopPointB == null) return;
+    _loopPointA = null;
+    _loopPointB = null;
+    _abLoopStreamController.add((null, null));
+  }
+
   void dispose() {
+    _sleepTimer?.cancel();
     _player.dispose();
     _hymnStreamController.close();
     _playingStreamController.close();
@@ -439,5 +563,7 @@ class AudioPlayerService {
     _errorStreamController.close();
     _positionStreamController.close();
     _durationStreamController.close();
+    _sleepTimerStreamController.close();
+    _abLoopStreamController.close();
   }
 }

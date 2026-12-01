@@ -32,6 +32,7 @@ import '../liturgical/fractions_library_view.dart';
 import '../liturgical/katameros_view.dart';
 import '../liturgical/raising_of_incense_view.dart';
 import '../liturgical/remember_them_view.dart';
+import '../liturgical/tasbeha_pascha_view.dart';
 import '../liturgies/learn_response_view.dart';
 import '../liturgies/live_liturgy_sync_view.dart';
 import '../onboarding/auth_view.dart';
@@ -1062,6 +1063,9 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
 
                   const SizedBox(height: 12),
 
+                  // Automatic Upcoming Feast / Fast Countdown Strip (within 14 days)
+                  _buildUpcomingFeastStrip(p),
+
                   // Optional Abouna Offline Exercise Strip (if active)
                   _buildAbounaExerciseStrip(p),
 
@@ -1527,6 +1531,128 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUpcomingFeastStrip(AppPalette p) {
+    final now = DateTime.now();
+    final todayUtc = DateTime.utc(now.year, now.month, now.day);
+    final events = <Map<String, dynamic>>[
+      ...CopticCalendarService.getMovableFeastsForYear(now.year),
+      ...CopticCalendarService.getMovableFeastsForYear(now.year + 1),
+    ];
+
+    Map<String, dynamic>? upcoming;
+    int? daysUntil;
+    for (final ev in events) {
+      final dt = ev['date'] as DateTime?;
+      if (dt == null) continue;
+      final evUtc = DateTime.utc(dt.year, dt.month, dt.day);
+      final diff = evUtc.difference(todayUtc).inDays;
+      if (diff >= 0 && diff <= 14) {
+        if (daysUntil == null || diff < daysUntil) {
+          daysUntil = diff;
+          upcoming = ev;
+        }
+      }
+    }
+
+    if (upcoming == null || daysUntil == null) {
+      return const SizedBox.shrink();
+    }
+
+    final name = '${upcoming['name'] ?? ''}';
+    final type = '${upcoming['type'] ?? 'feast'}';
+    final isFast = type == 'fast';
+    final badgeText = daysUntil == 0
+        ? 'النهاردة ☦'
+        : (daysUntil == 1
+            ? 'بكرا'
+            : (daysUntil == 2 ? 'باقي يومين' : 'باقي $daysUntil أيام'));
+    final accentColor = isFast ? p.crimson : p.gold;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+      child: PressScale(
+        scale: 0.985,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          Navigator.push(
+            context,
+            luxeRoute(const TasbehaPaschaView(initialTab: 2)),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: isFast ? p.crimsonSoft : p.goldSoft,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: accentColor.withValues(alpha: 0.45),
+              width: 1.1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  isFast ? Icons.spa_rounded : Icons.celebration_rounded,
+                  size: 18,
+                  color: accentColor,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      daysUntil == 0 ? 'مناسبة النهاردة في الكنيسة' : 'المناسبة القبطية القادمة',
+                      style: GoogleFonts.cairo(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                        color: accentColor,
+                      ),
+                    ),
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.cairo(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: p.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: accentColor,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  badgeText,
+                  style: GoogleFonts.cairo(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: isFast ? Colors.white : const Color(0xFF1A140A),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -58,6 +58,7 @@ class _LearnResponseViewState extends State<LearnResponseView> {
   StreamSubscription<String?>? _errorSub;
   StreamSubscription<Duration>? _posSub;
   StreamSubscription<Duration>? _durSub;
+  StreamSubscription<(Duration?, Duration?)>? _abLoopSub;
   bool _isPlaying = false;
   bool _isAudioLoading = false;
   bool _isLooping = false;
@@ -65,6 +66,8 @@ class _LearnResponseViewState extends State<LearnResponseView> {
   String? _audioError;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
+  Duration? _loopA;
+  Duration? _loopB;
 
   @override
   void initState() {
@@ -104,6 +107,15 @@ class _LearnResponseViewState extends State<LearnResponseView> {
       if (audio.currentHymn?.id == _lesson?.hymn.id) {
         setState(() => _duration = dur);
       }
+    });
+    _loopA = audio.loopPointA;
+    _loopB = audio.loopPointB;
+    _abLoopSub = audio.abLoopStream.listen((pair) {
+      if (!mounted) return;
+      setState(() {
+        _loopA = pair.$1;
+        _loopB = pair.$2;
+      });
     });
   }
 
@@ -422,6 +434,7 @@ class _LearnResponseViewState extends State<LearnResponseView> {
     _errorSub?.cancel();
     _posSub?.cancel();
     _durSub?.cancel();
+    _abLoopSub?.cancel();
     super.dispose();
   }
 
@@ -856,18 +869,95 @@ class _LearnResponseViewState extends State<LearnResponseView> {
                     label: Text('تكرار مستمر', style: GoogleFonts.cairo(fontSize: 11.5)),
                   ),
                   ChoiceChip(
-                    selected: _speed < 0.9,
-                    onSelected: (slow) async {
-                      final target = slow ? 0.8 : 1.0;
-                      setState(() => _speed = target);
-                      await _audio?.setSpeed(target);
+                    selected: _speed != 1.0,
+                    onSelected: (_) async {
+                      final double next = _speed < 0.9
+                          ? 1.0
+                          : (_speed < 1.1 ? 1.25 : 0.75);
+                      setState(() => _speed = next);
+                      await _audio?.setSpeed(next);
                     },
                     label: Text(
-                      _speed < 0.9 ? 'سرعة بطيئة 0.8x' : 'سرعة 1.0x',
+                      'السرعة ${_speed}x',
                       style: GoogleFonts.cairo(fontSize: 11.5),
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              // A-B Segment Loop bar (repeat any tricky phrase in the response!)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: p.surfaceElevated,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: (_loopA != null && _loopB != null)
+                        ? p.gold
+                        : p.border,
+                  ),
+                ),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.loop_rounded,
+                      size: 16,
+                      color: (_loopA != null && _loopB != null)
+                          ? p.gold
+                          : p.inkMuted,
+                    ),
+                    Text(
+                      (_loopA != null && _loopB != null)
+                          ? 'تكرار ${_fmtDuration(_loopA!)} ← ${_fmtDuration(_loopB!)}'
+                          : 'تكرار مقطع A-B:',
+                      style: GoogleFonts.cairo(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: (_loopA != null && _loopB != null)
+                            ? p.accent
+                            : p.inkSecondary,
+                      ),
+                    ),
+                    ActionChip(
+                      label: Text(
+                        _loopA != null ? 'A ${_fmtDuration(_loopA!)}' : 'تحديد A',
+                        style: GoogleFonts.cairo(fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        _audio?.setLoopPointA();
+                      },
+                    ),
+                    ActionChip(
+                      label: Text(
+                        _loopB != null ? 'B ${_fmtDuration(_loopB!)}' : 'تحديد B',
+                        style: GoogleFonts.cairo(fontSize: 11, fontWeight: FontWeight.bold),
+                      ),
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        _audio?.setLoopPointB();
+                      },
+                    ),
+                    if (_loopA != null || _loopB != null)
+                      ActionChip(
+                        label: Text(
+                          'إلغاء A-B',
+                          style: GoogleFonts.cairo(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: p.crimson,
+                          ),
+                        ),
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          _audio?.clearABLoop();
+                        },
+                      ),
+                  ],
+                ),
               ),
               if (_duration > Duration.zero) ...[
                 const SizedBox(height: 8),

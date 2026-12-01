@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/services/audio_player_service.dart';
 import '../models/hymn_model.dart';
 
 class AudioProvider with ChangeNotifier {
   final AudioPlayerService _service = AudioPlayerService();
+  final List<StreamSubscription<dynamic>> _subs = [];
+  bool _disposed = false;
 
   Hymn? _currentHymn;
   bool _isPlaying = false;
@@ -11,6 +14,9 @@ class AudioProvider with ChangeNotifier {
   String? _playbackError;
   Duration _duration = Duration.zero;
   Duration _position = Duration.zero;
+  Duration? _sleepTimerRemaining;
+  Duration? _loopPointA;
+  Duration? _loopPointB;
 
   Hymn? get currentHymn => _currentHymn;
   String get activeAudioUrl => _service.activeAudioUrl;
@@ -24,6 +30,11 @@ class AudioProvider with ChangeNotifier {
   Duration get position => _position;
   double get playbackSpeed => _service.playbackSpeed;
   bool get isLooping => _service.isLooping;
+  Duration? get sleepTimerRemaining => _sleepTimerRemaining;
+  Duration? get loopPointA => _loopPointA;
+  Duration? get loopPointB => _loopPointB;
+  bool get hasABLoop =>
+      _loopPointA != null && _loopPointB != null && _loopPointB! > _loopPointA!;
 
   int get activeVerseIndex {
     if (_currentHymn == null || _currentHymn!.verses.isEmpty) {
@@ -46,36 +57,73 @@ class AudioProvider with ChangeNotifier {
     return 0;
   }
 
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
+  }
+
   AudioProvider() {
-    _service.currentHymnStream.listen((hymn) {
+    _currentHymn = _service.currentHymn;
+    _isPlaying = _service.isPlaying;
+    _isLoading = _service.isLoading;
+    _playbackError = _service.lastError;
+    _duration = _service.duration;
+    _position = _service.position;
+    _sleepTimerRemaining = _service.sleepTimerRemaining;
+    _loopPointA = _service.loopPointA;
+    _loopPointB = _service.loopPointB;
+
+    _subs.add(_service.currentHymnStream.listen((hymn) {
       _currentHymn = hymn;
-      notifyListeners();
-    });
+      _safeNotify();
+    }));
 
-    _service.isPlayingStream.listen((playing) {
+    _subs.add(_service.isPlayingStream.listen((playing) {
       _isPlaying = playing;
-      notifyListeners();
-    });
+      _safeNotify();
+    }));
 
-    _service.isLoadingStream.listen((loading) {
+    _subs.add(_service.isLoadingStream.listen((loading) {
       _isLoading = loading;
-      notifyListeners();
-    });
+      _safeNotify();
+    }));
 
-    _service.errorStream.listen((err) {
+    _subs.add(_service.errorStream.listen((err) {
       _playbackError = err;
-      notifyListeners();
-    });
+      _safeNotify();
+    }));
 
-    _service.durationStream.listen((d) {
+    _subs.add(_service.durationStream.listen((d) {
       _duration = d;
-      notifyListeners();
-    });
+      _safeNotify();
+    }));
 
-    _service.positionStream.listen((pos) {
+    _subs.add(_service.positionStream.listen((pos) {
       _position = pos;
-      notifyListeners();
-    });
+      _safeNotify();
+    }));
+
+    _subs.add(_service.sleepTimerStream.listen((remaining) {
+      _sleepTimerRemaining = remaining;
+      _safeNotify();
+    }));
+
+    _subs.add(_service.abLoopStream.listen((pair) {
+      _loopPointA = pair.$1;
+      _loopPointB = pair.$2;
+      _safeNotify();
+    }));
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _subs.clear();
+    super.dispose();
   }
 
   Future<bool> play(
@@ -104,7 +152,7 @@ class AudioProvider with ChangeNotifier {
   void clearError() {
     _service.clearError();
     _playbackError = null;
-    notifyListeners();
+    _safeNotify();
   }
 
   void pause() {
@@ -125,11 +173,38 @@ class AudioProvider with ChangeNotifier {
 
   void setSpeed(double speed) {
     _service.setSpeed(speed);
-    notifyListeners();
+    _safeNotify();
   }
 
   void toggleLoop() {
     _service.toggleLoop();
-    notifyListeners();
+    _safeNotify();
+  }
+
+  void setSleepTimer(Duration? duration) {
+    _service.setSleepTimer(duration);
+    _sleepTimerRemaining = _service.sleepTimerRemaining;
+    _safeNotify();
+  }
+
+  void setLoopPointA([Duration? point]) {
+    _service.setLoopPointA(point);
+    _loopPointA = _service.loopPointA;
+    _loopPointB = _service.loopPointB;
+    _safeNotify();
+  }
+
+  void setLoopPointB([Duration? point]) {
+    _service.setLoopPointB(point);
+    _loopPointA = _service.loopPointA;
+    _loopPointB = _service.loopPointB;
+    _safeNotify();
+  }
+
+  void clearABLoop() {
+    _service.clearABLoop();
+    _loopPointA = null;
+    _loopPointB = null;
+    _safeNotify();
   }
 }

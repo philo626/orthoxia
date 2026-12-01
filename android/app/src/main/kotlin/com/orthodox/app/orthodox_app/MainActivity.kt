@@ -248,6 +248,7 @@ class MainActivity : FlutterFragmentActivity() {
                         val verseRef = call.argument<String>("verseRef") ?: "مزمور ١٤٥ : ١٨"
                         val milestone = call.argument<String>("milestone") ?: "ابدأ أول يوم في نوتتك الروحية النهاردة"
                         val progressPct = (call.argument<Number>("progressPct") ?: 14).toInt()
+                        val copticBadge = call.argument<String>("copticBadge") ?: "تقويم الكنيسة القبطية الأرثوذكسية ☦"
                         OrthodoxiaCompanionWidgetProvider.saveAndRefresh(
                             context = applicationContext,
                             headline = headline,
@@ -256,7 +257,8 @@ class MainActivity : FlutterFragmentActivity() {
                             verse = verse,
                             verseRef = verseRef,
                             milestone = milestone,
-                            progressPct = progressPct
+                            progressPct = progressPct,
+                            copticBadge = copticBadge
                         )
                         result.success(true)
                     }

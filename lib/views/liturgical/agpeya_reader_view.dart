@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/services/speech_pronunciation_service.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/sacred_section_banner.dart';
 import '../../models/agpeya_model.dart';
+import '../../providers/church_mode_provider.dart';
+import '../../providers/spiritual_tracker_provider.dart';
 import '../../providers/theme_provider.dart';
 import 'widgets/floating_church_bar.dart';
 
@@ -30,12 +34,98 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
   final Map<int, GlobalKey> _sectionKeys = {};
   late AgpeyaHour _currentHour;
   int _selectedSectionIdx = 0;
+  int? _savedResumeIdx;
+  bool _hourLoggedToday = false;
+  AppThemeMode? _previousThemeMode;
   int _kyrieCount = 0;
+
+  String get _resumePrefKey => 'agpeya_last_sec_${_currentHour.id}';
 
   @override
   void initState() {
     super.initState();
     _currentHour = widget.hour;
+    _loadSavedResumeIdx();
+  }
+
+  Future<void> _loadSavedResumeIdx() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final idx = prefs.getInt(_resumePrefKey);
+      if (mounted && idx != null && idx > 0 && idx < _currentHour.sections.length) {
+        setState(() => _savedResumeIdx = idx);
+      } else if (mounted) {
+        setState(() => _savedResumeIdx = null);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _persistResumeIdx(int idx) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (idx > 0) {
+        await prefs.setInt(_resumePrefKey, idx);
+      } else {
+        await prefs.remove(_resumePrefKey);
+      }
+    } catch (_) {}
+  }
+
+  void _toggleChurchNightMode(ThemeProvider themeProv, ChurchModeProvider churchProv) {
+    HapticFeedback.mediumImpact();
+    final isCurrentlyOn =
+        churchProv.isChurchMode || themeProv.mode == AppThemeMode.amoledChurch;
+    if (!isCurrentlyOn) {
+      _previousThemeMode = themeProv.mode;
+      churchProv.setChurchMode(true);
+      themeProv.setThemeMode(AppThemeMode.amoledChurch);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+          content: Text(
+            'تم تفعيل وضع الكنيسة الليلي (شاشة داكنة + منع القفل) ☦',
+            style: GoogleFonts.cairo(fontSize: 12),
+          ),
+        ),
+      );
+    } else {
+      churchProv.setChurchMode(false);
+      themeProv.setThemeMode(_previousThemeMode ?? AppThemeMode.darkGold);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+          content: Text(
+            'تم إيقاف وضع الكنيسة الليلي',
+            style: GoogleFonts.cairo(fontSize: 12),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _markHourCompleted() async {
+    HapticFeedback.heavyImpact();
+    try {
+      context.read<SpiritualTrackerProvider>().incrementAgpeyaHours();
+    } catch (_) {}
+    await _persistResumeIdx(0);
+    if (!mounted) return;
+    setState(() {
+      _hourLoggedToday = true;
+      _savedResumeIdx = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+        content: Text(
+          'الرب يتقبل صلاتك — تم تسجيل ${_currentHour.nameAr} في قانونك الروحي ☦',
+          style: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
   }
 
   String _hourBannerAsset(String id) {
@@ -74,7 +164,11 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
   }
 
   void _jumpToSection(int idx) {
-    setState(() => _selectedSectionIdx = idx);
+    setState(() {
+      _selectedSectionIdx = idx;
+      if (idx > 0) _savedResumeIdx = idx;
+    });
+    _persistResumeIdx(idx);
     final key = _sectionKeys[idx];
     final ctx = key?.currentContext;
     if (ctx != null) {
@@ -288,6 +382,12 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final themeProv = Provider.of<ThemeProvider>(context);
+    ChurchModeProvider? churchProv;
+    try {
+      churchProv = Provider.of<ChurchModeProvider>(context);
+    } catch (_) {}
+    final isChurchNight =
+        (churchProv?.isChurchMode ?? false) || themeProv.mode == AppThemeMode.amoledChurch;
     final fontScale = themeProv.fontScale;
 
     return Scaffold(
@@ -317,6 +417,15 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
           ],
         ),
         actions: [
+          if (churchProv != null)
+            IconButton(
+              tooltip: isChurchNight ? 'إيقاف وضع الكنيسة الليلي' : 'وضع الكنيسة الليلي',
+              icon: Icon(
+                isChurchNight ? Icons.dark_mode_rounded : Icons.nights_stay_outlined,
+                color: isChurchNight ? p.gold : p.inkMuted,
+              ),
+              onPressed: () => _toggleChurchNightMode(themeProv, churchProv!),
+            ),
           IconButton(
             tooltip: 'فهرس الساعية',
             icon: Icon(Icons.format_list_bulleted_rounded, color: p.accent),
@@ -380,8 +489,11 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
                                     _currentHour = picked;
                                     _sectionKeys.clear();
                                     _selectedSectionIdx = 0;
+                                    _savedResumeIdx = null;
+                                    _hourLoggedToday = false;
                                     _kyrieCount = 0;
                                   });
+                                  _loadSavedResumeIdx();
                                   if (_scrollController.hasClients) {
                                     _scrollController.jumpTo(0);
                                   }
@@ -442,8 +554,62 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
                             subtitle: _currentHour.theme,
                             badge: _currentHour.timeRange,
                             height: 118,
-                            margin: const EdgeInsets.only(bottom: 18),
+                            margin: const EdgeInsets.only(bottom: 14),
                           ),
+
+                          // Resume-where-you-left-off bookmark pill
+                          if (_savedResumeIdx != null &&
+                              _savedResumeIdx! > 0 &&
+                              _savedResumeIdx! < _currentHour.sections.length)
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 14),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: p.goldSoft,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: p.goldBorder),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(Icons.bookmark_rounded, size: 18, color: p.gold),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'توقفت عند: ${_currentHour.sections[_savedResumeIdx!].title}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: p.ink,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 4),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      backgroundColor: p.accent,
+                                      foregroundColor: p.onAccent,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                    onPressed: () => _jumpToSection(_savedResumeIdx!),
+                                    child: Text(
+                                      'كمّل من هنا',
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
 
                           // All Canonical Sections
                           for (int i = 0; i < _currentHour.sections.length; i++) ...[
@@ -565,6 +731,36 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
                           fontSize: 17 * fontScale.clamp(0.9, 1.3),
                           fontWeight: FontWeight.bold,
                           color: p.accent,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _hourLoggedToday ? Colors.green.shade700 : p.accent,
+                          foregroundColor: _hourLoggedToday ? Colors.white : p.onAccent,
+                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        onPressed: _hourLoggedToday ? null : _markHourCompleted,
+                        icon: Icon(
+                          _hourLoggedToday
+                              ? Icons.check_circle_rounded
+                              : Icons.verified_rounded,
+                          size: 20,
+                        ),
+                        label: Text(
+                          _hourLoggedToday
+                              ? 'تم تسجيل ${_currentHour.nameAr} في قانونك الروحي اليوم ✓'
+                              : 'آمين — أتممت ${_currentHour.nameAr} ✓',
+                          style: GoogleFonts.cairo(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),

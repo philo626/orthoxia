@@ -341,7 +341,7 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'القداس للجميع',
+              'إحنا فين في القداس؟',
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.amiri(
                 fontSize: 22,
@@ -351,7 +351,7 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
               ),
             ),
             Text(
-              'متابعة حية • خط كبير • English • لغة إشارة',
+              'متابعة حية لأجزاء القداس مع كنيستك',
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.cairo(
                 fontSize: 10.5,

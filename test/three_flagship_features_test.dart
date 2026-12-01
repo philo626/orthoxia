@@ -11,8 +11,11 @@ import 'package:orthodox_app/core/services/sign_language_liturgy_catalog.dart';
 import 'package:orthodox_app/models/church_resource_model.dart';
 import 'package:orthodox_app/models/church_time_travel_model.dart';
 import 'package:orthodox_app/models/liturgy_model.dart';
+import 'package:orthodox_app/providers/church_mode_provider.dart';
+import 'package:orthodox_app/providers/liturgy_provider.dart';
 import 'package:orthodox_app/providers/theme_provider.dart';
 import 'package:orthodox_app/views/community/church_resources_view.dart';
+import 'package:orthodox_app/views/liturgies/liturgy_reader_view.dart';
 import 'package:orthodox_app/views/liturgies/live_liturgy_sync_view.dart';
 import 'package:orthodox_app/views/treasures/church_time_travel_view.dart';
 import 'package:orthodox_app/views/treasures/madayeh_library_view.dart';
@@ -399,26 +402,37 @@ void main() {
       await mod.clearHiddenForTests();
     });
 
-    test('Madayeh JSON has 348 clean praises, 3 Abu Sefein praises with refrains, fixed saints, and Play Store docs exist', () {
+    test('Madayeh JSON has 385 clean authentic praises, ALL 4 authentic Abu Sefein praises, zero web boilerplate, fixed saints, and Play Store docs exist', () {
       final madRaw = File('assets/data/madayeh_tamagid.json').readAsStringSync();
       expect(madRaw.contains('غريرغوريوس'), isFalse);
+      final lowRaw = madRaw.toLowerCase();
+      expect(lowRaw.contains('ladlamp'), isFalse);
+      expect(lowRaw.contains('facebook'), isFalse);
+      expect(lowRaw.contains('http://'), isFalse);
+      expect(lowRaw.contains('https://'), isFalse);
+      expect(madRaw.contains('يسعدنا ان نقدم'), isFalse);
+      expect(madRaw.contains('تنسيق أخر'), isFalse);
       final list = (jsonDecode(madRaw) as List).cast<Map<String, dynamic>>();
-      expect(list.length, 348);
+      expect(list.length, 385);
 
       final abuSefein = list.where((m) => '${m['saint']}'.contains('أبو سيفين')).toList();
-      expect(abuSefein.length, 3);
-      for (final a in abuSefein) {
-        expect('${a['refrain'] ?? ''}'.trim(), isNotEmpty);
-      }
+      expect(abuSefein.length, 4);
+      final abuTitles = abuSefein.map((m) => '${m['title']}').join(' | ');
+      expect(abuTitles, contains('أفتح فاي'));
+      expect(abuTitles, contains('أنا افتح'));
+      expect(abuTitles, contains('تعالوا نتهلل'));
+      expect(abuTitles, contains('أمدح فيكي'));
 
       // Verify misclassified saints are fixed (e.g., Abba Selwanos no longer under St. Pachomius)
       final selwanos = list.firstWhere((m) => m['id'] == 'mad_bishop_selwanos');
       expect('${selwanos['saint']}', contains('سلوانس'));
 
-      // Verify newly added beloved saints exist
+      // Verify authentic beloved saints & feasts exist
       expect(list.any((m) => '${m['saint']}'.contains('أبانوب النهيسي')), isTrue);
       expect(list.any((m) => '${m['saint']}'.contains('رافائيل')), isTrue);
       expect(list.any((m) => '${m['saint']}'.contains('بولس الرسول')), isTrue);
+      expect(list.any((m) => '${m['saint']}'.contains('الصليب')), isTrue);
+      expect(list.any((m) => '${m['saint']}'.contains('القيامة')), isTrue);
 
       // Verify Orsozoxi-style smart letter stripping («ال» + titles + aliases)
       expect(MadayehAlphabetIndex.extractCoreName('القديس الأنبا أنطونيوس الكبير'), startsWith('أنطونيوس'));
@@ -472,6 +486,9 @@ void main() {
       expect(find.text('مدايح الشهداء والقديسين'), findsOneWidget);
       expect(find.text('العذراء وكيهك'), findsOneWidget);
       expect(find.textContaining('المفضلة'), findsOneWidget);
+      // Verify verse/couplet counts are NOT shown anywhere on screen
+      expect(find.textContaining('بيت كامل'), findsNothing);
+      expect(find.textContaining('بيت)'), findsNothing);
 
       // Tap favorite star icon -> favorites count updates to 1
       final starBtn = find.byIcon(Icons.star_outline_rounded);
@@ -484,6 +501,61 @@ void main() {
       await tester.tap(find.byIcon(Icons.fullscreen_rounded));
       await tester.pump();
       expect(find.byIcon(Icons.fullscreen_exit_rounded), findsOneWidget);
+    });
+
+    testWidgets('LiturgyReaderView provides user-selectable EN, Senior Large Print, and Sign Language modes directly inside normal Liturgies', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final litProvider = LiturgyProvider();
+      await tester.runAsync(() => litProvider.loadLiturgies());
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => ThemeProvider()),
+            ChangeNotifierProvider(create: (_) => ChurchModeProvider()),
+            ChangeNotifierProvider.value(value: litProvider),
+          ],
+          child: const MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: LiturgyReaderView(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(litProvider.selectedLiturgy, isNotNull);
+      expect(find.text('EN'), findsOneWidget);
+      expect(find.text('خط كبير'), findsOneWidget);
+      expect(find.text('لغة الإشارة'), findsOneWidget);
+
+      // 1. User enables English directly inside the normal Divine Liturgy
+      await tester.ensureVisible(find.text('EN'));
+      await tester.tap(find.text('EN'));
+      await tester.pump();
+      expect(
+        find.textContaining(litProvider.selectedLiturgy!.sections.first.titleEn),
+        findsWidgets,
+      );
+
+      // 2. User enables Large Senior Print mode
+      await tester.ensureVisible(find.text('خط كبير'));
+      await tester.tap(find.text('خط كبير'));
+      await tester.pump();
+
+      // 3. User enables Sign Language & Altar Guidance mode directly inside the normal Liturgy
+      await tester.ensureVisible(find.text('لغة الإشارة'));
+      await tester.tap(find.text('لغة الإشارة'));
+      await tester.pump();
+      expect(find.byIcon(Icons.sign_language_rounded), findsWidgets);
+      expect(find.textContaining('ما يحدث الآن على المذبح'), findsWidgets);
+      expect(find.textContaining('مقطع لغة الإشارة'), findsWidgets);
     });
   });
 }

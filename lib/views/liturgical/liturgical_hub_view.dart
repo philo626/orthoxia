@@ -11,7 +11,6 @@ import '../../providers/liturgy_provider.dart';
 import '../home/spiritual_prescription_view.dart';
 import '../liturgies/learn_response_view.dart';
 import '../liturgies/liturgy_reader_view.dart';
-import '../liturgies/live_liturgy_sync_view.dart';
 import '../prayer_rope/coptic_prayer_rope_view.dart';
 import '../search/global_search_view.dart';
 import '../synaxarium/synaxarium_daily_view.dart';
@@ -184,61 +183,15 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 36),
           children: [
-            // LIVE LITURGY SYNC BANNER («تابع القداس — إحنا فين في القداس؟»)
-            PressScale(
-              scale: 0.985,
-              onTap: () => Navigator.push(
-                context,
-                luxeRoute(const LiveLiturgySyncView(initialMode: LiveLiturgyViewMode.memberFollow)),
-              ),
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: p.goldBorder, width: 1.2),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: p.goldSoft,
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                      child: Icon(Icons.podcasts_rounded, color: p.gold, size: 22),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'القداس للجميع — متابعة حية مع كنيستك',
-                            style: GoogleFonts.amiri(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: p.ink,
-                            ),
-                          ),
-                          Text(
-                            'خط كبير • قبطي + المعنى • English • لغة إشارة — أو تحكّم كشماس مفوّض',
-                            style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_left_rounded, color: p.gold),
-                  ],
-                ),
+            // SECTION 1: THE THREE DIVINE LITURGIES (KHOLAGY — WITH USER-CHOSEN DISPLAY MODES INSIDE)
+            _sectionHeading(p, 'الخولاجي المقدس (القداسات الثلاثة)'),
+            Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 10),
+              child: Text(
+                'اختر طريقة العرض المناسبة لك جوا القداس: عربي • معرّب • قبطي • English • خط كبير • لغة إشارة',
+                style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
               ),
             ),
-
-            // SECTION 1: THE THREE DIVINE LITURGIES (KHOLAGY)
-            _sectionHeading(p, 'الخولاجي المقدس (القداسات الثلاثة)'),
-            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
@@ -294,7 +247,7 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
               _hubRow(
                 p: p,
                 image: 'assets/images/banner_madayeh.jpg',
-                title: 'المدائح والتماجيد الكاملة (٣٤٨ مديحاً)',
+                title: 'المدائح والتماجيد الكاملة (٣٨٥ مديحاً)',
                 subtitle: 'العذراء وكيهك • أبو سيفين • الشهداء والقديسين — بفلترة الحروف والمفضلة والتمرير التلقائي',
                 onTap: () => Navigator.push(context, luxeRoute(const MadayehLibraryView())),
               ),

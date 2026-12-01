@@ -36,7 +36,6 @@ import '../liturgical/raising_of_incense_view.dart';
 import '../liturgical/remember_them_view.dart';
 import '../liturgical/tasbeha_pascha_view.dart';
 import '../liturgies/learn_response_view.dart';
-import '../liturgies/live_liturgy_sync_view.dart';
 import '../onboarding/auth_view.dart';
 import '../prayer_rope/coptic_prayer_rope_view.dart';
 import '../priest/priest_navigation_shell.dart';
@@ -406,7 +405,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             },
           ),
           (
-            title: 'المدائح والتماجيد (٣٤٨)',
+            title: 'المدائح والتماجيد (٣٨٥)',
             sub: 'مدائح العذراء وأبو سيفين والقديسين بفلترة الحروف بنظام أورذوكسي',
             icon: Icons.library_music_rounded,
             onTap: () {
@@ -1235,17 +1234,10 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                         children: [
                           _sanctuaryMenuRow(
                             p: p,
-                            icon: Icons.podcasts_rounded,
-                            title: 'القداس للجميع • متابعة حية',
-                            subtitle: 'خط كبير • قبطي + المعنى • English • لغة إشارة — متزامن مع كنيستك',
-                            onTap: () => Navigator.push(
-                              context,
-                              luxeRoute(
-                                const LiveLiturgySyncView(
-                                  initialMode: LiveLiturgyViewMode.memberFollow,
-                                ),
-                              ),
-                            ),
+                            icon: Icons.menu_book_rounded,
+                            title: 'القداسات الإلهية (الخولاجي الكامل)',
+                            subtitle: 'الباسيلي والغريغوري والكيرلسي — اختر عرضك: عربي • قبطي • English • خط كبير • إشارة',
+                            onTap: () => widget.onNavigateTab(1, subTab: 0),
                           ),
                           Divider(height: 1, color: p.border, indent: 58),
                           _sanctuaryMenuRow(

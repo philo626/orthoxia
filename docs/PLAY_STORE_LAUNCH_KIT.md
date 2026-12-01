@@ -32,17 +32,17 @@
 - **اسم التطبيق (30 حرف):**  
   `أرثوذكسيا — القداس والأجبية`
 - **الوصف المختصر (80 حرف):**  
-  `القداس للجميع، الأجبية، الكتاب المقدس بالتفسير، ٣٤٨ مديح، والكنيسة عبر الزمن`
+  `القداسات الإلهية، الأجبية، الكتاب المقدس بالتفسير، ٣٨٥ مديح، والكنيسة عبر الزمن`
 - **الوصف الكامل:**
 ```text
 «أرثوذكسيا» هو رفيقك القبطي الأرثوذكسي اليومي الكامل — مصمّم ليخدم كل فرد في الأسرة القبطية بهدوء وخصوصية تامة، ويعمل أغلبه بالكامل بدون إنترنت.
 
 ✦ الجديد والحصري في أرثوذكسيا:
-• القداس للجميع (متابعة حية لكل أفراد الأسرة): الشماس يحدّد الجزء الحالي مرة واحدة في الكنيسة، وكل موبايل يعرضه بالطريقة المناسبة لصاحبه:
-  - خط كبير واضح لكبار السن
-  - قبطي + معرّب + عربي + المعنى الروحي
-  - English كامل للقداسات الثلاثة (الباسيلي والغريغوري والكيرلسي)
-  - وضع لغة الإشارة والتنبيه البصري وإرشاد المذبح للصم وضعاف السمع
+• خيارات عرض شاملة داخل القداسات الإلهية (الباسيلي والغريغوري والكيرلسي) — كل مستخدم يختار طريقته المفضلة بحرية:
+  - عربي + قبطي + معرّب
+  - خط كبير واضح ومريح لكبار السن
+  - ترجمة English كاملة لجميع القداسات الثلاثة (٧٨٢ فقرة)
+  - وضع لغة الإشارة وإرشاد المذبح البصري ومقاطع الإشارة للصم وضعاف السمع
 • الكنيسة عبر الزمن (٣٦٠° وأرشيف تاريخي حقيقي): اسحب الشريط الزمني بيدك وشاهد الكنيسة المعلقة ومارجرجس ودير الأنبا أنطونيوس وأبي سرجة بين أرشيف ١٩٠٥–١٩٣١ واليوم، وتجول داخلها بنقاط تفاعلية وحكاية صوتية.
 • «محتاجين / عندنا» (شبكة موارد بين الكنائس): لتبادل البروجيكتور ومعدات الصوت وكتب مدارس الأحد وخدام لغة الإشارة بين الخدمات والكنائس — باسم الخدمة فقط مع حماية تلقائية تمنع نشر أي أرقام شخصية.
 
@@ -51,7 +51,7 @@
 • الأجبية المقدسة (الصلوات السبع + صلاة الستار) مع منبهات صلاة يومية ووضع الليل.
 • الكتاب المقدس الكامل (٧٣ سفراً بما فيها الأسفار القانونية الثانية) بالتفسير الفوري والبحث الذكي بدون تشكيل وخطط القراءة والتظليل والملاحظات.
 • القطمارس والسنكسار اليومي المتجدد تلقائياً + ميزة «اتولدت إمتى؟» لمعرفة تاريخ ميلادك القبطي وقديسين يوم ميلادك.
-• ٣٤٨ مديحاً وتمجيداً قبطياً لـ ٢٢٠ قديساً وشهيداً بفلترة الحروف بنظام أورذوكسي والمفضلة والتمرير التلقائي ووضع القراءة المركزة.
+• ٣٨٥ مديحاً وتمجيداً قبطياً أصيلاً لـ ٢١٤ قديساً وشهيداً بفلترة الحروف بنظام أورذوكسي والمفضلة والتمرير التلقائي ووضع القراءة المركزة.
 • التسبحة والبصخة المقدسة (٩ أيام كاملة)، اتعلّم المرد معايا (٣٠٥ مرد ولحن)، مكتبة العظات الصوتية، أكاديمية القبطي، صلاة يسوع والمطانيات.
 • نوتة الاعتراف وفحص الضمير مشفّرة ومحفوظة ١٠٠٪ على جهازك فقط، مع مواعيد أب اعترافك بخصوصية تامة بكود خاص.
 ```
@@ -60,20 +60,20 @@
 - **App Name:**  
   `Orthodoxia — Coptic Companion`
 - **Short Description:**  
-  `Coptic Liturgies (Ar/En/Coptic), Agpeya, 73-Book Bible, Madayeh & 360° Heritage`
+  `Coptic Liturgies (Ar/En/Coptic), Agpeya, 73-Book Bible, 385 Madayeh & 360° Heritage`
 - **Full Description:**
 ```text
 Orthodoxia is a complete, calm, privacy-first Coptic Orthodox daily companion built for every member of the family—with core prayers, Bible, liturgies, and praises working fully offline.
 
 ✦ Exclusive Flagship Features:
-• Liturgy for All: One deacon updates the current part of the Divine Liturgy, and every phone displays it in the mode each person needs—Large Senior Print, Coptic + Meaning, complete English (St. Basil, St. Gregory & St. Cyril), or Deaf-friendly Sign Language visual cues & altar guidance.
+• Accessible Divine Liturgies (Basil, Gregory & Cyril): Every user chooses their preferred reading mode directly inside the Kholagy—Arabic/Coptic/Arabized, Large Senior Print, complete English (all 782 verses), or Deaf-friendly Sign Language visual altar guidance & reviewed clips.
 • Church Through Time: Drag a live timeline slider to compare authentic 1905–1931 archival photographs of Egypt's historic Coptic churches (Hanging Church, St. George, St. Anthony Monastery, Abu Serga) with today, plus 360° interactive hotspots.
 • Inter-Church Resource Sharing: Ministries share projectors, sound gear, Sunday school books, and sign-language servants safely under service names only—zero personal phone numbers permitted.
 
 ✦ Complete Offline Spiritual Library:
 • Full Kholagy (Basil, Gregory & Cyril), 39 Seasonal Fractions, Agpeya Hours, Pascha Week, Midnight Psalmody, Daily Katameros & Synaxarium.
 • 73-Book Holy Bible with instant patristic commentary, diacritic-free search, reading plans, highlights & notes.
-• 348 Coptic Praises & Tamagid for 220 saints with alphabetical filtering, favorites, focus mode & auto-scroll.
+• 385 authentic Coptic Praises & Tamagid for 214 saints with alphabetical filtering, favorites, focus mode & auto-scroll.
 • Local-only encrypted Confession Notes (never uploaded to any server), Coptic Academy, Sermons & Hymns audio player, and Coptic Birthday Saints finder.
 ```
 

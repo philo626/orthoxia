@@ -334,7 +334,7 @@ class _PriestHomeDashboardViewState extends State<PriestHomeDashboardView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'ابدأ الخدمة — القداس للجميع',
+                                'ابدأ الخدمة — إحنا فين في القداس؟',
                                 style: GoogleFonts.amiri(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
@@ -342,7 +342,7 @@ class _PriestHomeDashboardViewState extends State<PriestHomeDashboardView> {
                                 ),
                               ),
                               Text(
-                                'متابعة حية للشعب (خط كبير • English • لغة إشارة) أو تفويض شماس',
+                                'متابعة مباشرة للجزء الحالي أو تفويض شماس لهذه الخدمة فقط',
                                 style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
                               ),
                             ],

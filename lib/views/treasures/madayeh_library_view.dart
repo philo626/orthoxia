@@ -213,7 +213,7 @@ enum _MadayehCategory {
 }
 
 /// Complete Coptic Orthodox Madayeh & Tamagid Reader («مدايح الشهداء والقديسين»):
-/// - 348+ authentic Coptic praises across 220 saints & feasts
+/// - 385 authentic Coptic praises across 214 saints & feasts
 /// - Orsozoxi-style interactive horizontal Arabic Alphabet Ribbon (strips titles + «ال», alias-aware!)
 /// - Quick occasion chips (الكل • المفضلة • العذراء وكيهك • الأعياد • الملائكة • الشهداء • الآباء)
 /// - Full-text Arabic-normalized search across saint names, titles, refrains, AND verses
@@ -774,12 +774,11 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
                                 dense: true,
                                 value: safeMadyhId,
                                 items: saintMadayeh.map((m) {
-                                  final cCount = (m['couplets'] as List?)?.length ?? 0;
                                   final isFav = _favoriteIds.contains('${m['id']}');
                                   return DropdownMenuItem<String>(
                                     value: '${m['id']}',
                                     child: Text(
-                                      '${isFav ? '★ ' : ''}${m['title']} ($cCount بيت)',
+                                      '${isFav ? '★ ' : ''}${m['title']}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: GoogleFonts.cairo(
@@ -1024,9 +1023,9 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  '$title  •  $coupletCount بيت كامل',
+                                  title,
                                   style: GoogleFonts.cairo(
-                                    fontSize: 11.8,
+                                    fontSize: 12,
                                     fontWeight: FontWeight.w700,
                                     color: p.accent,
                                   ),
@@ -1158,7 +1157,7 @@ class _MadayehLibraryViewState extends State<MadayehLibraryView> {
                           Clipboard.setData(ClipboardData(text: buildFullPlain()));
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('تم نسخ المديح كاملاً ($coupletCount بيت)',
+                              content: Text('تم نسخ المديح كاملاً ✓',
                                   style: GoogleFonts.cairo()),
                             ),
                           );

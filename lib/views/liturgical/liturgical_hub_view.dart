@@ -188,7 +188,7 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
             Padding(
               padding: const EdgeInsets.only(top: 2, bottom: 10),
               child: Text(
-                'اختر طريقة العرض المناسبة لك جوا القداس: عربي • معرّب • قبطي • English • خط كبير • لغة إشارة',
+                'اختر طريقة العرض المناسبة لك جوا القداس: عربي • معرّب • قبطي • English • خط كبير • طقس',
                 style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
               ),
             ),

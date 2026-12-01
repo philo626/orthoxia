@@ -42,7 +42,7 @@
   - عربي + قبطي + معرّب
   - خط كبير واضح ومريح لكبار السن
   - ترجمة English كاملة لجميع القداسات الثلاثة (٧٨٢ فقرة)
-  - وضع لغة الإشارة وإرشاد المذبح البصري ومقاطع الإشارة للصم وضعاف السمع
+  - زر «طقس» لإظهار أو إخفاء الإرشادات الطقسية وصلوات الكاهن السرية، مع قراءات القداس اليومي وقراءات الآحاد كاملة
 • الكنيسة عبر الزمن (٣٦٠° وأرشيف تاريخي حقيقي): اسحب الشريط الزمني بيدك وشاهد الكنيسة المعلقة ومارجرجس ودير الأنبا أنطونيوس وأبي سرجة بين أرشيف ١٩٠٥–١٩٣١ واليوم، وتجول داخلها بنقاط تفاعلية وحكاية صوتية.
 • «محتاجين / عندنا» (شبكة موارد بين الكنائس): لتبادل البروجيكتور ومعدات الصوت وكتب مدارس الأحد وخدام لغة الإشارة بين الخدمات والكنائس — باسم الخدمة فقط مع حماية تلقائية تمنع نشر أي أرقام شخصية.
 
@@ -66,7 +66,7 @@
 Orthodoxia is a complete, calm, privacy-first Coptic Orthodox daily companion built for every member of the family—with core prayers, Bible, liturgies, and praises working fully offline.
 
 ✦ Exclusive Flagship Features:
-• Accessible Divine Liturgies (Basil, Gregory & Cyril): Every user chooses their preferred reading mode directly inside the Kholagy—Arabic/Coptic/Arabized, Large Senior Print, complete English (all 782 verses), or Deaf-friendly Sign Language visual altar guidance & reviewed clips.
+• Accessible Divine Liturgies (Basil, Gregory & Cyril): Every user chooses their preferred reading mode directly inside the Kholagy—Arabic/Coptic/Arabized, Large Senior Print, complete English (all 782 verses), and toggleable liturgical rubrics («طقس») with full daily & Sunday Katameros readings.
 • Church Through Time: Drag a live timeline slider to compare authentic 1905–1931 archival photographs of Egypt's historic Coptic churches (Hanging Church, St. George, St. Anthony Monastery, Abu Serga) with today, plus 360° interactive hotspots.
 • Inter-Church Resource Sharing: Ministries share projectors, sound gear, Sunday school books, and sign-language servants safely under service names only—zero personal phone numbers permitted.
 

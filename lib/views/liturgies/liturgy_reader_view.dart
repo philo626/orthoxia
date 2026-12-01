@@ -5,9 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/coptic_calendar_service.dart';
-import '../../core/services/sign_language_liturgy_catalog.dart';
 import '../../core/services/speech_pronunciation_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
@@ -176,14 +174,13 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
   bool _showCoptic = true;
   bool _showEnglish = false;
   bool _seniorMode = false;
-  bool _signLanguageMode = false;
   bool _showSilentPrayers = false;
-  final SignLanguageLiturgyCatalog _signCatalog = SignLanguageLiturgyCatalog();
+  bool _showRubrics = false; // Off by default; toggled via «طقس» in top bar!
   static const String _kPrefEn = 'liturgy_reader_en_v1';
   static const String _kPrefSenior = 'liturgy_reader_senior_v1';
-  static const String _kPrefSign = 'liturgy_reader_sign_v1';
-  bool _showRubrics = true;
+  static const String _kPrefRubrics = 'liturgy_reader_rubrics_v1';
   bool _synaxariumExpanded = true;
+  bool _isLoadingReadings = true;
   int _activeMilestoneIdx = 0;
 
   // Orsozoxi-style Liturgical Season Selector (auto-detected from Coptic calendar, 1-tap override)
@@ -281,15 +278,14 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
       final prefs = await SharedPreferences.getInstance();
       final savedEn = prefs.getBool(_kPrefEn) ?? false;
       final savedSenior = prefs.getBool(_kPrefSenior) ?? false;
-      final savedSign = prefs.getBool(_kPrefSign) ?? false;
-      await _signCatalog.ensureLoaded();
+      final savedRubrics = prefs.getBool(_kPrefRubrics) ?? false;
       if (!mounted) return;
-      if (savedEn || savedSenior || savedSign) {
+      if (savedEn || savedSenior || savedRubrics) {
         setState(() {
           _showEnglish = savedEn;
           _seniorMode = savedSenior;
-          _signLanguageMode = savedSign;
-          if (_seniorMode || _signLanguageMode) {
+          _showRubrics = savedRubrics;
+          if (_seniorMode) {
             _showArabic = true;
           }
         });
@@ -302,7 +298,7 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_kPrefEn, _showEnglish);
       await prefs.setBool(_kPrefSenior, _seniorMode);
-      await prefs.setBool(_kPrefSign, _signLanguageMode);
+      await prefs.setBool(_kPrefRubrics, _showRubrics);
     } catch (_) {}
   }
 
@@ -321,9 +317,13 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
   }
 
   Future<void> _reloadDailyReadings() async {
+    if (mounted) setState(() => _isLoadingReadings = true);
     final readings = await CopticCalendarService.getResolvedLiturgyReadings();
     if (mounted) {
-      setState(() => _dailyReadings = readings);
+      setState(() {
+        _dailyReadings = readings;
+        _isLoadingReadings = false;
+      });
     }
   }
 
@@ -869,6 +869,7 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                 value: _showRubrics,
                 onChanged: (v) {
                   setState(() => _showRubrics = v);
+                  _saveReaderModePrefs();
                   setSheet(() {});
                 },
               ),
@@ -1036,7 +1037,7 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
         : (liturgy.id == 'liturgy_gregory' ? 'القداس الغريغوري' : 'القداس الكيرلسي');
 
     // Compute cached TextStyles ONCE per build (massive FPS & memory boost!)
-    final effectiveFont = _seniorMode ? 24.5 : (_signLanguageMode ? 20.5 : _fontSize);
+    final effectiveFont = _seniorMode ? 24.5 : _fontSize;
     final styles = _LiturgyStyles.build(p, effectiveFont, fontScale);
     final rows = _buildVisibleRows(liturgy);
 
@@ -1290,19 +1291,17 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                     setState(() => _showArabic = !_showArabic);
                   }),
                   const SizedBox(width: 5),
-                  _langTogglePill(p, 'م', _showArabized && !_seniorMode && !_signLanguageMode, () {
+                  _langTogglePill(p, 'م', _showArabized && !_seniorMode, () {
                     setState(() {
                       _seniorMode = false;
-                      _signLanguageMode = false;
                       _showArabized = !_showArabized;
                     });
                     _saveReaderModePrefs();
                   }),
                   const SizedBox(width: 5),
-                  _langTogglePill(p, 'ق', _showCoptic && !_seniorMode && !_signLanguageMode, () {
+                  _langTogglePill(p, 'ق', _showCoptic && !_seniorMode, () {
                     setState(() {
                       _seniorMode = false;
-                      _signLanguageMode = false;
                       _showCoptic = !_showCoptic;
                     });
                     _saveReaderModePrefs();
@@ -1318,21 +1317,13 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                       _seniorMode = !_seniorMode;
                       if (_seniorMode) {
                         _showArabic = true;
-                        _signLanguageMode = false;
                       }
                     });
                     _saveReaderModePrefs();
                   }),
                   const SizedBox(width: 5),
-                  _langTogglePill(p, 'لغة الإشارة', _signLanguageMode, () {
-                    setState(() {
-                      _signLanguageMode = !_signLanguageMode;
-                      if (_signLanguageMode) {
-                        _showArabic = true;
-                        _seniorMode = false;
-                        _showSilentPrayers = false;
-                      }
-                    });
+                  _langTogglePill(p, 'طقس', _showRubrics, () {
+                    setState(() => _showRubrics = !_showRubrics);
                     _saveReaderModePrefs();
                   }),
                   const SizedBox(width: 5),
@@ -1643,7 +1634,7 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                 ),
               ),
             ],
-            if (sec.tafseer.isNotEmpty) ...[
+            if (_showRubrics && sec.tafseer.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
                 sec.tafseer,
@@ -1651,247 +1642,10 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                 style: styles.sectionSubtitle,
               ),
             ],
-            if (_signLanguageMode) ...[
-              const SizedBox(height: 10),
-              _buildSignLanguageSectionBox(
-                p,
-                liturgyId: context.read<LiturgyProvider>().selectedLiturgy?.id ?? 'liturgy_basil',
-                sectionIndex: sIdx,
-                sectionTitle: sec.title,
-              ),
-            ],
           ],
         ),
       ),
     );
-  }
-
-  Widget _buildSignLanguageSectionBox(
-    AppPalette p, {
-    required String liturgyId,
-    required int sectionIndex,
-    required String sectionTitle,
-  }) {
-    final meta = _signCatalog.getSectionMeta(liturgyId, sectionIndex);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: p.accent.withValues(alpha: 0.5), width: 1.2),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.sign_language_rounded, size: 19, color: p.accent),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  'ما يحدث الآن على المذبح: ${meta.visualCueAr}',
-                  style: GoogleFonts.cairo(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.bold,
-                    color: p.isDark ? p.gold : p.crimson,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            meta.altarActionAr,
-            style: GoogleFonts.cairo(fontSize: 12, height: 1.55, color: p.ink),
-          ),
-          const SizedBox(height: 8),
-          if (meta.hasReviewedVideo) ...[
-            ElevatedButton.icon(
-              onPressed: () async {
-                final uri = Uri.parse(
-                    'https://www.youtube.com/watch?v=${meta.reviewedYoutubeId}');
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: p.accent,
-                foregroundColor: p.onAccent,
-                visualDensity: VisualDensity.compact,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-              ),
-              icon: const Icon(Icons.play_circle_filled_rounded, size: 19),
-              label: Text(
-                'تشغيل مقطع لغة الإشارة المُراجَع',
-                style: GoogleFonts.cairo(
-                    fontSize: 12, fontWeight: FontWeight.bold),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  'مراجعة: ${meta.reviewerNote ?? 'خدمة الصم وضعاف السمع'}',
-                  style: GoogleFonts.cairo(
-                      fontSize: 11, color: p.sage, fontWeight: FontWeight.bold),
-                ),
-                TextButton(
-                  style: TextButton.styleFrom(
-                      visualDensity: VisualDensity.compact),
-                  onPressed: () => _openAttachSignClipDialog(
-                      p, liturgyId, sectionIndex, sectionTitle),
-                  child: Text('تعديل الرابط',
-                      style: GoogleFonts.cairo(fontSize: 11, color: p.accent)),
-                ),
-              ],
-            ),
-          ] else ...[
-            Text(
-              'مقطع لغة الإشارة لهذا الجزء قيد التسجيل والمراجعة مع أشخاص صم ومترجمي إشارة (لا نستخدم إشارة آلية).',
-              style: GoogleFonts.cairo(
-                  fontSize: 11, color: p.inkSecondary, height: 1.45),
-            ),
-            const SizedBox(height: 6),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                side: BorderSide(color: p.goldBorder),
-              ),
-              onPressed: () => _openAttachSignClipDialog(
-                  p, liturgyId, sectionIndex, sectionTitle),
-              icon: const Icon(Icons.video_call_rounded, size: 17),
-              label: Text(
-                'ربط مقطع إشارة مُراجَع (لمنسقي خدمة الصم)',
-                style: GoogleFonts.cairo(
-                    fontSize: 11.5, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Future<void> _openAttachSignClipDialog(
-    AppPalette p,
-    String liturgyId,
-    int sectionIndex,
-    String sectionTitle,
-  ) async {
-    final existing = _signCatalog.getSectionMeta(liturgyId, sectionIndex);
-    final urlCtrl = TextEditingController(
-      text: existing.hasReviewedVideo
-          ? 'https://youtu.be/${existing.reviewedYoutubeId}'
-          : '',
-    );
-    final reviewerCtrl = TextEditingController(text: existing.reviewerNote ?? '');
-    String? errorMsg;
-
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: p.surface,
-          title: Text(
-            'ربط مقطع لغة إشارة مُراجَع',
-            style: GoogleFonts.amiri(
-                fontSize: 21, fontWeight: FontWeight.bold, color: p.ink),
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'الجزء: $sectionTitle',
-                  style: GoogleFonts.cairo(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.bold,
-                      color: p.gold),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: urlCtrl,
-                  decoration: InputDecoration(
-                    labelText: 'رابط YouTube أو معرّف الفيديو',
-                    hintText: 'https://youtu.be/...',
-                    filled: true,
-                    fillColor: p.surfaceElevated,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: reviewerCtrl,
-                  decoration: InputDecoration(
-                    labelText: 'جهة المراجعة (مثل: خدمة الصم...)',
-                    filled: true,
-                    fillColor: p.surfaceElevated,
-                    border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-                if (errorMsg != null) ...[
-                  const SizedBox(height: 8),
-                  Text(errorMsg!,
-                      style: GoogleFonts.cairo(
-                          fontSize: 11.5,
-                          color: p.crimson,
-                          fontWeight: FontWeight.bold)),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('إلغاء',
-                  style: GoogleFonts.cairo(color: p.inkSecondary)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: p.accent, foregroundColor: p.onAccent),
-              onPressed: () async {
-                final res = await _signCatalog.saveReviewedClipWithSyncStatus(
-                  liturgyId: liturgyId,
-                  sectionIndex: sectionIndex,
-                  rawYoutubeUrlOrId: urlCtrl.text,
-                  reviewerName: reviewerCtrl.text,
-                );
-                if (!res.ok) {
-                  setDialogState(() {
-                    errorMsg =
-                        'رابط YouTube غير صالح. الصق رابطاً مثل https://youtu.be/XXXXXXXXXXX';
-                  });
-                  return;
-                }
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (mounted) {
-                  setState(() {});
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        res.syncedToCloud
-                            ? 'تم نشر مقطع لغة الإشارة المُراجَع لجميع المستخدمين ✓'
-                            : 'تم حفظ المقطع محلياً على جهازك ✓',
-                        style: GoogleFonts.cairo(fontSize: 12.5),
-                      ),
-                    ),
-                  );
-                }
-              },
-              child: Text('حفظ المقطع',
-                  style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
-            ),
-          ],
-        ),
-      ),
-    );
-    urlCtrl.dispose();
-    reviewerCtrl.dispose();
   }
 
   Widget _buildSectionNavFooter(
@@ -2118,9 +1872,43 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
               child: Text(
                 body,
                 style: GoogleFonts.amiri(
-                  fontSize: (_fontSize + 1) * fontScale,
+                  fontSize: ((_seniorMode ? 24.5 : _fontSize) + 1) * fontScale,
                   height: 1.9,
                   color: p.ink,
+                ),
+              ),
+            ),
+          ] else if (_isLoadingReadings) ...[
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: p.accent,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'جاري تحميل نص القراءة الكامل لليوم...',
+                  style: GoogleFonts.cairo(fontSize: 12, color: p.inkMuted),
+                ),
+              ],
+            ),
+          ] else ...[
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _reloadDailyReadings,
+              icon: Icon(Icons.refresh_rounded, size: 17, color: p.accent),
+              label: Text(
+                'إعادة تحميل نص القراءة',
+                style: GoogleFonts.cairo(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: p.accent,
                 ),
               ),
             ),
@@ -2440,7 +2228,6 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
 
             // Mode A: Parallel 2-Column Coptic Reader Style (NO IntrinsicHeight — zero double-layout lag!)
             if (!_seniorMode &&
-                !_signLanguageMode &&
                 _layoutMode == 'coptic_reader' &&
                 ((_showArabized && hasArabized) || (_showCoptic && hasCoptic))) ...[
               Row(
@@ -2508,12 +2295,11 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                   child: Text(verse.english, style: styles.english),
                 ),
               ],
-              if (!_seniorMode && !_signLanguageMode && _showArabized && _layoutMode != 'arabic' && hasArabized) ...[
+              if (!_seniorMode && _showArabized && _layoutMode != 'arabic' && hasArabized) ...[
                 const SizedBox(height: 5),
                 Text(verse.arabized, style: styles.arabized),
               ],
               if (!_seniorMode &&
-                  !_signLanguageMode &&
                   _showCoptic &&
                   (_layoutMode == 'tri' || _layoutMode == 'kholagy_book') &&
                   hasCoptic) ...[

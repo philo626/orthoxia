@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:orthodox_app/core/services/app_release_helper.dart';
 import 'package:orthodox_app/core/services/content_moderation_service.dart';
+import 'package:orthodox_app/core/services/coptic_calendar_service.dart';
 import 'package:orthodox_app/core/services/live_liturgy_service.dart';
 import 'package:orthodox_app/core/services/sign_language_liturgy_catalog.dart';
 import 'package:orthodox_app/models/church_resource_model.dart';
@@ -22,6 +25,15 @@ import 'package:orthodox_app/views/treasures/madayeh_library_view.dart';
 import 'package:provider/provider.dart';
 
 void main() {
+  setUpAll(() {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
+  setUp(() {
+    rootBundle.clear();
+  });
+
   group('Feature 1 — «محتاجين / عندنا» Inter-Church Resource Sharing Network', () {
     test('PrivacyGuard blocks Egyptian mobile numbers, Arabic-Indic digits, +20, and hyphenated numbers while allowing clean ministry text', () {
       expect(ChurchResourcePrivacyGuard.containsPersonalPhone('اتصل على 01234567890'), isTrue);
@@ -503,13 +515,38 @@ void main() {
       expect(find.byIcon(Icons.fullscreen_exit_rounded), findsOneWidget);
     });
 
-    testWidgets('LiturgyReaderView provides user-selectable EN, Senior Large Print, and Sign Language modes directly inside normal Liturgies', (tester) async {
+    testWidgets('CopticCalendarService resolves FULL cross-chapter & Sunday Katameros readings for Liturgy of the Word', (tester) async {
+      // Dec 1 2026 after 5pm = 23 Hathor -> Acts 15:36-16:5 (cross-chapter!)
+      late Map<String, Map<String, String>> weekdayReadings;
+      late Map<String, Map<String, String>> sundayReadings;
+      await tester.runAsync(() async {
+        weekdayReadings = await CopticCalendarService.getResolvedLiturgyReadings(
+          DateTime(2026, 12, 1, 18, 0),
+        );
+        sundayReadings = await CopticCalendarService.getResolvedLiturgyReadings(
+          DateTime(2026, 9, 13, 9, 0), // 1st Sunday of Tout
+        );
+      });
+      for (final slot in ['pauline', 'catholic', 'acts', 'psalm', 'gospel']) {
+        expect((weekdayReadings[slot]?['text'] ?? '').trim(), isNotEmpty,
+            reason: 'Missing weekday text for $slot');
+        expect((sundayReadings[slot]?['text'] ?? '').trim(), isNotEmpty,
+            reason: 'Missing Sunday text for $slot');
+      }
+      // Cross-chapter Acts 15:36-16:5 must have all 11 verses (> 900 chars), NOT 1 truncated verse!
+      expect((weekdayReadings['acts']?['text'] ?? '').length, greaterThan(900));
+      expect(weekdayReadings['acts']?['ref'], contains('16: 5'));
+      expect(sundayReadings['gospel']?['ref'], contains('الأحد الأول'));
+    });
+
+    testWidgets('LiturgyReaderView removes Sign Language and adds top-bar Rubrics («طقس») toggle off-by-default', (tester) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(412, 915);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
+      // Render LiturgyReaderView and verify top bar pills & Rubrics («طقس») toggle
       final litProvider = LiturgyProvider();
       await tester.runAsync(() => litProvider.loadLiturgies());
       await tester.pumpWidget(
@@ -533,29 +570,36 @@ void main() {
       expect(litProvider.selectedLiturgy, isNotNull);
       expect(find.text('EN'), findsOneWidget);
       expect(find.text('خط كبير'), findsOneWidget);
-      expect(find.text('لغة الإشارة'), findsOneWidget);
+      expect(find.text('طقس'), findsOneWidget);
+      expect(find.text('لغة الإشارة'), findsNothing);
 
-      // 1. User enables English directly inside the normal Divine Liturgy
+      // Rubrics & section tafseer are OFF by default!
+      final firstSec = litProvider.selectedLiturgy!.sections.first;
+      final firstRubric = firstSec.verses.firstWhere((v) => v.role == 'rubric');
+      expect(find.text(firstRubric.arabic), findsNothing);
+      if (firstSec.tafseer.isNotEmpty) {
+        expect(find.text(firstSec.tafseer), findsNothing);
+      }
+
+      // User enables English directly inside the normal Divine Liturgy
       await tester.ensureVisible(find.text('EN'));
       await tester.tap(find.text('EN'));
       await tester.pump();
-      expect(
-        find.textContaining(litProvider.selectedLiturgy!.sections.first.titleEn),
-        findsWidgets,
-      );
+      expect(find.textContaining(firstSec.titleEn), findsWidgets);
 
-      // 2. User enables Large Senior Print mode
+      // User enables Large Senior Print mode
       await tester.ensureVisible(find.text('خط كبير'));
       await tester.tap(find.text('خط كبير'));
       await tester.pump();
 
-      // 3. User enables Sign Language & Altar Guidance mode directly inside the normal Liturgy
-      await tester.ensureVisible(find.text('لغة الإشارة'));
-      await tester.tap(find.text('لغة الإشارة'));
+      // User enables «طقس» toggle in top bar -> rubrics & section ritual notes appear!
+      await tester.ensureVisible(find.text('طقس'));
+      await tester.tap(find.text('طقس'));
       await tester.pump();
-      expect(find.byIcon(Icons.sign_language_rounded), findsWidgets);
-      expect(find.textContaining('ما يحدث الآن على المذبح'), findsWidgets);
-      expect(find.textContaining('مقطع لغة الإشارة'), findsWidgets);
+      if (firstSec.tafseer.isNotEmpty) {
+        expect(find.text(firstSec.tafseer), findsOneWidget);
+      }
+      expect(find.text(firstRubric.arabic), findsOneWidget);
     });
   });
 }

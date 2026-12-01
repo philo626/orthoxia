@@ -40,6 +40,7 @@ class CopticCalendarService {
 
   static Map<String, dynamic>? _lectionaryData;
   static Map<String, dynamic>? _synaxariumArabicData;
+  static Map<String, dynamic>? _completeKatamerosCache;
   static List<dynamic>? _bibleRawCache;
 
   /// In the Coptic Orthodox Church, the new liturgical day begins at Vespers (5:00 PM / 17:00).
@@ -69,21 +70,21 @@ class CopticCalendarService {
     if (_lectionaryData != null && _synaxariumArabicData != null) return;
     try {
       if (_lectionaryData == null) {
-        final raw = await rootBundle.loadString('assets/data/coptic_lectionary.json');
+        final raw = await rootBundle.loadString('assets/data/coptic_lectionary.json', cache: false);
         _lectionaryData = jsonDecode(raw) as Map<String, dynamic>;
       }
     } catch (_) {}
 
     try {
       if (_synaxariumArabicData == null) {
-        final rawSyn = await rootBundle.loadString('assets/data/synaxarium_ar.json');
+        final rawSyn = await rootBundle.loadString('assets/data/synaxarium_ar.json', cache: false);
         _synaxariumArabicData = jsonDecode(rawSyn) as Map<String, dynamic>;
       }
     } catch (_) {}
   }
 
   static Future<void> _ensureBibleLoaded() async {
-    if (_bibleRawCache != null) return;
+    if (_bibleRawCache != null && _bibleRawCache!.isNotEmpty) return;
     try {
       final bd = await rootBundle.load('assets/data/bible.json');
       final rawBible = utf8.decode(
@@ -96,13 +97,26 @@ class CopticCalendarService {
     }
   }
 
+  static Future<void> _ensureCompleteKatamerosLoaded() async {
+    if (_completeKatamerosCache != null) return;
+    try {
+      final raw = await rootBundle.loadString('assets/data/katameros_complete.json', cache: false);
+      _completeKatamerosCache = jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      _completeKatamerosCache = {};
+    }
+  }
+
   /// Resolves the FULL vocalized Smith & Van Dyck Arabic text for today's Liturgy of the Word
   /// readings (Pauline, Catholic, Acts, Psalm, Gospel) using the 5:00 PM Vespers liturgical clock.
+  /// Automatically uses the authentic Sunday Katameros on Sundays (from `katameros_complete.json`)
+  /// and full cross-chapter Annual Katameros on weekdays — guaranteeing 100% complete readings!
   static Future<Map<String, Map<String, String>>> getResolvedLiturgyReadings([DateTime? now]) async {
     await ensureLectionaryLoaded();
     await _ensureBibleLoaded();
 
-    final cDate = todayLiturgical(now);
+    final effectiveDate = effectiveLiturgicalDate(now);
+    final cDate = fromGregorian(effectiveDate);
     final blueprint = getDailyReadingsBlueprint(cDate.month, cDate.day);
     final result = <String, Map<String, String>>{};
 
@@ -133,6 +147,54 @@ class CopticCalendarService {
         };
       }
     }
+
+    // On Sundays (months 1..12), enrich with authentic Coptic Sunday Katameros (`katameros_complete.json`)
+    if (effectiveDate.weekday == DateTime.sunday && cDate.month <= 12) {
+      await _ensureCompleteKatamerosLoaded();
+      final sundaysMonths = _completeKatamerosCache?['sundays_katameros'] as List<dynamic>?;
+      if (sundaysMonths != null) {
+        Map<String, dynamic>? monthObj;
+        for (final m in sundaysMonths) {
+          if (m is Map<String, dynamic> && (m['month_num'] as num?)?.toInt() == cDate.month) {
+            monthObj = m;
+            break;
+          }
+        }
+        final sundays = monthObj?['sundays'] as List<dynamic>?;
+        if (sundays != null && sundays.isNotEmpty) {
+          final sundayIdx = ((cDate.day - 1) ~/ 7).clamp(0, sundays.length - 1);
+          final sunObj = sundays[sundayIdx] as Map<String, dynamic>;
+          final sunTitle = '${sunObj['title'] ?? ''}'.trim();
+          final readings = sunObj['readings'] as List<dynamic>? ?? [];
+          for (final rawR in readings) {
+            if (rawR is! Map<String, dynamic>) continue;
+            final sec = '${rawR['section'] ?? ''}'.trim();
+            final ref = '${rawR['ref'] ?? ''}'.trim();
+            final txt = '${rawR['text'] ?? ''}'.trim();
+            if (txt.isEmpty) continue;
+            String? slotKey;
+            if (sec.contains('البولس')) {
+              slotKey = 'pauline';
+            } else if (sec.contains('الكاثوليكون')) {
+              slotKey = 'catholic';
+            } else if (sec.contains('الإبركسيس')) {
+              slotKey = 'acts';
+            } else if (sec.contains('إنجيل القداس') || sec == 'الإنجيل') {
+              slotKey = 'gospel';
+            }
+            if (slotKey != null) {
+              result[slotKey] = {
+                'type': sec,
+                'book': '',
+                'ref': sunTitle.isNotEmpty ? '$sunTitle • $ref' : ref,
+                'text': txt,
+              };
+            }
+          }
+        }
+      }
+    }
+
     return result;
   }
 
@@ -173,48 +235,99 @@ class CopticCalendarService {
     }).toList();
   }
 
+  static String _normalizeDigits(String raw) {
+    const ar = '٠١٢٣٤٥٦٧٨٩';
+    var out = raw;
+    for (int i = 0; i < ar.length; i++) {
+      out = out.replaceAll(ar[i], '$i');
+    }
+    return out;
+  }
+
   static String _extractBiblePassage(String bookName, int chapterNum, String verseSpec) {
     final books = _bibleRawCache;
     if (books == null || books.isEmpty) return '';
 
+    final cleanBook = bookName.trim();
     Map<String, dynamic>? matchedBook;
+    // Pass 1: Exact name match first (prevents e.g. 'يوحنا الأولى' matching 'إنجيل يوحنا')
     for (final raw in books) {
       final b = raw as Map<String, dynamic>;
-      final name = (b['name'] ?? '').toString();
-      if (name == bookName || name.contains(bookName) || bookName.contains(name)) {
+      if ((b['name'] ?? '').toString().trim() == cleanBook) {
         matchedBook = b;
         break;
+      }
+    }
+    // Pass 2: Substring fallback
+    if (matchedBook == null) {
+      for (final raw in books) {
+        final b = raw as Map<String, dynamic>;
+        final name = (b['name'] ?? '').toString().trim();
+        if (name.contains(cleanBook) || cleanBook.contains(name)) {
+          matchedBook = b;
+          break;
+        }
       }
     }
     if (matchedBook == null) return '';
 
     final chapters = matchedBook['chapters'] as List<dynamic>? ?? [];
     if (chapters.isEmpty) return '';
+
+    final normSpec = _normalizeDigits(verseSpec).trim();
+    final buf = StringBuffer();
+
+    // Support cross-chapter specs such as "36-16:5" or "32-12:2" or "25-2:10"
+    final crossMatch = RegExp(r'^(\d+)\s*-\s*(\d+)\s*:\s*(\d+)$').firstMatch(normSpec);
+    if (crossMatch != null) {
+      final startV = int.tryParse(crossMatch.group(1)!) ?? 1;
+      final endCh = int.tryParse(crossMatch.group(2)!) ?? chapterNum;
+      final endV = int.tryParse(crossMatch.group(3)!) ?? 1;
+      final safeStartCh = chapterNum.clamp(1, chapters.length);
+      final safeEndCh = endCh.clamp(safeStartCh, chapters.length);
+      for (int ch = safeStartCh; ch <= safeEndCh; ch++) {
+        final chVerses = chapters[ch - 1] as List<dynamic>? ?? [];
+        if (chVerses.isEmpty) continue;
+        final fromIdx = (ch == safeStartCh ? startV - 1 : 0).clamp(0, chVerses.length - 1);
+        final toIdx = (ch == safeEndCh ? endV - 1 : chVerses.length - 1).clamp(fromIdx, chVerses.length - 1);
+        for (int i = fromIdx; i <= toIdx; i++) {
+          final vText = chVerses[i].toString().trim();
+          if (vText.isEmpty) continue;
+          buf.write('$vText (${i + 1}) ');
+        }
+      }
+      return buf.toString().trim();
+    }
+
+    // Support single-chapter & comma-separated segments (e.g. "1-5, 10-14")
     final chIdx = (chapterNum - 1).clamp(0, chapters.length - 1);
     final verses = chapters[chIdx] as List<dynamic>? ?? [];
     if (verses.isEmpty) return '';
 
-    final rangeMatch = RegExp(r'(\d+)\s*-\s*(\d+)').firstMatch(verseSpec);
-    int startV = 1;
-    int endV = verses.length;
-    if (rangeMatch != null) {
-      startV = int.tryParse(rangeMatch.group(1)!) ?? 1;
-      endV = int.tryParse(rangeMatch.group(2)!) ?? verses.length;
-    } else {
-      final single = int.tryParse(verseSpec.replaceAll(RegExp(r'[^0-9]'), ''));
-      if (single != null && single > 0) {
-        startV = single;
-        endV = single;
+    final segments = normSpec.split(RegExp(r'[,،;]'));
+    for (final segRaw in segments) {
+      final seg = segRaw.trim();
+      if (seg.isEmpty) continue;
+      final rangeMatch = RegExp(r'(\d+)\s*-\s*(\d+)').firstMatch(seg);
+      int startV = 1;
+      int endV = verses.length;
+      if (rangeMatch != null) {
+        startV = int.tryParse(rangeMatch.group(1)!) ?? 1;
+        endV = int.tryParse(rangeMatch.group(2)!) ?? verses.length;
+      } else {
+        final single = int.tryParse(seg.replaceAll(RegExp(r'[^0-9]'), ''));
+        if (single != null && single > 0) {
+          startV = single;
+          endV = single;
+        }
       }
-    }
-
-    final safeStart = (startV - 1).clamp(0, verses.length - 1);
-    final safeEnd = (endV - 1).clamp(safeStart, verses.length - 1);
-    final buf = StringBuffer();
-    for (int i = safeStart; i <= safeEnd; i++) {
-      final vText = verses[i].toString().trim();
-      if (vText.isEmpty) continue;
-      buf.write('$vText (${i + 1}) ');
+      final safeStart = (startV - 1).clamp(0, verses.length - 1);
+      final safeEnd = (endV - 1).clamp(safeStart, verses.length - 1);
+      for (int i = safeStart; i <= safeEnd; i++) {
+        final vText = verses[i].toString().trim();
+        if (vText.isEmpty) continue;
+        buf.write('$vText (${i + 1}) ');
+      }
     }
     return buf.toString().trim();
   }

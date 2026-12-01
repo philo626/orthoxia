@@ -1150,6 +1150,85 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
 
                   const SizedBox(height: 12),
 
+                  // Daily Personalized Spiritual Encouragement Strip
+                  Builder(
+                    builder: (context) {
+                      final dailyEnc = trackerProv.getDailyEncouragement();
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: () => Navigator.push(
+                            context,
+                            luxeRoute(const SpiritualTrackerView()),
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.surfaceElevated,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: p.goldBorder),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: p.goldSoft,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(color: p.goldBorder),
+                                  ),
+                                  child: Icon(
+                                    Icons.wb_sunny_outlined,
+                                    size: 18,
+                                    color: p.accent,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'تشجيع يومك • ${dailyEnc.title}',
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: p.accent,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        dailyEnc.body,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 11.8,
+                                          color: p.ink,
+                                          height: 1.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_left_rounded,
+                                  size: 18,
+                                  color: p.inkMuted,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+
                   // Automatic Upcoming Feast / Fast Countdown Strip (within 14 days)
                   _buildUpcomingFeastStrip(p),
 

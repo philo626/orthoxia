@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Outer Sacred Halo Ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.4"
+        android:pathData="M12,2.2A9.8,9.8 0 1,0 12,21.8A9.8,9.8 0 1,0 12,2.2Z" />
+    <!-- Authentic Coptic Cross (Vertical & Horizontal Bars with Trefoil Ends) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.1,5.2h1.8v13.6h-1.8zM5.2,11.1h13.6v1.8h-13.6z" />
+    <!-- Coptic Cross Trefoil Tips (Top, Bottom, Left, Right) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,4.4a1.15,1.15 0 1,0 0,2.3a1.15,1.15 0 1,0 0,-2.3zM12,17.3a1.15,1.15 0 1,0 0,2.3a1.15,1.15 0 1,0 0,-2.3zM4.4,12a1.15,1.15 0 1,0 2.3,0a1.15,1.15 0 1,0 -2.3,0zM17.3,12a1.15,1.15 0 1,0 2.3,0a1.15,1.15 0 1,0 -2.3,0z" />
+    <!-- 4 Corner Rays (Symbolizing the 4 Evangelists) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8.1,8.1a0.75,0.75 0 1,0 1.5,0a0.75,0.75 0 1,0 -1.5,0zM14.4,8.1a0.75,0.75 0 1,0 1.5,0a0.75,0.75 0 1,0 -1.5,0zM8.1,15.9a0.75,0.75 0 1,0 1.5,0a0.75,0.75 0 1,0 -1.5,0zM14.4,15.9a0.75,0.75 0 1,0 1.5,0a0.75,0.75 0 1,0 -1.5,0z" />
+</vector>

@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/confession_service.dart';
 import '../../core/services/firebase_service.dart';
+import '../../core/services/notification_service.dart';
 import '../../core/services/patron_saint_service.dart';
 import '../../core/services/security_guard_service.dart';
 import '../../core/services/storage_service.dart';
@@ -14,6 +15,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/brand_marks.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/diocese_church_picker.dart';
+import '../../core/widgets/prayer_reminders_configurator.dart';
 import '../../core/widgets/saint_icon_avatar.dart';
 import '../../models/confession_models.dart';
 import '../../providers/theme_provider.dart';
@@ -21,6 +23,7 @@ import '../confession/fathers_directory_view.dart';
 import '../main_navigation_shell.dart';
 import '../priest/priest_navigation_shell.dart';
 import '../profile/privacy_policy_view.dart';
+import 'password_reset_otp_sheet.dart';
 
 class AuthView extends StatefulWidget {
   const AuthView({super.key});
@@ -60,17 +63,27 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
     {
       'image': 'assets/images/christ_pantocrator.jpg',
       'verse': '«أَنَا هُوَ نُورُ الْعَالَمِ»  •  يو ٨: ١٢',
-      'caption': 'السيد المسيح ضابط الكل — سلامك كل يوم',
+      'caption': 'السيد المسيح ضابط الكل — بيت صلاة في قلب يومك',
     },
     {
       'image': 'assets/images/christ_good_shepherd.jpg',
       'verse': '«أَنَا هُوَ الرَّاعِي الصَّالِحُ»  •  يو ١٠: ١١',
-      'caption': 'معاك خطوة بخطوة في صلواتك وقانونك',
+      'caption': 'القداس والأجبية والتشجيع اليومي خطوة بخطوة معاك',
+    },
+    {
+      'image': 'assets/images/christ_calming_storm.jpg',
+      'verse': '«سَلاَماً أَتْرُكُ لَكُمْ»  •  يو ١٤: ٢٧',
+      'caption': 'كلمة حية تريح النفس وسط الزحام والعواصف',
     },
     {
       'image': 'assets/images/christ_resurrection.jpg',
       'verse': '«هَأَنَا مَعَكُمْ كُلَّ الأَيَّامِ»  •  مت ٢٨: ٢٠',
-      'caption': 'نور القيامة يملأ بيتك ويومك',
+      'caption': 'نور القيامة وتاريخ كنيستك الحيّ ٣٦٠°',
+    },
+    {
+      'image': 'assets/images/christ_ascension.jpg',
+      'verse': '«دَعَوْتُكَ بِاسْمِكَ. أَنْتَ لِي»  •  إش ٤٣: ١',
+      'caption': 'تذكيرات صلاة باسمك ونوتة روحية مشفّرة',
     },
   ];
 
@@ -173,6 +186,8 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
     await _storage.setGuestMode(_pendingGuest);
     await _storage.setOnboardingCompleted(true);
     await _storage.setAuthV2Completed(true);
+    await _storage.setWalkthroughCompleted(true);
+    unawaited(NotificationService().syncScheduledNotifications());
 
     if (isPriest) {
       await _storage.setPriestTitlePrefix(_priestTitlePrefix);
@@ -397,209 +412,31 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
   }
 
   void _showForgotPasswordSheet() {
-    final resetCtrl = TextEditingController(
-      text: FirebaseService.normalizeEmail(_emailCtrl.text),
-    );
-    final linkCtrl = TextEditingController();
-    final newPassCtrl = TextEditingController();
-    bool sending = false;
-    bool useInAppReset = false;
-    bool obscureNew = true;
-    String? feedback;
-    bool isSuccess = false;
-
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final p = ctx.palette;
-        return StatefulBuilder(
-          builder: (ctx, setSheet) => Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-            child: SingleChildScrollView(
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(22, 14, 22, 26),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-                  border: Border(top: BorderSide(color: p.border)),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: p.border,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'استعادة كلمة المرور',
-                      style: GoogleFonts.amiri(
-                        fontSize: 23,
-                        fontWeight: FontWeight.bold,
-                        color: p.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    // 2-mode switch: Send Link OR Paste Link inside the App
-                    Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: p.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _segmentedTab(
-                              p: p,
-                              label: 'ابعت رابط للإيميل',
-                              active: !useInAppReset,
-                              onTap: () => setSheet(() {
-                                useInAppReset = false;
-                                feedback = null;
-                              }),
-                            ),
-                          ),
-                          Expanded(
-                            child: _segmentedTab(
-                              p: p,
-                              label: 'عندي الرابط — غيّر هنا',
-                              active: useInAppReset,
-                              onTap: () => setSheet(() {
-                                useInAppReset = true;
-                                feedback = null;
-                              }),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    if (!useInAppReset) ...[
-                      Text(
-                        'اكتب الإيميل اللي سجّلت بيه وهنبعتلك رسالة من أرثوذكسيا فيها رابط تغيير كلمة المرور.',
-                        style: GoogleFonts.cairo(fontSize: 12.5, color: p.inkSecondary, height: 1.55),
-                      ),
-                      const SizedBox(height: 14),
-                      Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: TextField(
-                          controller: resetCtrl,
-                          keyboardType: TextInputType.emailAddress,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          style: GoogleFonts.cairo(color: p.ink, fontSize: 14),
-                          decoration: const InputDecoration(
-                            hintText: 'name@gmail.com',
-                            prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
-                          ),
-                        ),
-                      ),
-                    ] else ...[
-                      Text(
-                        'لو وصلك الرابط على الإيميل ومفتحش في المتصفح، انسخه كامل والصقه هنا وهنغيّر كلمة المرور فوراً من داخل التطبيق:',
-                        style: GoogleFonts.cairo(fontSize: 12.5, color: p.inkSecondary, height: 1.55),
-                      ),
-                      const SizedBox(height: 12),
-                      Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: TextField(
-                          controller: linkCtrl,
-                          maxLines: 2,
-                          style: GoogleFonts.cairo(color: p.ink, fontSize: 12.5),
-                          decoration: const InputDecoration(
-                            hintText: 'الصق رابط الاستعادة من الإيميل هنا...',
-                            prefixIcon: Icon(Icons.link_rounded, size: 20),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: newPassCtrl,
-                        obscureText: obscureNew,
-                        style: GoogleFonts.cairo(color: p.ink, fontSize: 14),
-                        decoration: InputDecoration(
-                          hintText: 'كلمة المرور الجديدة (٨ أحرف بحروف وأرقام)',
-                          prefixIcon: const Icon(Icons.lock_reset_rounded, size: 20),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              obscureNew ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                              color: p.inkMuted,
-                              size: 20,
-                            ),
-                            onPressed: () => setSheet(() => obscureNew = !obscureNew),
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (feedback != null) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: (isSuccess ? p.sage : p.danger).withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          feedback!,
-                          style: GoogleFonts.cairo(
-                            fontSize: 12.5,
-                            color: isSuccess ? p.sage : p.danger,
-                            fontWeight: FontWeight.w600,
-                            height: 1.55,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: sending
-                          ? null
-                          : () async {
-                              setSheet(() {
-                                sending = true;
-                                feedback = null;
-                              });
-                              final res = !useInAppReset
-                                  ? await _firebase.sendPasswordResetEmail(resetCtrl.text)
-                                  : await _firebase.confirmPasswordResetFromLink(
-                                      linkOrCode: linkCtrl.text,
-                                      newPassword: newPassCtrl.text,
-                                    );
-                              if (!ctx.mounted) return;
-                              setSheet(() {
-                                sending = false;
-                                isSuccess = res.success;
-                                feedback = res.message;
-                              });
-                              if (useInAppReset && res.success) {
-                                _passCtrl.text = newPassCtrl.text;
-                              }
-                            },
-                      child: sending
-                          ? SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: p.onAccent),
-                            )
-                          : Text(!useInAppReset ? 'إرسال رابط الاستعادة' : 'تغيير كلمة المرور الآن'),
-                    ),
-                  ],
-                ),
+      builder: (_) => PasswordResetOtpSheet(
+        initialEmail: _emailCtrl.text,
+        onPasswordResetSuccess: (email, newPass) {
+          if (!mounted) return;
+          setState(() {
+            _emailCtrl.text = email;
+            _passCtrl.text = newPass;
+            _isLogin = true;
+            _errorMsg = null;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              content: Text(
+                'تم تحديث كلمة المرور بنجاح ✓ تقدر تسجّل دخولك الآن.',
+                style: GoogleFonts.cairo(fontSize: 12.5),
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -1721,11 +1558,35 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
               const SizedBox(height: 8),
               TextField(
                 controller: _nameCtrl,
+                onChanged: (_) => setState(() {}),
                 style: GoogleFonts.cairo(color: p.ink, fontSize: 14.5),
                 decoration: const InputDecoration(
                   hintText: 'مثال: كيرلس، مريم، مينا...',
                   prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
                 ),
+              ),
+              const SizedBox(height: 18),
+              // Personalized Opt-In Prayer Schedule Right During Setup!
+              Row(
+                children: [
+                  Icon(Icons.notifications_active_rounded, size: 18, color: p.accent),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'مواعيد تنبيه الصلاة باسمك (اختياري)',
+                      style: GoogleFonts.cairo(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: p.ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              PrayerRemindersConfigurator(
+                previewUserName: _nameCtrl.text,
+                compact: true,
               ),
               const SizedBox(height: 20),
               Row(

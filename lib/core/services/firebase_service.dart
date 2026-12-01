@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../firebase_options.dart';
 import '../../models/prayer_request_model.dart';
@@ -463,6 +465,159 @@ class FirebaseService {
         success: false,
         isCloudBacked: true,
         message: _arabicAuthError(e.code),
+      );
+    }
+  }
+
+  static const String _otpFunctionsBaseUrl =
+      'https://us-central1-coptic-companion-e08f0.cloudfunctions.net';
+
+  /// Requests a 6-digit OTP verification code to be emailed from Orthodoxia's custom SMTP email.
+  Future<FirebaseAuthResult> requestPasswordResetOtp(String email) async {
+    final trimmed = normalizeEmail(email);
+    if (trimmed.isEmpty || !trimmed.contains('@') || !trimmed.contains('.')) {
+      return const FirebaseAuthResult(
+        success: false,
+        isCloudBacked: false,
+        errorCode: 'invalid-email',
+        message: 'من فضلك اكتب الإيميل بتاعك بشكل صحيح الأول.',
+      );
+    }
+    if (!SecurityGuardService().allowAction(
+      'auth_pwd_otp_req',
+      cooldown: const Duration(seconds: 15),
+      maxPerWindow: 6,
+      window: const Duration(minutes: 10),
+    )) {
+      return const FirebaseAuthResult(
+        success: false,
+        isCloudBacked: true,
+        errorCode: 'too-many-requests',
+        message: 'لسه باعتينلك كود من ثواني — راجع الإيميل (أو Spam) أو استنى شوية وحاول تاني.',
+      );
+    }
+
+    try {
+      final uri = Uri.parse('$_otpFunctionsBaseUrl/requestPasswordResetOtp');
+      final response = await http
+          .post(
+            uri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({'email': trimmed}),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      if (response.statusCode == 404) {
+        return const FirebaseAuthResult(
+          success: false,
+          isCloudBacked: false,
+          errorCode: 'otp-endpoint-not-deployed',
+          message:
+              'خدمة إرسال الكود من الإيميل المخصص لسه ما اتفعلتش على السيرفر — تقدر تستخدم زر «إرسال رابط فوري» تحت لحد ما تتفعل.',
+        );
+      }
+
+      Map<String, dynamic> data = {};
+      try {
+        data = jsonDecode(response.body) as Map<String, dynamic>;
+      } catch (_) {}
+
+      final ok = response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          data['success'] == true;
+      return FirebaseAuthResult(
+        success: ok,
+        isCloudBacked: true,
+        email: trimmed,
+        errorCode: data['errorCode']?.toString(),
+        message: data['message']?.toString() ??
+            (ok
+                ? 'بعتنالك كود التحقق (٦ أرقام) على الإيميل ✓ راجع البريد الوارد أو Spam.'
+                : 'تعذّر إرسال كود التحقق حالياً. حاول مرة أخرى.'),
+      );
+    } catch (_) {
+      return const FirebaseAuthResult(
+        success: false,
+        isCloudBacked: false,
+        errorCode: 'otp-endpoint-not-deployed',
+        message:
+            'تعذّر الوصول لسيرفر الكود دلوقتي — تقدر تتأكد من الإنترنت أو تستخدم «إرسال رابط فوري» تحت.',
+      );
+    }
+  }
+
+  /// Verifies the 6-digit email OTP code and resets the user's password directly inside the app.
+  Future<FirebaseAuthResult> confirmPasswordResetOtp({
+    required String email,
+    required String otpCode,
+    required String newPassword,
+  }) async {
+    final trimmed = normalizeEmail(email);
+    final cleanOtp = otpCode.replaceAll(RegExp(r'[^0-9]'), '');
+    if (trimmed.isEmpty || !trimmed.contains('@') || !trimmed.contains('.')) {
+      return const FirebaseAuthResult(
+        success: false,
+        isCloudBacked: false,
+        errorCode: 'invalid-email',
+        message: 'من فضلك اكتب الإيميل بشكل صحيح.',
+      );
+    }
+    if (cleanOtp.length != 6) {
+      return const FirebaseAuthResult(
+        success: false,
+        isCloudBacked: false,
+        errorCode: 'invalid-otp',
+        message: 'من فضلك اكتب كود التحقق كامل (٦ أرقام).',
+      );
+    }
+    final pwdErr = SecurityGuardService.validateNewPassword(newPassword);
+    if (pwdErr != null) {
+      return FirebaseAuthResult(
+        success: false,
+        isCloudBacked: false,
+        errorCode: 'weak-password',
+        message: pwdErr,
+      );
+    }
+
+    try {
+      final uri = Uri.parse('$_otpFunctionsBaseUrl/confirmPasswordResetOtp');
+      final response = await http
+          .post(
+            uri,
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'email': trimmed,
+              'otpCode': cleanOtp,
+              'newPassword': newPassword,
+            }),
+          )
+          .timeout(const Duration(seconds: 12));
+
+      Map<String, dynamic> data = {};
+      try {
+        data = jsonDecode(response.body) as Map<String, dynamic>;
+      } catch (_) {}
+
+      final ok = response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          data['success'] == true;
+      return FirebaseAuthResult(
+        success: ok,
+        isCloudBacked: true,
+        email: trimmed,
+        errorCode: data['errorCode']?.toString(),
+        message: data['message']?.toString() ??
+            (ok
+                ? 'تم تغيير كلمة المرور بنجاح ✓ تقدر تدخل دلوقتي بكلمة المرور الجديدة.'
+                : 'الكود غير صحيح أو انتهت صلاحيته. حاول مرة أخرى.'),
+      );
+    } catch (_) {
+      return const FirebaseAuthResult(
+        success: false,
+        isCloudBacked: false,
+        errorCode: 'network-error',
+        message: 'تعذّر الاتصال بالخادم. اتأكد من الإنترنت وحاول تاني.',
       );
     }
   }

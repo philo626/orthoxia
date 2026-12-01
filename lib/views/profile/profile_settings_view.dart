@@ -8,6 +8,7 @@ import '../../core/services/patron_saint_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/prayer_reminders_configurator.dart';
 import '../../core/widgets/saint_icon_avatar.dart';
 import '../../providers/theme_provider.dart';
 import '../confession/fathers_directory_view.dart';
@@ -15,6 +16,7 @@ import '../confession/my_father_schedule_view.dart';
 import '../conscience/conscience_exam_view.dart';
 import '../main_navigation_shell.dart';
 import '../onboarding/auth_view.dart';
+import '../onboarding/walkthrough_view.dart';
 import '../priest/priest_navigation_shell.dart';
 import '../spiritual_tracker/spiritual_tracker_view.dart';
 import '../synaxarium/my_patron_saint_view.dart';
@@ -802,6 +804,79 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
                           ),
                         ),
                       ),
+                    Divider(color: p.border, height: 1),
+                    ListTile(
+                      leading: Icon(Icons.notifications_active_rounded,
+                          color: p.accent),
+                      title: Text(
+                        'مواعيد الصلاة باسمك («يلا بينا نصلي»)',
+                        style: GoogleFonts.cairo(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: p.ink,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'اختار مواعيد صلواتك على مزاجك، والموبايل ينادي عليك باسمك وقت الصلاة',
+                        style: GoogleFonts.cairo(
+                            fontSize: 11.5, color: p.inkMuted),
+                      ),
+                      trailing:
+                          Icon(Icons.chevron_left_rounded, color: p.accent),
+                      onTap: () {
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (ctx) {
+                            final sp = ctx.palette;
+                            return Container(
+                              padding:
+                                  const EdgeInsets.fromLTRB(18, 12, 18, 26),
+                              decoration: BoxDecoration(
+                                color: sp.surface,
+                                borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(26)),
+                                border: Border(
+                                    top: BorderSide(color: sp.goldBorder)),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 42,
+                                    height: 4,
+                                    decoration: BoxDecoration(
+                                      color: sp.border,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    'مواعيد الصلاة الشخصية',
+                                    style: GoogleFonts.amiri(
+                                      fontSize: 23,
+                                      fontWeight: FontWeight.bold,
+                                      color: sp.ink,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxHeight:
+                                          MediaQuery.of(ctx).size.height * 0.72,
+                                    ),
+                                    child: const SingleChildScrollView(
+                                      child: PrayerRemindersConfigurator(),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
                   ],
                 ),
                 ),
@@ -1071,6 +1146,31 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
                         context,
                         MaterialPageRoute(
                             builder: (_) => const PrivacyPolicyView()),
+                      ),
+                    ),
+                    Divider(color: p.border, height: 1),
+                    ListTile(
+                      leading: Icon(Icons.auto_awesome_rounded, color: p.accent),
+                      title: Text(
+                        'شاهد جولة أرثوذكسيا التعريفية',
+                        style: GoogleFonts.cairo(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: p.ink,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'عرض سينمائي تفاعلي يشرح كنوز التطبيق ومواعيد الصلاة',
+                        style: GoogleFonts.cairo(
+                            fontSize: 11.5, color: p.inkMuted),
+                      ),
+                      trailing:
+                          Icon(Icons.chevron_left_rounded, color: p.inkSubtle),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const WalkthroughView(replayMode: true),
+                        ),
                       ),
                     ),
                   ],

@@ -8,6 +8,7 @@ import '../../core/widgets/coptic_cross.dart';
 import '../main_navigation_shell.dart';
 import '../priest/priest_navigation_shell.dart';
 import 'auth_view.dart';
+import 'walkthrough_view.dart';
 
 class SplashView extends StatefulWidget {
   const SplashView({super.key});
@@ -57,7 +58,9 @@ class _SplashViewState extends State<SplashView> with TickerProviderStateMixin {
     if (!mounted) return;
 
     final Widget next;
-    if (!_storage.isAuthV2Completed()) {
+    if (!_storage.isAuthV2Completed() && !_storage.isWalkthroughCompleted()) {
+      next = const WalkthroughView();
+    } else if (!_storage.isAuthV2Completed()) {
       next = const AuthView();
     } else if (_storage.isPriestRole()) {
       next = const PriestNavigationShell();

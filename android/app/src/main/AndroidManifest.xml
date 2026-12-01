@@ -71,10 +71,16 @@
                 android:resource="@xml/orthodoxia_companion_widget_info" />
         </receiver>
 
-        <!-- Default High-Priority FCM Channel for Locked-Screen Privacy-Safe Alerts -->
+        <!-- Default High-Priority FCM Channel, Logo & Gold Accent for All Android Notifications -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="orthodoxia_queue_updates" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_orthodoxia" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_gold" />
 
         <meta-data
             android:name="flutterEmbedding"

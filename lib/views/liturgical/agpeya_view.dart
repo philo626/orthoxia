@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/prayer_reminders_configurator.dart';
 import '../../core/widgets/sacred_section_banner.dart';
 import '../../models/agpeya_model.dart';
 import 'agpeya_reader_view.dart';
@@ -22,16 +23,6 @@ class _AgpeyaViewState extends State<AgpeyaView> {
   List<Map<String, dynamic>> _otherPrayers = [];
   bool _isLoading = true;
   Set<String> _enabledAlarmIds = {};
-
-  static const List<Map<String, String>> _alarmSlots = [
-    {'id': 'prime', 'title': 'صلاة باكر (٦:٠٠ ص)'},
-    {'id': 'terce', 'title': 'صلاة الساعة الثالثة (٩:٠٠ ص)'},
-    {'id': 'sext', 'title': 'صلاة الساعة السادسة (١٢:٠٠ ظ)'},
-    {'id': 'none', 'title': 'صلاة الساعة التاسعة (٣:٠٠ ع)'},
-    {'id': 'vespers', 'title': 'صلاة الغروب (٥:٠٠ م)'},
-    {'id': 'compline', 'title': 'صلاة النوم (٩:٠٠ م)'},
-    {'id': 'midnight', 'title': 'صلاة نصف الليل (١١:٣٠ م)'},
-  ];
 
   @override
   void initState() {
@@ -106,7 +97,7 @@ class _AgpeyaViewState extends State<AgpeyaView> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'منبّه سواعي الأجبية',
+                    'منبّه مواعيد الصلاة (الأجبية)',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.amiri(
                       fontSize: 22,
@@ -116,47 +107,32 @@ class _AgpeyaViewState extends State<AgpeyaView> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'اختر الساعات التي ترغب أن يذكّرك بها التطبيق يومياً في موعدها',
+                    'اختار مواعيد صلواتك على مزاجك، وفعّل النداء باسمك «يلا بينا نصلي يا اسمك» لو حابب',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.cairo(fontSize: 12, color: p.inkSecondary),
                   ),
                   const SizedBox(height: 12),
-                  ..._alarmSlots.map((slot) {
-                    final id = slot['id']!;
-                    final isOn = _enabledAlarmIds.contains(id);
-                    return SwitchListTile(
-                      dense: true,
-                      activeThumbColor: p.accent,
-                      title: Text(
-                        slot['title']!,
-                        style: GoogleFonts.cairo(
-                          fontSize: 13.5,
-                          fontWeight: isOn ? FontWeight.bold : FontWeight.w500,
-                          color: isOn ? p.accent : p.ink,
-                        ),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.of(ctx).size.height * 0.65,
+                    ),
+                    child: SingleChildScrollView(
+                      child: PrayerRemindersConfigurator(
+                        compact: true,
+                        onChanged: () async {
+                          final prefs = await SharedPreferences.getInstance();
+                          if (!mounted) return;
+                          setState(() {
+                            _enabledAlarmIds = (prefs.getStringList(
+                                      NotificationService.agpeyaAlarmsPrefsKey,
+                                    ) ??
+                                    [])
+                                .toSet();
+                          });
+                        },
                       ),
-                      value: isOn,
-                      onChanged: (val) async {
-                        setSheetState(() {
-                          if (val) {
-                            _enabledAlarmIds.add(id);
-                          } else {
-                            _enabledAlarmIds.remove(id);
-                          }
-                        });
-                        setState(() {});
-                        final prefs = await SharedPreferences.getInstance();
-                        await prefs.setStringList(
-                          NotificationService.agpeyaAlarmsPrefsKey,
-                          _enabledAlarmIds.toList(),
-                        );
-                        if (val) {
-                          await NotificationService().requestPermission();
-                        }
-                        await NotificationService().syncAgpeyaAlarms(_enabledAlarmIds);
-                      },
-                    );
-                  }),
+                    ),
+                  ),
                 ],
               ),
             );

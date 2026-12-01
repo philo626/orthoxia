@@ -265,6 +265,61 @@ class StorageService {
     await _prefs?.setInt('family_prayer_minute', minute);
   }
 
+  // Personalized Prayer Alarms («يلا بينا نصلي يا [اسمك] — صلاة [الساعة]»)
+  bool isPersonalizedPrayerAlarmOptIn() =>
+      _prefs?.getBool('prayer_personal_name_opt_in_v1') ?? false;
+  Future<void> setPersonalizedPrayerAlarmOptIn(bool val) async =>
+      await _prefs?.setBool('prayer_personal_name_opt_in_v1', val);
+
+  bool isPrayerVoiceGreetingEnabled() =>
+      _prefs?.getBool('prayer_voice_greeting_v1') ?? false;
+  Future<void> setPrayerVoiceGreetingEnabled(bool val) async =>
+      await _prefs?.setBool('prayer_voice_greeting_v1', val);
+
+  Map<String, ({int hour, int minute})> getCustomAgpeyaTimes() {
+    final raw = _prefs?.getString('agpeya_custom_times_v1') ?? '';
+    if (raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final out = <String, ({int hour, int minute})>{};
+      decoded.forEach((key, val) {
+        if (val is Map) {
+          final h = (val['h'] as num?)?.toInt();
+          final m = (val['m'] as num?)?.toInt();
+          if (h != null && m != null && h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+            out[key] = (hour: h, minute: m);
+          }
+        }
+      });
+      return out;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> setCustomAgpeyaTime(String hourId, int hour, int minute) async {
+    final current = getCustomAgpeyaTimes();
+    current[hourId] = (hour: hour.clamp(0, 23), minute: minute.clamp(0, 59));
+    final map = <String, Map<String, int>>{};
+    current.forEach((k, v) => map[k] = {'h': v.hour, 'm': v.minute});
+    await _prefs?.setString('agpeya_custom_times_v1', jsonEncode(map));
+  }
+
+  /// Stable per-user offset (0..64) so every user gets their own varied daily Bible verse sequence.
+  int getUserVerseSalt() {
+    final existing = _prefs?.getInt('user_daily_verse_salt_v1');
+    if (existing != null) return existing;
+    final seed = (DateTime.now().microsecondsSinceEpoch ^ getUserName().hashCode).abs() % 65;
+    _prefs?.setInt('user_daily_verse_salt_v1', seed);
+    return seed;
+  }
+
+  // First-Launch Cinematic Christ Walkthrough Gate
+  bool isWalkthroughCompleted() =>
+      _prefs?.getBool('christ_walkthrough_v2_completed') ?? false;
+  Future<void> setWalkthroughCompleted(bool val) async =>
+      await _prefs?.setBool('christ_walkthrough_v2_completed', val);
+
   // Biometric Lock for Confession Notes
   bool isBiometricConfessionLockEnabled() =>
       _prefs?.getBool('biometric_lock_confession') ?? true;

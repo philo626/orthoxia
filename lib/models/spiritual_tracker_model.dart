@@ -5,6 +5,9 @@ class SpiritualLog {
   int personalPrayerMinutes;
   bool tookCommunion;
   bool actsOfCharity;
+  bool keptFasting;
+  int metanoiasCount;
+  List<String> completedAgpeyaHourIds;
   String reflectionNote;
 
   SpiritualLog({
@@ -14,30 +17,43 @@ class SpiritualLog {
     this.personalPrayerMinutes = 0,
     this.tookCommunion = false,
     this.actsOfCharity = false,
+    this.keptFasting = false,
+    this.metanoiasCount = 0,
+    List<String>? completedAgpeyaHourIds,
     this.reflectionNote = '',
-  });
+  }) : completedAgpeyaHourIds = completedAgpeyaHourIds ?? [];
 
   factory SpiritualLog.fromJson(Map<String, dynamic> json) {
+    final rawHours = json['completedAgpeyaHourIds'];
+    final hoursList = rawHours is List
+        ? rawHours.map((e) => e.toString()).toList()
+        : <String>[];
     return SpiritualLog(
       date: json['date'] ?? '',
       bibleChaptersRead: json['bibleChaptersRead'] ?? 0,
-      agpeyaHoursCompleted: json['agpeyaHoursCompleted'] ?? 0,
+      agpeyaHoursCompleted: json['agpeyaHoursCompleted'] ?? hoursList.length,
       personalPrayerMinutes: json['personalPrayerMinutes'] ?? 0,
       tookCommunion: json['tookCommunion'] ?? false,
       actsOfCharity: json['actsOfCharity'] ?? false,
+      keptFasting: json['keptFasting'] ?? false,
+      metanoiasCount: json['metanoiasCount'] ?? 0,
+      completedAgpeyaHourIds: hoursList,
       reflectionNote: json['reflectionNote'] ?? '',
     );
   }
 
   Map<String, dynamic> toJson() => {
-    'date': date,
-    'bibleChaptersRead': bibleChaptersRead,
-    'agpeyaHoursCompleted': agpeyaHoursCompleted,
-    'personalPrayerMinutes': personalPrayerMinutes,
-    'tookCommunion': tookCommunion,
-    'actsOfCharity': actsOfCharity,
-    'reflectionNote': reflectionNote,
-  };
+        'date': date,
+        'bibleChaptersRead': bibleChaptersRead,
+        'agpeyaHoursCompleted': agpeyaHoursCompleted,
+        'personalPrayerMinutes': personalPrayerMinutes,
+        'tookCommunion': tookCommunion,
+        'actsOfCharity': actsOfCharity,
+        'keptFasting': keptFasting,
+        'metanoiasCount': metanoiasCount,
+        'completedAgpeyaHourIds': completedAgpeyaHourIds,
+        'reflectionNote': reflectionNote,
+      };
 }
 
 class ConscienceQuestion {
@@ -58,13 +74,13 @@ class ConscienceQuestion {
   });
 
   Map<String, dynamic> toJson() => {
-    'id': id,
-    'category': category,
-    'title': title,
-    'explanation': explanation,
-    'isChecked': isChecked,
-    'personalNote': personalNote,
-  };
+        'id': id,
+        'category': category,
+        'title': title,
+        'explanation': explanation,
+        'isChecked': isChecked,
+        'personalNote': personalNote,
+      };
 
   factory ConscienceQuestion.fromJson(Map<String, dynamic> json) {
     return ConscienceQuestion(

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../core/services/confession_service.dart';
+import '../core/services/notification_service.dart';
 import '../core/services/storage_service.dart';
 import '../core/theme/app_palette.dart';
 import '../providers/audio_provider.dart';
@@ -29,10 +30,16 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     if (StorageService().isPriestRole()) {
       ConfessionService().startPriestRealtimeAlertListener();
     }
+    NotificationService.onPrayerNotificationTapped = (_) {
+      if (mounted) {
+        _navigateToTab(1, subTab: 1); // Jump straight to Agpeya!
+      }
+    };
   }
 
   @override
   void dispose() {
+    NotificationService.onPrayerNotificationTapped = null;
     ConfessionService().stopPriestRealtimeAlertListener();
     _liturgicalSubTab.dispose();
     _librarySubTab.dispose();

@@ -4,6 +4,7 @@ class LiturgyVerse {
   final String coptic;
   final String arabized;
   final String arabic;
+  final String english;
 
   LiturgyVerse({
     required this.role,
@@ -11,6 +12,7 @@ class LiturgyVerse {
     required this.coptic,
     required this.arabized,
     required this.arabic,
+    this.english = '',
   });
 
   factory LiturgyVerse.fromJson(Map<String, dynamic> json) {
@@ -20,6 +22,7 @@ class LiturgyVerse {
       coptic: json['coptic'] ?? '',
       arabized: json['arabized'] ?? '',
       arabic: json['arabic'] ?? '',
+      english: json['english'] ?? '',
     );
   }
 
@@ -29,18 +32,21 @@ class LiturgyVerse {
     'coptic': coptic,
     'arabized': arabized,
     'arabic': arabic,
+    if (english.isNotEmpty) 'english': english,
   };
 }
 
 class LiturgySection {
   final String id;
   final String title;
+  final String titleEn;
   final String tafseer;
   final List<LiturgyVerse> verses;
 
   LiturgySection({
     required this.id,
     required this.title,
+    this.titleEn = '',
     this.tafseer = '',
     required this.verses,
   });
@@ -50,6 +56,7 @@ class LiturgySection {
     return LiturgySection(
       id: json['id'] ?? '',
       title: json['title'] ?? '',
+      titleEn: json['titleEn'] ?? '',
       tafseer: json['tafseer'] ?? '',
       verses: list.map((v) => LiturgyVerse.fromJson(v)).toList(),
     );

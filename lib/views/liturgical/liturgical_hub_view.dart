@@ -215,7 +215,7 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'تابع القداس — إحنا فين في القداس؟',
+                            'القداس للجميع — متابعة حية مع كنيستك',
                             style: GoogleFonts.amiri(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -223,7 +223,7 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
                             ),
                           ),
                           Text(
-                            'افتح الجزء الحالي مباشرة مع كنيستك • أو تحكّم كشماس مفوّض',
+                            'خط كبير • قبطي + المعنى • English • لغة إشارة — أو تحكّم كشماس مفوّض',
                             style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
                           ),
                         ],

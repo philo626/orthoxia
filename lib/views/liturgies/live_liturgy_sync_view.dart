@@ -4,8 +4,11 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/coptic_calendar_service.dart';
 import '../../core/services/live_liturgy_service.dart';
+import '../../core/services/sign_language_liturgy_catalog.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
@@ -16,6 +19,14 @@ import '../../providers/liturgy_provider.dart';
 import 'liturgy_reader_view.dart';
 
 enum LiveLiturgyViewMode { memberFollow, priestStart, deaconControl }
+
+/// «القداس للجميع» — 4 Inclusive Family Display Profiles synced to the same Deacon live part!
+enum LiturgyForAllProfile {
+  copticMeaning,
+  largeSenior,
+  englishBilingual,
+  signLanguage,
+}
 
 /// «إحنا فين في القداس؟» — Church-Isolated Live Liturgy Sync Screen:
 /// - Priest mode («ابدأ الخدمة»): pick Church + Liturgy, open live tracking,
@@ -67,7 +78,9 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
   LiveLiturgySession? _controlledFallback;
   bool _isBusy = false;
 
-  // Member view state
+  // Member view state + «القداس للجميع» 4-Mode Accessibility Profile
+  static const String _kProfilePrefsKey = 'liturgy_for_all_profile_v1';
+  final SignLanguageLiturgyCatalog _signCatalog = SignLanguageLiturgyCatalog();
   LiveLiturgySession? _cachedOfflineSnapshot;
   bool _isFollowingLive = true;
   int _manualSectionIndex = 0;
@@ -75,6 +88,10 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
   bool _showReconnectedBanner = false;
   bool _showCoptic = true;
   bool _showArabized = true;
+  LiturgyForAllProfile _displayProfile = LiturgyForAllProfile.copticMeaning;
+  int? _lastLiveSectionNotified;
+  bool _visualTransitionFlash = false;
+  Timer? _flashTimer;
 
   // Daily readings & Coptic date for reading slots (Pauline, Catholic, Acts, Synaxarium, Gospel)
   Map<String, Map<String, String>> _dailyReadings = {};
@@ -114,8 +131,61 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _bootstrapData();
+      _loadDisplayProfileAndSignCatalog();
     });
   }
+
+  Future<void> _loadDisplayProfileAndSignCatalog() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_kProfilePrefsKey);
+      await _signCatalog.ensureLoaded();
+      if (!mounted) return;
+      if (saved != null) {
+        final match = LiturgyForAllProfile.values.where((e) => e.name == saved);
+        if (match.isNotEmpty) {
+          setState(() => _displayProfile = match.first);
+        } else {
+          setState(() {});
+        }
+      } else {
+        setState(() {});
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _setDisplayProfile(LiturgyForAllProfile profile) async {
+    HapticFeedback.selectionClick();
+    setState(() => _displayProfile = profile);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kProfilePrefsKey, profile.name);
+    } catch (_) {}
+  }
+
+  void _handleLiveSectionAdvance(int liveIdx, bool isLive, bool reduceMotion) {
+    if (!isLive) return;
+    if (_lastLiveSectionNotified != null && _lastLiveSectionNotified != liveIdx) {
+      if (_displayProfile == LiturgyForAllProfile.signLanguage) {
+        HapticFeedback.heavyImpact();
+        if (!reduceMotion) {
+          _flashTimer?.cancel();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            setState(() => _visualTransitionFlash = true);
+            _flashTimer = Timer(const Duration(seconds: 3), () {
+              if (mounted) setState(() => _visualTransitionFlash = false);
+            });
+          });
+        }
+      } else {
+        HapticFeedback.lightImpact();
+      }
+    }
+    _lastLiveSectionNotified = liveIdx;
+  }
+
+  bool _offlinePreviewMode = false;
 
   Future<void> _bootstrapData() async {
     if (widget.overrideLiturgy != null) {
@@ -145,6 +215,7 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
 
   @override
   void dispose() {
+    _flashTimer?.cancel();
     _deaconCodeCtrl.dispose();
     _deaconNameCtrl.dispose();
     _scrollCtrl.dispose();
@@ -265,13 +336,29 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
         backgroundColor: p.canvas,
         foregroundColor: p.ink,
         elevation: 0,
-        title: Text(
-          'إحنا فين في القداس؟',
-          style: GoogleFonts.amiri(
-            fontSize: 23,
-            fontWeight: FontWeight.bold,
-            color: p.ink,
-          ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'القداس للجميع',
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.amiri(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: p.ink,
+                height: 1.15,
+              ),
+            ),
+            Text(
+              'متابعة حية • خط كبير • English • لغة إشارة',
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.cairo(
+                fontSize: 10.5,
+                color: p.inkSecondary,
+              ),
+            ),
+          ],
         ),
         actions: [
           if (_mode == LiveLiturgyViewMode.memberFollow)
@@ -1084,11 +1171,12 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
   }
 
   // ===========================================================================
-  // 3. MEMBER MODE («تابع القداس» — LIVE + BROWSE FREELY + OFFLINE FALLBACK)
+  // 3. MEMBER MODE («القداس للجميع» — LIVE + 4 INCLUSIVE MODES + OFFLINE FALLBACK)
   // ===========================================================================
   Widget _buildMemberMode(AppPalette p) {
     final churchKey = LiveLiturgyService.buildChurchKey(_selectedDiocese, _selectedChurch);
     final stream = widget.overrideSessionStream ?? _service.watchChurchActiveSession(churchKey);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     return StreamBuilder<LiveLiturgySession?>(
       stream: stream,
@@ -1109,18 +1197,25 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
           _showReconnectedBanner = true;
         }
 
-        final liturgy = effectiveSession != null
-            ? _resolveLiturgy(effectiveSession.liturgyId)
-            : _resolveLiturgy('liturgy_basil');
+        final activeLiturgyId = effectiveSession?.liturgyId ?? 'liturgy_basil';
+        final liturgy = _resolveLiturgy(activeLiturgyId);
         final sections = liturgy?.sections ?? const <LiturgySection>[];
         final liveIndex = (effectiveSession != null && sections.isNotEmpty)
             ? effectiveSession.currentSectionIndex.clamp(0, sections.length - 1)
             : 0;
-        final displayIndex = _isFollowingLive
+
+        _handleLiveSectionAdvance(
+          liveIndex,
+          effectiveSession != null && effectiveSession.isLive && !isOfflineView,
+          reduceMotion,
+        );
+
+        final displayIndex = (effectiveSession != null && _isFollowingLive)
             ? liveIndex
             : _manualSectionIndex.clamp(0, (sections.length - 1).clamp(0, 999));
 
         final activeSection = sections.isNotEmpty ? sections[displayIndex] : null;
+        final showSectionBody = (effectiveSession != null || _offlinePreviewMode) && activeSection != null;
 
         return Column(
           key: const ValueKey('member_follow_view'),
@@ -1182,7 +1277,11 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
 
                   const SizedBox(height: 12),
 
-                  if (effectiveSession == null) ...[
+                  // «القداس للجميع» — 4 Inclusive Family Display Profiles synced to same Deacon part!
+                  _buildLiturgyForAllProfileBar(p),
+                  const SizedBox(height: 12),
+
+                  if (effectiveSession == null && !_offlinePreviewMode) ...[
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
@@ -1203,10 +1302,32 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'فور ما يبدأ قدس أبونا أو الشماس المفوّض المتابعة المباشرة في هذه الكنيسة، سيظهر الجزء الحالي هنا تلقائياً — ويمكنك الآن فتح الخولاجي الكامل والقراءة بدون نت.',
+                            'فور ما يبدأ قدس أبونا أو الشماس المفوّض المتابعة المباشرة في هذه الكنيسة، سيظهر الجزء الحالي هنا تلقائياً — بالطريقة التي اخترتها أعلاه لكل فرد في الأسرة.',
                             style: GoogleFonts.cairo(fontSize: 12, color: p.inkSecondary, height: 1.55),
                           ),
                           const SizedBox(height: 12),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              setState(() {
+                                _offlinePreviewMode = true;
+                                _isFollowingLive = false;
+                                _manualSectionIndex = 0;
+                              });
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: p.accent,
+                              foregroundColor: p.onAccent,
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            icon: const Icon(Icons.accessibility_new_rounded, size: 18),
+                            label: Text(
+                              'معاينة القداس الباسيلي بالأوضاع الأربعة الآن (بدون نت)',
+                              style: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
                           OutlinedButton.icon(
                             onPressed: () {
                               Navigator.push(context, luxeRoute(const LiturgyReaderView()));
@@ -1220,7 +1341,35 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
                         ],
                       ),
                     ),
-                  ] else if (activeSection != null) ...[
+                  ] else if (showSectionBody) ...[
+                    if (effectiveSession == null && _offlinePreviewMode) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: p.goldSoft,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: p.goldBorder),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.auto_stories_rounded, size: 17, color: p.gold),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'وضع المتابعة الذاتية (القداس الباسيلي كامل بدون نت) — تنقّل بين الأجزاء بحرية.',
+                                style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.w600, color: p.ink),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => setState(() => _offlinePreviewMode = false),
+                              child: Text('إغلاق', style: GoogleFonts.cairo(fontSize: 11.5, color: p.crimson)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+
                     // Quick Free-Browse Strip so congregation can read freely at their own pace
                     SizedBox(
                       height: 40,
@@ -1230,12 +1379,12 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
                         separatorBuilder: (_, _) => const SizedBox(width: 8),
                         itemBuilder: (_, idx) {
                           final isShown = idx == displayIndex;
-                          final isLiveNow = idx == liveIndex && effectiveSession.isLive;
+                          final isLiveNow = effectiveSession != null && idx == liveIndex && effectiveSession.isLive;
                           return ChoiceChip(
                             selected: isShown,
                             onSelected: (_) {
                               setState(() {
-                                if (idx == liveIndex) {
+                                if (effectiveSession != null && idx == liveIndex) {
                                   _isFollowingLive = true;
                                 } else {
                                   _isFollowingLive = false;
@@ -1260,13 +1409,28 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Current Section Card with REAL Text + Resolved Daily Readings (NO invented line IDs!)
-                    Container(
+                    // Synchronized Sign-Language Stage & Visual Altar Cue (Deaf-friendly mode)
+                    if (_displayProfile == LiturgyForAllProfile.signLanguage) ...[
+                      _buildSignLanguageStageCard(
+                        p,
+                        liturgyId: activeLiturgyId,
+                        sectionIndex: displayIndex,
+                        sectionTitle: activeSection.title,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+
+                    // Current Section Card adapted cleanly to selected «القداس للجميع» display profile
+                    AnimatedContainer(
+                      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 280),
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: p.surface,
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: p.goldBorder),
+                        border: Border.all(
+                          color: _visualTransitionFlash ? p.gold : p.goldBorder,
+                          width: _visualTransitionFlash ? 2.4 : 1.0,
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1276,14 +1440,42 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
                               CopticCross(size: 16, color: p.gold),
                               const SizedBox(width: 8),
                               Expanded(
-                                child: Text(
-                                  activeSection.title,
-                                  style: GoogleFonts.amiri(
-                                    fontSize: 21,
-                                    fontWeight: FontWeight.bold,
-                                    color: p.isDark ? p.gold : p.crimson,
-                                  ),
-                                ),
+                                child: _displayProfile == LiturgyForAllProfile.englishBilingual &&
+                                        activeSection.titleEn.trim().isNotEmpty
+                                    ? Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                          Directionality(
+                                            textDirection: TextDirection.ltr,
+                                            child: Text(
+                                              activeSection.titleEn,
+                                              style: GoogleFonts.crimsonPro(
+                                                fontSize: 22,
+                                                fontWeight: FontWeight.bold,
+                                                color: p.isDark ? p.gold : p.crimson,
+                                              ),
+                                            ),
+                                          ),
+                                          Text(
+                                            activeSection.title,
+                                            style: GoogleFonts.amiri(
+                                              fontSize: 16.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: p.inkSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      )
+                                    : Text(
+                                        activeSection.title,
+                                        style: GoogleFonts.amiri(
+                                          fontSize: _displayProfile == LiturgyForAllProfile.largeSenior
+                                              ? 26
+                                              : (_displayProfile == LiturgyForAllProfile.signLanguage ? 23 : 21),
+                                          fontWeight: FontWeight.bold,
+                                          color: p.isDark ? p.gold : p.crimson,
+                                        ),
+                                      ),
                               ),
                             ],
                           ),
@@ -1293,26 +1485,61 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
                             runSpacing: 6,
                             children: [
                               Text(
-                                '${effectiveSession.serviceTitleAr} • ${effectiveSession.churchName}',
+                                effectiveSession != null
+                                    ? '${effectiveSession.serviceTitleAr} • ${effectiveSession.churchName}'
+                                    : 'القداس الباسيلي • وضع المتابعة الذاتية',
                                 style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
                               ),
-                              InkWell(
-                                onTap: () => setState(() => _showArabized = !_showArabized),
-                                child: Text(
-                                  _showArabized ? 'إخفاء المعرّب' : 'إظهار المعرّب',
-                                  style: GoogleFonts.cairo(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: p.accent,
+                              if (_displayProfile == LiturgyForAllProfile.copticMeaning)
+                                InkWell(
+                                  onTap: () => setState(() => _showArabized = !_showArabized),
+                                  child: Text(
+                                    _showArabized ? 'إخفاء المعرّب' : 'إظهار المعرّب',
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: p.accent,
+                                    ),
                                   ),
                                 ),
-                              ),
                             ],
                           ),
+                          if (_displayProfile == LiturgyForAllProfile.copticMeaning &&
+                              activeSection.tafseer.trim().isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.all(11),
+                              decoration: BoxDecoration(
+                                color: p.goldSoft,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: p.goldBorder),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(Icons.lightbulb_outline_rounded, size: 17, color: p.gold),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'المعنى الروحي: ${activeSection.tafseer}',
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 12,
+                                        height: 1.55,
+                                        color: p.ink,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           const Divider(height: 22),
                           for (final verse in activeSection.verses) ...[
                             if (verse.role == 'reading_slot')
                               _buildResolvedSlotWidget(p, verse.arabic)
+                            else if (_displayProfile == LiturgyForAllProfile.signLanguage &&
+                                verse.role == 'priest_silent')
+                              const SizedBox.shrink()
                             else
                               _buildVerseCard(p, verse),
                           ],
@@ -1322,7 +1549,7 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
                               if (widget.overrideLiturgy == null) {
                                 final prov = context.read<LiturgyProvider>();
                                 await prov.loadLiturgies();
-                                prov.selectLiturgyById(effectiveSession.liturgyId);
+                                prov.selectLiturgyById(activeLiturgyId);
                               }
                               if (!context.mounted) return;
                               Navigator.push(
@@ -1347,6 +1574,384 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
         );
       },
     );
+  }
+
+  Widget _buildLiturgyForAllProfileBar(AppPalette p) {
+    final profiles = [
+      (
+        profile: LiturgyForAllProfile.copticMeaning,
+        label: 'قبطي + المعنى',
+        icon: Icons.translate_rounded,
+      ),
+      (
+        profile: LiturgyForAllProfile.largeSenior,
+        label: 'خط كبير',
+        icon: Icons.format_size_rounded,
+      ),
+      (
+        profile: LiturgyForAllProfile.englishBilingual,
+        label: 'English',
+        icon: Icons.language_rounded,
+      ),
+      (
+        profile: LiturgyForAllProfile.signLanguage,
+        label: 'لغة الإشارة',
+        icon: Icons.sign_language_rounded,
+      ),
+    ];
+
+    final subtitle = switch (_displayProfile) {
+      LiturgyForAllProfile.copticMeaning => 'عربي + معرّب + قبطي + المعنى الروحي للجزء الحالي.',
+      LiturgyForAllProfile.largeSenior => 'خط عربي كبير واضح ومريح للعين بدون ازدحام — مناسب لكبار السن.',
+      LiturgyForAllProfile.englishBilingual => 'Church-standard English liturgical text synced live with Coptic.',
+      LiturgyForAllProfile.signLanguage => 'تنبيه بصري واهتزاز عند تغيّر الجزء + إرشاد المذبح + مقاطع لغة الإشارة المُراجعة.',
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.goldBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.diversity_3_rounded, color: p.gold, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'القداس للجميع — اختر طريقتك في المتابعة:',
+                  style: GoogleFonts.cairo(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final item in profiles)
+                ChoiceChip(
+                  selected: _displayProfile == item.profile,
+                  onSelected: (_) => _setDisplayProfile(item.profile),
+                  avatar: Icon(
+                    item.icon,
+                    size: 16,
+                    color: _displayProfile == item.profile ? p.onAccent : p.gold,
+                  ),
+                  label: Text(
+                    item.label,
+                    style: GoogleFonts.cairo(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: _displayProfile == item.profile ? p.onAccent : p.ink,
+                    ),
+                  ),
+                  selectedColor: p.accent,
+                  backgroundColor: p.surfaceElevated,
+                  side: BorderSide(
+                    color: _displayProfile == item.profile ? p.accent : p.border,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            style: GoogleFonts.cairo(fontSize: 11, color: p.inkSecondary, height: 1.45),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSignLanguageStageCard(
+    AppPalette p, {
+    required String liturgyId,
+    required int sectionIndex,
+    required String sectionTitle,
+  }) {
+    final meta = _signCatalog.getSectionMeta(liturgyId, sectionIndex);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _visualTransitionFlash
+            ? p.gold.withValues(alpha: 0.16)
+            : p.surfaceElevated,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: _visualTransitionFlash ? p.gold : p.accent.withValues(alpha: 0.55),
+          width: _visualTransitionFlash ? 2.4 : 1.5,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Icon(Icons.sign_language_rounded, color: p.accent, size: 22),
+              Text(
+                'وضع لغة الإشارة والتنبيه البصري',
+                style: GoogleFonts.cairo(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.bold,
+                  color: p.ink,
+                ),
+              ),
+              if (_visualTransitionFlash)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: p.gold,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'انتقل الشماس الآن ●',
+                    style: GoogleFonts.cairo(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          // High-contrast Visual Altar Cue
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: p.goldBorder),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'ما يحدث الآن على المذبح: ${meta.visualCueAr}',
+                  style: GoogleFonts.cairo(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: p.isDark ? p.gold : p.crimson,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  meta.altarActionAr,
+                  style: GoogleFonts.cairo(
+                    fontSize: 12.5,
+                    height: 1.6,
+                    color: p.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (meta.hasReviewedVideo) ...[
+            ElevatedButton.icon(
+              onPressed: () async {
+                final uri = Uri.parse('https://www.youtube.com/watch?v=${meta.reviewedYoutubeId}');
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: p.accent,
+                foregroundColor: p.onAccent,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              icon: const Icon(Icons.play_circle_filled_rounded, size: 22),
+              label: Text(
+                'تشغيل مقطع لغة الإشارة المُراجَع لهذا الجزء',
+                style: GoogleFonts.cairo(fontSize: 13, fontWeight: FontWeight.bold),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Icon(Icons.verified_rounded, size: 16, color: p.sage),
+                Text(
+                  'مراجعة: ${meta.reviewerNote ?? 'خدمة الصم وضعاف السمع'}',
+                  style: GoogleFonts.cairo(fontSize: 11.5, color: p.sage, fontWeight: FontWeight.bold),
+                ),
+                TextButton(
+                  onPressed: () => _openAttachSignClipDialog(p, liturgyId, sectionIndex, sectionTitle),
+                  child: Text('تعديل الرابط', style: GoogleFonts.cairo(fontSize: 11.5, color: p.accent)),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    await _signCatalog.clearReviewedClip(liturgyId, sectionIndex);
+                    if (mounted) {
+                      setState(() {});
+                      _toast('تم إزالة رابط المقطع لهذا الجزء');
+                    }
+                  },
+                  child: Text('إزالة', style: GoogleFonts.cairo(fontSize: 11.5, color: p.crimson)),
+                ),
+              ],
+            ),
+          ] else ...[
+            Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: p.goldSoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.goldBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'مقطع فيديو لغة الإشارة لهذا الجزء قيد التسجيل والمراجعة',
+                    style: GoogleFonts.cairo(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                      color: p.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'التزاماً بالدقة الكنسية، لا نستخدم ترجمة إشارة آلية. يتم إعداد ومراجعة المقاطع بمشاركة أشخاص صم ومترجمي لغة إشارة معتمدين — ويمكن لخدمة الصم بكنيستك ربط مقطع مُراجَع لهذا الجزء الآن.',
+                    style: GoogleFonts.cairo(fontSize: 11.5, height: 1.55, color: p.inkSecondary),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => _openAttachSignClipDialog(p, liturgyId, sectionIndex, sectionTitle),
+                    icon: const Icon(Icons.video_call_rounded, size: 18),
+                    label: Text(
+                      'ربط مقطع إشارة مُراجَع (لمنسقي خدمة الصم)',
+                      style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openAttachSignClipDialog(
+    AppPalette p,
+    String liturgyId,
+    int sectionIndex,
+    String sectionTitle,
+  ) async {
+    final existing = _signCatalog.getSectionMeta(liturgyId, sectionIndex);
+    final urlCtrl = TextEditingController(
+      text: existing.hasReviewedVideo
+          ? 'https://youtu.be/${existing.reviewedYoutubeId}'
+          : '',
+    );
+    final reviewerCtrl = TextEditingController(
+      text: existing.reviewerNote ?? '',
+    );
+    String? errorMsg;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: p.surface,
+          title: Text(
+            'ربط مقطع لغة إشارة مُراجَع',
+            style: GoogleFonts.amiri(fontSize: 21, fontWeight: FontWeight.bold, color: p.ink),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'الجزء: $sectionTitle',
+                  style: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.bold, color: p.gold),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'يُرجى إضافة رابط يوتيوب لمقطع تم تسجيله ومراجعته مع أشخاص صم ومترجم لغة إشارة فقط.',
+                  style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary, height: 1.45),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: urlCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'رابط YouTube أو معرّف الفيديو',
+                    hintText: 'https://youtu.be/...',
+                    filled: true,
+                    fillColor: p.surfaceElevated,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: reviewerCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'جهة المراجعة (مثل: خدمة الصم بكاتدرائية...)',
+                    filled: true,
+                    fillColor: p.surfaceElevated,
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+                if (errorMsg != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    errorMsg!,
+                    style: GoogleFonts.cairo(fontSize: 11.5, color: p.crimson, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('إلغاء', style: GoogleFonts.cairo(color: p.inkSecondary)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: p.accent, foregroundColor: p.onAccent),
+              onPressed: () async {
+                final ok = await _signCatalog.saveReviewedClip(
+                  liturgyId: liturgyId,
+                  sectionIndex: sectionIndex,
+                  rawYoutubeUrlOrId: urlCtrl.text,
+                  reviewerName: reviewerCtrl.text,
+                );
+                if (!ok) {
+                  setDialogState(() {
+                    errorMsg = 'رابط YouTube غير صالح. الصق رابطاً مثل https://youtu.be/XXXXXXXXXXX';
+                  });
+                  return;
+                }
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (mounted) {
+                  setState(() {});
+                  _toast('تم حفظ مقطع لغة الإشارة المُراجَع لهذا الجزء ✓');
+                }
+              },
+              child: Text('حفظ المقطع', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
+    urlCtrl.dispose();
+    reviewerCtrl.dispose();
   }
 
   Widget _buildMemberStatusBanner({
@@ -1428,15 +2033,197 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
   }
 
   Widget _buildVerseCard(AppPalette p, LiturgyVerse verse) {
-    final roleLabel = verse.roleArabic.isNotEmpty
-        ? verse.roleArabic
-        : switch (verse.role) {
-            'priest' => 'الكاهن',
-            'deacon' => 'الشماس',
-            'people' => 'الشعب',
-            _ => 'صلاة',
-          };
+    final isEnglish = _displayProfile == LiturgyForAllProfile.englishBilingual;
+    final isSenior = _displayProfile == LiturgyForAllProfile.largeSenior;
+    final isSign = _displayProfile == LiturgyForAllProfile.signLanguage;
 
+    final roleLabel = isEnglish
+        ? switch (verse.role) {
+            'priest' => 'Priest',
+            'priest_silent' => 'Priest (Inaudible)',
+            'deacon' => 'Deacon',
+            'people' => 'Congregation',
+            'rubric' => 'Rubric',
+            _ => 'Prayer',
+          }
+        : (verse.roleArabic.isNotEmpty
+            ? verse.roleArabic
+            : switch (verse.role) {
+                'priest' => 'الكاهن',
+                'priest_silent' => 'الكاهن (سراً)',
+                'deacon' => 'الشماس',
+                'people' => 'الشعب',
+                'rubric' => 'ملاحظة طقسية',
+                _ => 'صلاة',
+              });
+
+    final roleColor = switch (verse.role) {
+      'priest' || 'priest_silent' => p.crimson,
+      'deacon' => p.accent,
+      'people' => p.gold,
+      _ => p.inkSecondary,
+    };
+
+    if (isSenior) {
+      final isRubric = verse.role == 'rubric';
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 3),
+                decoration: BoxDecoration(
+                  color: verse.role == 'people' ? p.goldSoft : p.surfaceElevated,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: roleColor.withValues(alpha: 0.45)),
+                ),
+                child: Text(
+                  roleLabel,
+                  style: GoogleFonts.cairo(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.bold,
+                    color: roleColor,
+                  ),
+                ),
+              ),
+            ),
+            if (verse.arabic.trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                verse.arabic,
+                style: GoogleFonts.amiri(
+                  fontSize: isRubric ? 19 : 25.5,
+                  height: 1.85,
+                  fontWeight: isRubric ? FontWeight.w500 : FontWeight.w600,
+                  color: isRubric ? p.inkSecondary : p.ink,
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    if (isEnglish) {
+      final hasEn = verse.english.trim().isNotEmpty;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+                decoration: BoxDecoration(
+                  color: verse.role == 'people' ? p.goldSoft : p.surfaceElevated,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: p.border),
+                ),
+                child: Text(
+                  roleLabel,
+                  style: GoogleFonts.cairo(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: roleColor,
+                  ),
+                ),
+              ),
+            ),
+            if (hasEn) ...[
+              const SizedBox(height: 6),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  verse.english,
+                  style: GoogleFonts.crimsonPro(
+                    fontSize: 18.5,
+                    height: 1.6,
+                    fontWeight: FontWeight.w500,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+            ],
+            if (verse.arabic.trim().isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                verse.arabic,
+                style: GoogleFonts.amiri(
+                  fontSize: hasEn ? 15.5 : 18.5,
+                  height: 1.7,
+                  color: hasEn ? p.inkSecondary : p.ink,
+                ),
+              ),
+            ],
+            if (_showCoptic && verse.coptic.trim().isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                verse.coptic,
+                style: TextStyle(
+                  fontFamily: 'Coptic',
+                  fontSize: 13.5,
+                  height: 1.5,
+                  color: p.gold,
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    if (isSign) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: verse.role == 'people' ? p.goldSoft : p.surfaceElevated,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: roleColor.withValues(alpha: 0.45), width: 1.2),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                  color: roleColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  roleLabel,
+                  style: GoogleFonts.cairo(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: roleColor,
+                  ),
+                ),
+              ),
+            ),
+            if (verse.arabic.trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                verse.arabic,
+                style: GoogleFonts.amiri(
+                  fontSize: 20.5,
+                  height: 1.85,
+                  fontWeight: FontWeight.w600,
+                  color: p.ink,
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
+    // Default: copticMeaning (Arabic + Arabized + Coptic)
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
@@ -1504,6 +2291,12 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
   }
 
   Widget _buildResolvedSlotWidget(AppPalette p, String slotKey) {
+    final readingFontSize = switch (_displayProfile) {
+      LiturgyForAllProfile.largeSenior => 24.0,
+      LiturgyForAllProfile.signLanguage => 20.0,
+      _ => 18.0,
+    };
+
     Widget readingBox(String title, Map<String, String>? r) {
       final ref = r?['ref'] ?? 'قراءة اليوم (${_copticToday.formatted})';
       final body = r?['text'] ?? '';
@@ -1518,11 +2311,11 @@ class _LiveLiturgySyncViewState extends State<LiveLiturgySyncView> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(title, style: GoogleFonts.cairo(fontSize: 13, fontWeight: FontWeight.bold, color: p.crimson)),
+            Text(title, style: GoogleFonts.cairo(fontSize: 13.5, fontWeight: FontWeight.bold, color: p.crimson)),
             Text(ref, style: GoogleFonts.cairo(fontSize: 11.5, color: p.accent, fontWeight: FontWeight.w600)),
             if (body.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text(body, style: GoogleFonts.amiri(fontSize: 18, height: 1.85, color: p.ink)),
+              Text(body, style: GoogleFonts.amiri(fontSize: readingFontSize, height: 1.85, color: p.ink)),
             ],
           ],
         ),

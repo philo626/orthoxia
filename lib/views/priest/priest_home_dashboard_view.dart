@@ -18,6 +18,7 @@ import '../../models/katameros_model.dart';
 import '../../providers/church_mode_provider.dart';
 import '../../providers/liturgy_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../community/church_resources_view.dart';
 import '../liturgical/church_sacraments_rites_view.dart';
 import '../liturgical/fractions_library_view.dart';
 import '../liturgical/katameros_view.dart';
@@ -333,7 +334,7 @@ class _PriestHomeDashboardViewState extends State<PriestHomeDashboardView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'ابدأ الخدمة — إحنا فين في القداس؟',
+                                'ابدأ الخدمة — القداس للجميع',
                                 style: GoogleFonts.amiri(
                                   fontSize: 18,
                                   fontWeight: FontWeight.bold,
@@ -341,7 +342,60 @@ class _PriestHomeDashboardViewState extends State<PriestHomeDashboardView> {
                                 ),
                               ),
                               Text(
-                                'متابعة مباشرة للشعب أو تفويض شماس لهذه الخدمة فقط',
+                                'متابعة حية للشعب (خط كبير • English • لغة إشارة) أو تفويض شماس',
+                                style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_left_rounded, color: p.gold),
+                      ],
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                // 2C. INTER-CHURCH RESOURCES NETWORK («محتاجين / عندنا» مع شارة كنيسة موثّقة ✓)
+                PressScale(
+                  scale: 0.985,
+                  onTap: () => Navigator.push(
+                    context,
+                    luxeRoute(const ChurchResourcesView()),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: p.border, width: 1.1),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            color: p.goldSoft,
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: Icon(Icons.handshake_rounded, color: p.gold, size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'محتاجين / عندنا • شبكة موارد الكنائس',
+                                style: GoogleFonts.amiri(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: p.ink,
+                                ),
+                              ),
+                              Text(
+                                'انشر احتياجات أو موارد كنيستك بشارة كنيسة موثّقة وبدون أرقام شخصية',
                                 style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
                               ),
                             ],

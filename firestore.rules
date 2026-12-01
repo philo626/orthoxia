@@ -485,6 +485,65 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
     }
 
+    // 9. Inter-Church Resource Sharing Network («محتاجين / عندنا»)
+    // Service-to-service only (client blocks personal phones; verified badge reserved for registered priests)
+    match /church_resources/{postId} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+             'postType', 'category', 'title', 'description',
+             'serviceName', 'churchName', 'diocese', 'neededDateText',
+             'status', 'authorUid', 'isVerifiedChurch', 'offersCount', 'createdAt'
+           ])
+        && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.postType in ['need', 'available']
+        && request.resource.data.status == 'open'
+        && request.resource.data.offersCount == 0
+        && validString(request.resource.data.title, 3, 120)
+        && validString(request.resource.data.description, 4, 600)
+        && validString(request.resource.data.serviceName, 2, 100)
+        && validString(request.resource.data.churchName, 2, 100)
+        && validString(request.resource.data.diocese, 2, 80)
+        && request.resource.data.neededDateText is string
+        && request.resource.data.neededDateText.size() <= 60
+        && request.resource.data.isVerifiedChurch is bool
+        && (request.resource.data.isVerifiedChurch == false
+            || isRegisteredPriest(request.auth.uid));
+
+      allow update: if isSignedIn() && (
+        // Author updates status cleanly
+        (resource.data.authorUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status in ['open', 'coordinating', 'fulfilled'])
+        ||
+        // Helper increments offersCount by +1 & transitions 'open' -> 'coordinating'
+        (resource.data.status != 'fulfilled'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offersCount', 'status'])
+          && request.resource.data.offersCount == resource.data.offersCount + 1
+          && request.resource.data.status in ['coordinating', resource.data.status])
+      );
+
+      allow delete: if isSignedIn() && resource.data.authorUid == request.auth.uid;
+
+      match /offers/{offerId} {
+        allow read: if isSignedIn();
+        allow create: if isSignedIn()
+          && request.resource.data.keys().hasOnly([
+               'senderUid', 'senderServiceName', 'senderChurchName',
+               'message', 'isVerifiedChurch', 'createdAt'
+             ])
+          && request.resource.data.senderUid == request.auth.uid
+          && validString(request.resource.data.senderServiceName, 2, 100)
+          && validString(request.resource.data.senderChurchName, 2, 100)
+          && validString(request.resource.data.message, 3, 500)
+          && request.resource.data.isVerifiedChurch is bool
+          && (request.resource.data.isVerifiedChurch == false
+              || isRegisteredPriest(request.auth.uid));
+        allow delete: if isSignedIn() && resource.data.senderUid == request.auth.uid;
+      }
+    }
+
     // Deny everything else (including retired `admins` & `priest_invites` collections) by default
     match /{document=**} {
       allow read, write: if false;

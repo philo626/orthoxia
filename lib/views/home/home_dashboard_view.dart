@@ -21,6 +21,7 @@ import '../../providers/bible_provider.dart';
 import '../../providers/spiritual_tracker_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../bible/bible_reader_view.dart';
+import '../community/church_resources_view.dart';
 import '../community/prayer_wall_view.dart';
 import '../community/trivia_game_view.dart';
 import '../confession/fathers_directory_view.dart';
@@ -46,6 +47,7 @@ import '../synaxarium/coptic_birthday_saints_view.dart';
 import '../synaxarium/my_patron_saint_view.dart';
 import '../synaxarium/synaxarium_daily_view.dart';
 import '../treasures/church_history_view.dart';
+import '../treasures/church_time_travel_view.dart';
 import '../treasures/liturgical_encyclopedia_view.dart';
 import '../treasures/madayeh_library_view.dart';
 import '../treasures/patristic_sayings_view.dart';
@@ -425,6 +427,15 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             },
           ),
           (
+            title: 'الكنيسة عبر الزمن (٣٦٠° وأرشيف)',
+            sub: 'اسحب الشريط الزمني وشاهد المعلقة ومارجرجس والأنبا أنطونيوس وأبو سرجة في عصرين',
+            icon: Icons.vrpano_rounded,
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(context, luxeRoute(const ChurchTimeTravelView()));
+            },
+          ),
+          (
             title: 'تاريخ الكنيسة والمجامع',
             sub: 'من مارمرقس الرسول عبر العصور',
             icon: Icons.account_balance_rounded,
@@ -438,6 +449,15 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
       (
         title: 'حياتي الروحية والخدمة',
         items: [
+          (
+            title: 'محتاجين / عندنا — شبكة موارد الكنائس',
+            sub: 'تشارك المعدات والكتب وخدام الإشارة بين الكنائس بدون أرقام شخصية',
+            icon: Icons.handshake_rounded,
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(context, luxeRoute(const ChurchResourcesView()));
+            },
+          ),
           (
             title: 'اتولدت إمتى؟ قديسين يوم ميلادك',
             sub: 'اعرف تاريخ ميلادك القبطي وقديسين السنكسار في يومك',
@@ -1148,8 +1168,8 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                           _sanctuaryMenuRow(
                             p: p,
                             icon: Icons.podcasts_rounded,
-                            title: 'إحنا فين في القداس؟',
-                            subtitle: 'تابع القداس دلوقتي لحظة بلحظة مع كنيستك',
+                            title: 'القداس للجميع • متابعة حية',
+                            subtitle: 'خط كبير • قبطي + المعنى • English • لغة إشارة — متزامن مع كنيستك',
                             onTap: () => Navigator.push(
                               context,
                               luxeRoute(
@@ -1157,6 +1177,28 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                                   initialMode: LiveLiturgyViewMode.memberFollow,
                                 ),
                               ),
+                            ),
+                          ),
+                          Divider(height: 1, color: p.border, indent: 58),
+                          _sanctuaryMenuRow(
+                            p: p,
+                            icon: Icons.handshake_rounded,
+                            title: 'محتاجين / عندنا • شبكة موارد الكنائس',
+                            subtitle: 'بروجيكتور، صوتيات، كتب مدارس أحد أو خادم إشارة — بدون أرقام شخصية',
+                            onTap: () => Navigator.push(
+                              context,
+                              luxeRoute(const ChurchResourcesView()),
+                            ),
+                          ),
+                          Divider(height: 1, color: p.border, indent: 58),
+                          _sanctuaryMenuRow(
+                            p: p,
+                            icon: Icons.vrpano_rounded,
+                            title: 'الكنيسة عبر الزمن • ٣٦٠° وأرشيف حقيقي',
+                            subtitle: 'اسحب الشريط الزمني وشاهد المعلقة ومارجرجس والأنبا أنطونيوس وأبو سرجة في عصرين',
+                            onTap: () => Navigator.push(
+                              context,
+                              luxeRoute(const ChurchTimeTravelView()),
                             ),
                           ),
                           Divider(height: 1, color: p.border, indent: 58),

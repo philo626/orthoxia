@@ -1,0 +1,355 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:orthodox_app/core/services/live_liturgy_service.dart';
+import 'package:orthodox_app/core/services/sign_language_liturgy_catalog.dart';
+import 'package:orthodox_app/models/church_resource_model.dart';
+import 'package:orthodox_app/models/church_time_travel_model.dart';
+import 'package:orthodox_app/models/liturgy_model.dart';
+import 'package:orthodox_app/views/community/church_resources_view.dart';
+import 'package:orthodox_app/views/liturgies/live_liturgy_sync_view.dart';
+import 'package:orthodox_app/views/treasures/church_time_travel_view.dart';
+
+void main() {
+  group('Feature 1 — «محتاجين / عندنا» Inter-Church Resource Sharing Network', () {
+    test('PrivacyGuard blocks Egyptian mobile numbers, Arabic-Indic digits, +20, and hyphenated numbers while allowing clean ministry text', () {
+      expect(ChurchResourcePrivacyGuard.containsPersonalPhone('اتصل على 01234567890'), isTrue);
+      expect(ChurchResourcePrivacyGuard.containsPersonalPhone('رقم الخادم ٠١٠٩٨٧٦٥٤٣٢'), isTrue);
+      expect(ChurchResourcePrivacyGuard.containsPersonalPhone('واتساب +20 11 2233 4455'), isTrue);
+      expect(ChurchResourcePrivacyGuard.containsPersonalPhone('تليفون 015-1234-5678'), isTrue);
+
+      expect(
+        ChurchResourcePrivacyGuard.validatePublicText(
+          'محتاجين بروجيكتور لمؤتمر ٦٠ طفل يوم الجمعة القادم باسم خدمة مدارس الأحد',
+          fieldLabel: 'الوصف',
+        ),
+        isNull,
+      );
+      expect(
+        ChurchResourcePrivacyGuard.validatePublicText(
+          'للتواصل كلمني على 01223344556',
+          fieldLabel: 'الوصف',
+        ),
+        isNotNull,
+      );
+    });
+
+    testWidgets('ChurchResourcesView renders tabs, privacy banner, and Needs/Available cards cleanly at 320px width', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(360, 720);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final ctrl = StreamController<List<ChurchResourcePost>>.broadcast();
+      addTearDown(ctrl.close);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: ChurchResourcesView(overridePostsStream: ctrl.stream),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      ctrl.add([
+        ChurchResourcePost(
+          id: 'p1',
+          postType: 'need',
+          category: 'projector_screens',
+          title: 'محتاجين بروجيكتور ليوم الجمعة لمؤتمر ٦٠ طفل',
+          description: 'مؤتمر ابتدائي بالبساتين، التسليم والاستلام من خلال مسؤول الخدمة.',
+          serviceName: 'خدمة مدارس الأحد',
+          churchName: 'كنيسة مارمينا بالبساتين',
+          diocese: 'المعادي والبساتين ودار السلام وطرة',
+          neededDateText: 'الجمعة القادم',
+          status: 'open',
+          authorUid: 'u_need_1',
+          isVerifiedChurch: true,
+          offersCount: 2,
+          createdAt: DateTime(2026, 12, 1),
+        ),
+        ChurchResourcePost(
+          id: 'p2',
+          postType: 'available',
+          category: 'sign_language_servant',
+          title: 'عندنا خادم مترجم لغة إشارة متاح يوم السبت',
+          description: 'مستعد لمساعدة أي كنيسة مجاورة في ترجمة القداس أو الاجتماع.',
+          serviceName: 'خدمة الصم وضعاف السمع',
+          churchName: 'كنيسة العذراء بالمعادي',
+          diocese: 'المعادي والبساتين ودار السلام وطرة',
+          neededDateText: 'السبت القادم',
+          status: 'open',
+          authorUid: 'u_avail_2',
+          isVerifiedChurch: false,
+          offersCount: 0,
+          createdAt: DateTime(2026, 12, 1),
+        ),
+      ]);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('محتاجين / عندنا'), findsOneWidget);
+      expect(find.textContaining('محتاجين بروجيكتور ليوم الجمعة'), findsOneWidget);
+      expect(find.textContaining('نقدر نساعد'), findsWidgets);
+
+      // Filter to Available tab only
+      await tester.tap(find.text('🎁 عندنا متاح'));
+      await tester.pump();
+      expect(find.textContaining('خادم مترجم لغة إشارة'), findsOneWidget);
+      expect(find.textContaining('محتاجين بروجيكتور ليوم الجمعة'), findsNothing);
+    });
+  });
+
+  group('Feature 2 — «الكنيسة عبر الزمن» Historical Archival + 360° Explorer', () {
+    test('church_time_travel.json loads 4 real historic Coptic churches with ALL 14 images on disk and valid hotspots', () {
+      final file = File('assets/data/church_time_travel.json');
+      expect(file.existsSync(), isTrue);
+
+      final list = jsonDecode(file.readAsStringSync()) as List;
+      final sites = list
+          .whereType<Map<String, dynamic>>()
+          .map(ChurchTimeTravelSite.fromJson)
+          .toList();
+
+      expect(sites.length, 4);
+
+      for (final site in sites) {
+        expect(site.name.trim(), isNotEmpty);
+        expect(site.archiveYear.trim(), isNotEmpty);
+        expect(site.archiveCredit.trim(), isNotEmpty);
+        expect(site.modernCredit.trim(), isNotEmpty);
+        expect(site.storyNarration.trim(), isNotEmpty);
+        expect(site.whatChanged.trim(), isNotEmpty);
+
+        expect(File(site.archiveImage).existsSync(), isTrue,
+            reason: 'Missing archiveImage: ${site.archiveImage}');
+        expect(File(site.modernImage).existsSync(), isTrue,
+            reason: 'Missing modernImage: ${site.modernImage}');
+        expect(File(site.panoramaImage).existsSync(), isTrue,
+            reason: 'Missing panoramaImage: ${site.panoramaImage}');
+        if (site.secondaryModernImage != null &&
+            site.secondaryModernImage!.trim().isNotEmpty) {
+          expect(File(site.secondaryModernImage!).existsSync(), isTrue,
+              reason: 'Missing secondaryModernImage: ${site.secondaryModernImage}');
+        }
+
+        expect(site.hotspots.length, greaterThanOrEqualTo(3));
+        for (final hs in site.hotspots) {
+          expect(hs.title.trim(), isNotEmpty);
+          expect(hs.details.trim(), isNotEmpty);
+          expect(hs.x, inInclusiveRange(0.05, 0.95));
+          expect(hs.y, inInclusiveRange(0.05, 0.95));
+        }
+      }
+    });
+
+    testWidgets('ChurchTimeTravelView loads real JSON assets and switches smoothly between Time-Slider and 360° Tour', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: ChurchTimeTravelView(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle(const Duration(milliseconds: 500));
+
+      expect(find.text('الكنيسة عبر الزمن'), findsOneWidget);
+      expect(find.textContaining('المعلقة'), findsWidgets);
+      expect(find.byType(Slider), findsOneWidget);
+
+      // Switch to 360° Interactive Pan & Hotspots mode
+      final tourTab = find.textContaining('جولة ٣٦٠° ونقاط');
+      expect(tourTab, findsOneWidget);
+      await tester.tap(tourTab);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.textContaining('لفّ يمين وشمال لاستكشاف المكان'), findsOneWidget);
+    });
+  });
+
+  group('Feature 3 — «القداس للجميع» 4 Inclusive Modes + Full English St. Basil + Sign Language Catalog', () {
+    test('liturgies.json St. Basil has 100% church-standard English titleEn and verse translations', () {
+      final raw = File('assets/data/liturgies.json').readAsStringSync();
+      final list = jsonDecode(raw) as List;
+      final liturgies = list
+          .whereType<Map<String, dynamic>>()
+          .map(Liturgy.fromJson)
+          .toList();
+
+      final basil = liturgies.firstWhere((l) => l.id == 'liturgy_basil');
+      expect(basil.sections.length, 11);
+
+      int translatedVerses = 0;
+      int missedNonRubric = 0;
+      for (final sec in basil.sections) {
+        expect(sec.titleEn.trim(), isNotEmpty,
+            reason: 'Missing titleEn on section ${sec.id}');
+        for (final v in sec.verses) {
+          if (v.role == 'rubric' || v.role == 'reading_slot') continue;
+          if (v.english.trim().isNotEmpty) {
+            translatedVerses++;
+          } else {
+            missedNonRubric++;
+          }
+        }
+      }
+      expect(translatedVerses, greaterThanOrEqualTo(270));
+      expect(missedNonRubric, 0);
+    });
+
+    test('SignLanguageLiturgyCatalog extracts YouTube IDs cleanly and persists reviewed Deaf-ministry clips', () async {
+      SharedPreferences.setMockInitialValues({});
+      expect(SignLanguageLiturgyCatalog.extractYoutubeId('https://youtu.be/dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+      expect(SignLanguageLiturgyCatalog.extractYoutubeId('https://www.youtube.com/watch?v=AbCdEf12345&t=12s'), 'AbCdEf12345');
+      expect(SignLanguageLiturgyCatalog.extractYoutubeId('https://www.youtube.com/shorts/ZyXwVu98765'), 'ZyXwVu98765');
+      expect(SignLanguageLiturgyCatalog.extractYoutubeId('not-a-valid-link'), isNull);
+
+      final cat = SignLanguageLiturgyCatalog();
+      await cat.clearReviewedClip('liturgy_basil', 0);
+      final before = cat.getSectionMeta('liturgy_basil', 0);
+      expect(before.hasReviewedVideo, isFalse);
+      expect(before.visualCueAr, isNotEmpty);
+      expect(before.altarActionAr, isNotEmpty);
+
+      final saved = await cat.saveReviewedClip(
+        liturgyId: 'liturgy_basil',
+        sectionIndex: 0,
+        rawYoutubeUrlOrId: 'https://youtu.be/AbCdEf12345',
+        reviewerName: 'خدمة الصم بكاتدرائية العباسية',
+      );
+      expect(saved, isTrue);
+
+      final after = cat.getSectionMeta('liturgy_basil', 0);
+      expect(after.hasReviewedVideo, isTrue);
+      expect(after.reviewedYoutubeId, 'AbCdEf12345');
+      expect(after.reviewerNote, 'خدمة الصم بكاتدرائية العباسية');
+
+      await cat.clearReviewedClip('liturgy_basil', 0);
+    });
+
+    testWidgets('LiveLiturgySyncView switches smoothly across all 4 «القداس للجميع» display modes (Coptic+Meaning, Large Senior, English, Sign Language)', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final ctrl = StreamController<LiveLiturgySession?>.broadcast();
+      addTearDown(ctrl.close);
+
+      final sampleBasil = Liturgy(
+        id: 'liturgy_basil',
+        title: 'القداس الباسيلي',
+        type: 'basil',
+        description: 'القداس الباسيلي',
+        sections: [
+          LiturgySection(
+            id: 'sec_anaphora',
+            title: 'الأنافورا والتقديس',
+            titleEn: 'The Anaphora & Institution',
+            tafseer: 'قلب القداس الإلهي حيث نرفع قلوبنا إلى السماء.',
+            verses: [
+              LiturgyVerse(
+                role: 'priest',
+                roleArabic: 'الكاهن',
+                coptic: 'Ⲁⲛⲱ ⲩⲙⲱⲛ ⲧⲁⲥ ⲕⲁⲣⲇⲓⲁⲥ',
+                arabized: 'آنو إيمون تاس كارذياس',
+                arabic: 'ارفعوا قلوبكم',
+                english: 'Lift up your hearts.',
+              ),
+              LiturgyVerse(
+                role: 'people',
+                roleArabic: 'الشعب',
+                coptic: 'Ⲉⲭⲟⲙⲉⲛ ⲡⲣⲟⲥ ⲧⲟⲛ Ⲕⲩⲣⲓⲟⲛ',
+                arabized: 'إيخومين إبروس تون كيريون',
+                arabic: 'هي عند الرب',
+                english: 'We have them with the Lord.',
+              ),
+            ],
+          ),
+        ],
+      );
+
+      final liveSession = LiveLiturgySession(
+        sessionId: 'sess_all_1',
+        churchKey: LiveLiturgyService.buildChurchKey('المعادي', 'كنيسة العذراء بالمعادي'),
+        churchName: 'كنيسة العذراء بالمعادي',
+        diocese: 'المعادي',
+        priestUid: 'priest_1',
+        priestName: 'أبونا بولس',
+        liturgyId: 'liturgy_basil',
+        serviceTitleAr: 'القداس الباسيلي',
+        currentSectionIndex: 0,
+        currentSectionTitle: 'الأنافورا والتقديس',
+        status: 'live',
+        deaconInviteCode: 'DM-1234',
+        updatedAt: DateTime(2026, 12, 1, 9, 0),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(390, 844),
+                disableAnimations: true,
+              ),
+              child: LiveLiturgySyncView(
+                initialMode: LiveLiturgyViewMode.memberFollow,
+                overrideSessionStream: ctrl.stream,
+                overrideOfflineSnapshot: liveSession,
+                overrideLiturgy: sampleBasil,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      // 1. Default Coptic + Meaning mode shows spiritual tafseer + Arabic + Arabized + Coptic
+      final listScroll = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(find.textContaining('قلب القداس الإلهي'), 200, scrollable: listScroll);
+      expect(find.textContaining('قلب القداس الإلهي'), findsOneWidget);
+      expect(find.text('ارفعوا قلوبكم'), findsOneWidget);
+
+      // 2. Switch to English Bilingual mode -> displays titleEn & church-standard English verses!
+      await tester.scrollUntilVisible(find.text('English'), -200, scrollable: listScroll);
+      await tester.tap(find.text('English'));
+      await tester.pump();
+      await tester.scrollUntilVisible(find.text('Lift up your hearts.'), 200, scrollable: listScroll);
+      expect(find.text('The Anaphora & Institution'), findsOneWidget);
+      expect(find.text('Lift up your hearts.'), findsOneWidget);
+      expect(find.text('We have them with the Lord.'), findsOneWidget);
+
+      // 3. Switch to Large Senior mode -> displays giant 25.5sp Arabic with clean uncluttered view
+      await tester.scrollUntilVisible(find.text('خط كبير'), -200, scrollable: listScroll);
+      await tester.tap(find.text('خط كبير'));
+      await tester.pump();
+      await tester.scrollUntilVisible(find.text('ارفعوا قلوبكم'), 200, scrollable: listScroll);
+      final seniorText = tester.widget<Text>(find.text('ارفعوا قلوبكم'));
+      expect(seniorText.style?.fontSize, greaterThanOrEqualTo(25.0));
+
+      // 4. Switch to Sign Language mode -> displays visual altar cue & honest Deaf-ministry clip status
+      await tester.scrollUntilVisible(find.text('لغة الإشارة'), -200, scrollable: listScroll);
+      await tester.tap(find.text('لغة الإشارة'));
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        find.textContaining('وضع لغة الإشارة والتنبيه البصري'),
+        200,
+        scrollable: listScroll,
+      );
+      expect(find.textContaining('وضع لغة الإشارة والتنبيه البصري'), findsOneWidget);
+      expect(find.textContaining('ما يحدث الآن على المذبح'), findsOneWidget);
+    });
+  });
+}

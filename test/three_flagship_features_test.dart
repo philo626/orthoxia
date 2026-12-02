@@ -128,7 +128,7 @@ void main() {
   });
 
   group('Feature 2 — «الكنيسة عبر الزمن» Historical Archival + 360° Explorer', () {
-    test('church_time_travel.json loads 4 real historic Coptic churches with ALL 14 images on disk and valid hotspots', () {
+    test('church_time_travel.json loads 12 real historic Coptic churches with ALL 38 images on disk and valid hotspots', () {
       final file = File('assets/data/church_time_travel.json');
       expect(file.existsSync(), isTrue);
 
@@ -138,7 +138,7 @@ void main() {
           .map(ChurchTimeTravelSite.fromJson)
           .toList();
 
-      expect(sites.length, 4);
+      expect(sites.length, 12);
 
       for (final site in sites) {
         expect(site.name.trim(), isNotEmpty);
@@ -193,6 +193,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.textContaining('لفّ يمين وشمال لاستكشاف المكان'), findsOneWidget);
+      expect(find.text('لفّ تلقائي'), findsOneWidget);
+      expect(find.text('ملء الشاشة'), findsOneWidget);
+      expect(find.text('🧭 90° شرق • ٣٦٠° كامل'), findsOneWidget);
     });
   });
 

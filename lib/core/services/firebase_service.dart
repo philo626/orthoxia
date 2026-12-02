@@ -469,8 +469,41 @@ class FirebaseService {
     }
   }
 
-  static const String _otpFunctionsBaseUrl =
+  static const String _defaultOtpBaseUrl =
       'https://us-central1-coptic-companion-e08f0.cloudfunctions.net';
+  static String? _cachedRemoteOtpBaseUrl;
+
+  /// Normalizes and validates an HTTPS OTP endpoint base URL (returns null if invalid).
+  static String? normalizeOtpBaseUrl(String? raw) {
+    final trimmed = (raw ?? '').trim();
+    if (!trimmed.startsWith('https://')) return null;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || uri.host.isEmpty) return null;
+    return trimmed.endsWith('/') ? trimmed.substring(0, trimmed.length - 1) : trimmed;
+  }
+
+  /// Resolves the active OTP server URL: reads `app_config/otp_service.baseUrl` from Firestore
+  /// (so switching to a free Vercel domain works live with zero app rebuild!) with safe default fallback.
+  Future<String> _resolveOtpBaseUrl() async {
+    if (_cachedRemoteOtpBaseUrl != null && _cachedRemoteOtpBaseUrl!.isNotEmpty) {
+      return _cachedRemoteOtpBaseUrl!;
+    }
+    if (_isInitialized) {
+      try {
+        final doc = await FirebaseFirestore.instance
+            .collection('app_config')
+            .doc('otp_service')
+            .get()
+            .timeout(const Duration(seconds: 4));
+        final valid = normalizeOtpBaseUrl(doc.data()?['baseUrl']?.toString());
+        if (valid != null) {
+          _cachedRemoteOtpBaseUrl = valid;
+          return valid;
+        }
+      } catch (_) {}
+    }
+    return _defaultOtpBaseUrl;
+  }
 
   /// Requests a 6-digit OTP verification code to be emailed from Orthodoxia's custom SMTP email.
   Future<FirebaseAuthResult> requestPasswordResetOtp(String email) async {
@@ -498,22 +531,23 @@ class FirebaseService {
     }
 
     try {
-      final uri = Uri.parse('$_otpFunctionsBaseUrl/requestPasswordResetOtp');
+      final baseUrl = await _resolveOtpBaseUrl();
+      final uri = Uri.parse('$baseUrl/requestPasswordResetOtp');
       final response = await http
           .post(
             uri,
             headers: const {'Content-Type': 'application/json'},
             body: jsonEncode({'email': trimmed}),
           )
-          .timeout(const Duration(seconds: 12));
+          .timeout(const Duration(seconds: 15));
 
-      if (response.statusCode == 404) {
+      if (response.statusCode == 404 || response.statusCode == 503) {
         return const FirebaseAuthResult(
           success: false,
           isCloudBacked: false,
           errorCode: 'otp-endpoint-not-deployed',
           message:
-              'خدمة إرسال الكود من الإيميل المخصص لسه ما اتفعلتش على السيرفر — تقدر تستخدم زر «إرسال رابط فوري» تحت لحد ما تتفعل.',
+              'خدمة إرسال الكود من الإيميل المخصص لسه بتتجهز على السيرفر — تقدر تستخدم زر «إرسال رابط فوري» تحت لحد ما تتفعل.',
         );
       }
 
@@ -581,7 +615,8 @@ class FirebaseService {
     }
 
     try {
-      final uri = Uri.parse('$_otpFunctionsBaseUrl/confirmPasswordResetOtp');
+      final baseUrl = await _resolveOtpBaseUrl();
+      final uri = Uri.parse('$baseUrl/confirmPasswordResetOtp');
       final response = await http
           .post(
             uri,
@@ -592,7 +627,7 @@ class FirebaseService {
               'newPassword': newPassword,
             }),
           )
-          .timeout(const Duration(seconds: 12));
+          .timeout(const Duration(seconds: 15));
 
       Map<String, dynamic> data = {};
       try {

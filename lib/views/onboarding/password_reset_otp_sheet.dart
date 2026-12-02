@@ -114,7 +114,8 @@ class _PasswordResetOtpSheetState extends State<PasswordResetOtpSheet> {
         _step = 1;
         _showFallbackLinkOption = false;
         _startResendCooldown();
-      } else if (res.errorCode == 'otp-endpoint-not-deployed') {
+      } else if (res.errorCode == 'otp-endpoint-not-deployed' ||
+          res.errorCode == 'daily-limit-reached') {
         _showFallbackLinkOption = true;
       }
     });

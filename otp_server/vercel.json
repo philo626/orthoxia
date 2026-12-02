@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "rewrites": [
+    { "source": "/requestPasswordResetOtp", "destination": "/api/requestPasswordResetOtp" },
+    { "source": "/confirmPasswordResetOtp", "destination": "/api/confirmPasswordResetOtp" },
+    { "source": "/health", "destination": "/api/health" },
+    { "source": "/", "destination": "/api/health" }
+  ]
+}

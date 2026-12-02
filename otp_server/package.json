@@ -1,0 +1,13 @@
+{
+  "name": "orthodoxia-otp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Free zero-card Vercel serverless 6-digit OTP password reset API for Orthodoxia",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "nodemailer": "^6.9.16"
+  }
+}

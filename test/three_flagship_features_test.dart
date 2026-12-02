@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:orthodox_app/core/services/app_release_helper.dart';
 import 'package:orthodox_app/core/services/content_moderation_service.dart';
 import 'package:orthodox_app/core/services/coptic_calendar_service.dart';
+import 'package:orthodox_app/core/services/firebase_service.dart';
 import 'package:orthodox_app/core/services/live_liturgy_service.dart';
 import 'package:orthodox_app/core/services/sign_language_liturgy_catalog.dart';
 import 'package:orthodox_app/models/church_resource_model.dart';
@@ -600,6 +601,22 @@ void main() {
         expect(find.text(firstSec.tafseer), findsOneWidget);
       }
       expect(find.text(firstRubric.arabic), findsOneWidget);
+    });
+
+    test('Zero-card Vercel OTP server files exist and FirebaseService.normalizeOtpBaseUrl enforces HTTPS', () {
+      expect(File('otp_server/package.json').existsSync(), isTrue);
+      expect(File('otp_server/vercel.json').existsSync(), isTrue);
+      expect(File('otp_server/lib/otp_core.js').existsSync(), isTrue);
+      expect(File('otp_server/api/requestPasswordResetOtp.js').existsSync(), isTrue);
+      expect(File('otp_server/api/confirmPasswordResetOtp.js').existsSync(), isTrue);
+      expect(File('otp_server/api/health.js').existsSync(), isTrue);
+
+      expect(
+        FirebaseService.normalizeOtpBaseUrl('https://orthodoxia-otp.vercel.app/'),
+        'https://orthodoxia-otp.vercel.app',
+      );
+      expect(FirebaseService.normalizeOtpBaseUrl('http://insecure.example.com'), isNull);
+      expect(FirebaseService.normalizeOtpBaseUrl('   '), isNull);
     });
   });
 }

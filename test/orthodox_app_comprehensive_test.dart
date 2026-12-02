@@ -947,7 +947,9 @@ void main() {
       }
 
       // 3. Verify ISO PureQrMatrix, Audio Sermons Catalog (70+), Expanded Trivia (60+), Multiplayer Room & New Screens!
-      final qr = PureQrMatrix.encode('https://github.com/philo626/orthoxia#code=AB-4829');
+      final qr = PureQrMatrix.encode(
+        'https://play.google.com/store/apps/details?id=com.philo626.copticcompanion#code=AB-4829',
+      );
       expect(qr.size, greaterThanOrEqualTo(29));
       expect(qr.modules[0][0], isTrue); // Top-left finder corner
       expect(qr.modules[0][qr.size - 1], isTrue); // Top-right finder corner

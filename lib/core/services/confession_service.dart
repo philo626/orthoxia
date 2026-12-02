@@ -25,11 +25,14 @@ class ConfessionService {
   factory ConfessionService() => _instance;
   ConfessionService._internal();
 
+  static const String playStoreAppUrl =
+      'https://play.google.com/store/apps/details?id=com.philo626.copticcompanion';
+
   /// General invitation text when a congregation member invites their priest to join
   static const String priestInviteShareText =
       'يا قدس أبونا، يسعدنا انضمام قدسك لتطبيق أرثوذكسيا.\n'
       'التطبيق يضم واجهة خاصة للآباء الكهنة (الخولاجي بصلوات الكاهن السرية، رفع البخور، الـ ٣٩ قسمة، القطمارس، دفتر الافتقاد وأسماء المذبح، وتنظيم مواعيد الاعتراف بكود خاص لأولاد قدسك):\n'
-      'https://github.com/philo626/orthoxia';
+      '$playStoreAppUrl';
 
   /// Share text for Abona's PRIVATE fixed code (`AB-XXXX`) to his confession children
   static String buildConfessionChildrenShareText({
@@ -43,7 +46,7 @@ class ConfessionService {
         '١) افتح التطبيق واضغط «مواعيد أبونا»\n'
         '٢) اختر «ربط بكود أب اعترافي» وأدخل الكود الخاص:\n'
         '🔑 الكود: $privateCode\n\n'
-        'رابط التطبيق: https://github.com/philo626/orthoxia';
+        'رابط التطبيق على Google Play:\n$playStoreAppUrl';
   }
 
   /// Share text for a peer-priest vouch invite code (`KN-XXXX`) — works for 1 priest OR a church group (up to 15)
@@ -60,7 +63,7 @@ class ConfessionService {
         'التطبيق فيه الخولاجي الكامل بصلوات الكاهن السرية، الـ ٣٩ قسمة، القطمارس والسنكسار، دفتر الافتقاد وأسماء المذبح، وتنظيم مواعيد الاعتراف بخصوصية تامة.\n\n'
         '$scopeLine\n'
         '✝️ كود التزكية: $inviteCode\n\n'
-        'رابط تحميل التطبيق: https://github.com/philo626/orthoxia';
+        'رابط تحميل التطبيق على Google Play:\n$playStoreAppUrl';
   }
 
   /// Share text so ANY priest (even before verification) can invite multiple brother priests to try the app!
@@ -72,7 +75,7 @@ class ConfessionService {
     return 'سلام ونعمة يا آبائي الأحباء،\n'
         'حبيت أشارك معاكم تطبيق «أرثوذكسيا» — معمول فيه بوابة كاملة مخصوص لخدمتنا كآباء كهنة (الخولاجي الكامل بالصلوات السرية، رفع البخور، الـ ٣٩ قسمة، القطمارس، دفتر أسماء المذبح والافتقاد، وتنظيم مواعيد الاعتراف لأولادنا بكود خاص).\n'
         'أخوكم: $senderPriestName$churchSuffix\n\n'
-        'رابط التطبيق: https://github.com/philo626/orthoxia';
+        'رابط التطبيق على Google Play:\n$playStoreAppUrl';
   }
 
   final FirebaseService _firebase = FirebaseService();

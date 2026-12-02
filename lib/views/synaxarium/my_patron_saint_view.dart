@@ -330,7 +330,7 @@ class _MyPatronSaintViewState extends State<MyPatronSaintView> {
                   : Image.network(
                       imgUrl,
                       headers: const {
-                        'User-Agent': 'OrthodoxiaCopticApp/1.0 (https://github.com/philo626/orthoxia)',
+                        'User-Agent': 'OrthodoxiaCopticApp/1.0 (https://coptic-companion-e08f0.web.app)',
                       },
                       fit: BoxFit.cover,
                       alignment: Alignment.topCenter,

@@ -16,13 +16,12 @@
 
 ---
 
-## ٢. تفعيل رابط سياسة الخصوصية الرسمي (مجاناً عبر GitHub Pages)
+## ٢. رابط سياسة الخصوصية وحذف الحساب الرسمي (شغّال ولايف الآن على Firebase Hosting — HTTP 200)
 
-1. افتح ريبو المشروع على GitHub: `https://github.com/philo626/orthoxia/settings/pages`
-2. تحت **Build and deployment → Source** اختر **Deploy from a branch**.
-3. اختر Branch: **`main`** والمجلد: **`/docs`** واضغط **Save**.
-4. خلال دقيقتين هيبقى الرابط الرسمي شغال وتلصقه في Play Console تحت **App content → Privacy policy**:
-   - `https://philo626.github.io/orthoxia/privacy-policy.html`
+الرابط الرسمي شغّال بالفعل ومستضاف مجاناً على Firebase Hosting (لا تحتاج تفعيل GitHub Pages ولا وضع أي رابط GitHub في المتجر):
+- الصقه في Play Console تحت **App content → Privacy policy** (وكذلك **Account deletion URL**):
+  `https://coptic-companion-e08f0.web.app/privacy-policy.html`
+- إيميل الدعم الرسمي في المتجر: `orthoxia40@gmail.com`
 
 ---
 

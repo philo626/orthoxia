@@ -27,7 +27,7 @@ class AppReleaseHelper {
   factory AppReleaseHelper() => _instance;
   AppReleaseHelper._internal();
 
-  static const int currentBuildNumber = 16;
+  static const int currentBuildNumber = 17;
   static const String defaultPlayStoreUrl =
       'https://play.google.com/store/apps/details?id=com.philo626.copticcompanion';
 

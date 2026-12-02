@@ -29,7 +29,7 @@ class SaintIconAvatar extends StatelessWidget {
   });
 
   static const Map<String, String> _imageHeaders = {
-    'User-Agent': 'OrthodoxiaCopticApp/1.0 (https://github.com/philo626/orthoxia)',
+    'User-Agent': 'OrthodoxiaCopticApp/1.0 (https://coptic-companion-e08f0.web.app)',
     'Accept': 'image/webp,image/apng,image/*,*/*;q=0.8',
   };
 

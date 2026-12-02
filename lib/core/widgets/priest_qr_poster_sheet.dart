@@ -357,7 +357,8 @@ class _PriestQrPosterSheetState extends State<PriestQrPosterSheet> {
   @override
   void initState() {
     super.initState();
-    final qrPayload = 'https://github.com/philo626/orthoxia#code=${widget.privateCode}';
+    final qrPayload =
+        'https://play.google.com/store/apps/details?id=com.philo626.copticcompanion#code=${widget.privateCode}';
     _qrMatrix = PureQrMatrix.encode(qrPayload);
   }
 

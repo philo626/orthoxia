@@ -933,7 +933,7 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
 
               Center(
                 child: Text(
-                  '☦ أرثوذكسيا • الإصدار 1.2.9',
+                  '☦ أرثوذكسيا • الإصدار 1.2.10',
                   style: GoogleFonts.cairo(
                     fontSize: 11.5,
                     color: p.inkSubtle,

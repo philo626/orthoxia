@@ -470,7 +470,7 @@ class FirebaseService {
   }
 
   static const String _defaultOtpBaseUrl =
-      'https://us-central1-coptic-companion-e08f0.cloudfunctions.net';
+      'https://orthoxia-otpserver.vercel.app';
   static String? _cachedRemoteOtpBaseUrl;
 
   /// Normalizes and validates an HTTPS OTP endpoint base URL (returns null if invalid).

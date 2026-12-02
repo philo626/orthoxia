@@ -1333,8 +1333,8 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                           _sanctuaryMenuRow(
                             p: p,
                             icon: Icons.vrpano_rounded,
-                            title: 'الكنيسة عبر الزمن • ٣٦٠° وأرشيف حقيقي',
-                            subtitle: 'اسحب الشريط الزمني وشاهد المعلقة ومارجرجس والأنبا أنطونيوس وأبو سرجة في عصرين',
+                            title: 'الكنيسة عبر الزمن • ١٢ كنيسة بجولة ٣٦٠°',
+                            subtitle: 'استكشف ٣٦٠° داخل المعلقة والبطرسية والمرقسية وأديرة الأنبا أنطونيوس وبولا والمحرق والمزيد',
                             onTap: () => Navigator.push(
                               context,
                               luxeRoute(const ChurchTimeTravelView()),

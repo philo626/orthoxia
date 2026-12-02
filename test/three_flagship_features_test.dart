@@ -12,6 +12,7 @@ import 'package:orthodox_app/core/services/coptic_calendar_service.dart';
 import 'package:orthodox_app/core/services/firebase_service.dart';
 import 'package:orthodox_app/core/services/live_liturgy_service.dart';
 import 'package:orthodox_app/core/services/sign_language_liturgy_catalog.dart';
+import 'package:orthodox_app/core/services/storage_service.dart';
 import 'package:orthodox_app/models/church_resource_model.dart';
 import 'package:orthodox_app/models/church_time_travel_model.dart';
 import 'package:orthodox_app/models/liturgy_model.dart';
@@ -21,6 +22,7 @@ import 'package:orthodox_app/providers/theme_provider.dart';
 import 'package:orthodox_app/views/community/church_resources_view.dart';
 import 'package:orthodox_app/views/liturgies/liturgy_reader_view.dart';
 import 'package:orthodox_app/views/liturgies/live_liturgy_sync_view.dart';
+import 'package:orthodox_app/views/profile/profile_settings_view.dart';
 import 'package:orthodox_app/views/treasures/church_time_travel_view.dart';
 import 'package:orthodox_app/views/treasures/madayeh_library_view.dart';
 import 'package:provider/provider.dart';
@@ -620,6 +622,37 @@ void main() {
       );
       expect(FirebaseService.normalizeOtpBaseUrl('http://insecure.example.com'), isNull);
       expect(FirebaseService.normalizeOtpBaseUrl('   '), isNull);
+    });
+
+    testWidgets('ProfileSettingsView hides member->priest switching and removes unnecessary clutter', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await tester.runAsync(() async {
+        await StorageService().init();
+        await StorageService().setGuestMode(false);
+        await StorageService().setUserRole('member');
+      });
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider(
+          create: (_) => ThemeProvider(),
+          child: const MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: ProfileSettingsView(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('حسابي والإعدادات'), findsOneWidget);
+      expect(find.text('تسجيل الخروج'), findsOneWidget);
+      // MUST NOT allow member to switch into Priest portal without signing out!
+      expect(find.textContaining('بوابة الأب الكاهن'), findsNothing);
+      expect(find.textContaining('التبديل إلى واجهة الشعب'), findsNothing);
+      expect(find.textContaining('تجربة الإشعار'), findsNothing);
+      expect(find.textContaining('دليل الآباء الكهنة'), findsNothing);
+      expect(find.textContaining('الإصدار 1.0.0'), findsNothing);
     });
   });
 }

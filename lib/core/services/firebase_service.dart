@@ -813,6 +813,7 @@ class FirebaseService {
     }
     final storage = StorageService();
     await storage.setGuestMode(true);
+    await storage.setUserRole('member');
     await storage.setUserEmail('');
     await storage.setUserPhone('');
   }

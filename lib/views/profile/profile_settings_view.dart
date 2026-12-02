@@ -13,12 +13,8 @@ import '../../core/widgets/saint_icon_avatar.dart';
 import '../../providers/theme_provider.dart';
 import '../confession/fathers_directory_view.dart';
 import '../confession/my_father_schedule_view.dart';
-import '../conscience/conscience_exam_view.dart';
-import '../main_navigation_shell.dart';
 import '../onboarding/auth_view.dart';
 import '../onboarding/walkthrough_view.dart';
-import '../priest/priest_navigation_shell.dart';
-import '../spiritual_tracker/spiritual_tracker_view.dart';
 import '../synaxarium/my_patron_saint_view.dart';
 import 'privacy_policy_view.dart';
 
@@ -32,71 +28,6 @@ class ProfileSettingsView extends StatefulWidget {
 class _ProfileSettingsViewState extends State<ProfileSettingsView> {
   final StorageService _storage = StorageService();
   final FirebaseService _firebase = FirebaseService();
-
-  void _guardPersonalSection(String title, Widget destination) {
-    final p = context.palette;
-    if (_storage.isGuestMode() && _firebase.currentUser == null) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: p.surfaceElevated,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: p.border),
-          ),
-          title: Row(
-            children: [
-              Icon(Icons.lock_person_rounded, color: p.accent),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'قسم خاص محمي ($title)',
-                  style: GoogleFonts.cairo(
-                    fontWeight: FontWeight.w700,
-                    color: p.ink,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          content: Text(
-            'أنت تتصفح حالياً كزائر. لحفظ خصوصيتك وحماية مذكرات الاعتراف وجهادك الروحي على جهازك، يُرجى تسجيل الدخول أولاً.',
-            style: GoogleFonts.cairo(
-              color: p.inkMuted,
-              fontSize: 13,
-              height: 1.55,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text('لاحقاً', style: GoogleFonts.cairo(color: p.inkMuted)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: p.accent,
-                foregroundColor: p.onAccent,
-              ),
-              onPressed: () {
-                Navigator.pop(ctx);
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const AuthView()),
-                );
-              },
-              child: Text(
-                'تسجيل الدخول',
-                style: GoogleFonts.cairo(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-    Navigator.push(context, MaterialPageRoute(builder: (_) => destination));
-  }
 
   void _showEditProfileDialog() {
     final p = context.palette;
@@ -348,6 +279,7 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
     final user = _firebase.currentUser;
     final email = user?.email ?? _storage.getUserEmail();
     final isSignedIn = user != null || !_storage.isGuestMode();
+    final isPriest = _storage.isPriestRole();
 
     return Scaffold(
       backgroundColor: p.background,
@@ -437,7 +369,7 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
                                   Expanded(
                                     child: Text(
                                       isSignedIn
-                                          ? 'حساب مفعّل ومتزامن • شفيعي: ${patron.shortName}'
+                                          ? '${isPriest ? 'حساب أب كاهن' : 'فرد من الشعب'} • شفيعي: ${patron.shortName}'
                                           : 'وضع الزائر • شفيعي: ${patron.shortName}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -703,47 +635,33 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
                       },
                     ),
                     if (_storage.isDailyVerseNotificationEnabled())
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                        child: Row(
-                          children: [
-                            TextButton.icon(
-                              onPressed: () async {
-                                final picked = await showTimePicker(
-                                  context: context,
-                                  initialTime: TimeOfDay(
-                                    hour: _storage.getDailyVerseHour(),
-                                    minute: _storage.getDailyVerseMinute(),
-                                  ),
-                                );
-                                if (picked != null) {
-                                  await _storage.setDailyVerseTime(
-                                      picked.hour, picked.minute);
-                                  await NotificationService()
-                                      .syncScheduledNotifications();
-                                  if (mounted) setState(() {});
-                                }
-                              },
-                              icon: Icon(Icons.access_time_rounded,
-                                  size: 16, color: p.accent),
-                              label: Text('تغيير الموعد',
-                                  style: GoogleFonts.cairo(
-                                      fontSize: 12, color: p.accent)),
-                            ),
-                            const Spacer(),
-                            TextButton.icon(
-                              onPressed: () async {
-                                await NotificationService().requestPermission();
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                          child: TextButton.icon(
+                            onPressed: () async {
+                              final picked = await showTimePicker(
+                                context: context,
+                                initialTime: TimeOfDay(
+                                  hour: _storage.getDailyVerseHour(),
+                                  minute: _storage.getDailyVerseMinute(),
+                                ),
+                              );
+                              if (picked != null) {
+                                await _storage.setDailyVerseTime(
+                                    picked.hour, picked.minute);
                                 await NotificationService()
-                                    .sendTestDailyVerseNow();
-                              },
-                              icon: Icon(Icons.send_rounded,
-                                  size: 15, color: p.accent),
-                              label: Text('تجربة الإشعار',
-                                  style: GoogleFonts.cairo(
-                                      fontSize: 12, color: p.accent)),
-                            ),
-                          ],
+                                    .syncScheduledNotifications();
+                                if (mounted) setState(() {});
+                              }
+                            },
+                            icon: Icon(Icons.access_time_rounded,
+                                size: 16, color: p.accent),
+                            label: Text('تغيير الموعد',
+                                style: GoogleFonts.cairo(
+                                    fontSize: 12, color: p.accent)),
+                          ),
                         ),
                       ),
                     Divider(color: p.border, height: 1),
@@ -884,8 +802,8 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
 
               const SizedBox(height: 22),
 
-              // 3b. Church, Father of Confession & Priest Portal (Pages 01-04)
-              _sectionLabel(p, 'كنيستي وأب اعترافي وخدمة الكهنة'),
+              // 4. Privacy & Essential Account Controls (Strictly Role-Appropriate, Zero Clutter!)
+              _sectionLabel(p, 'الخصوصية والحساب'),
               Container(
                 decoration: BoxDecoration(
                   color: p.surfaceElevated,
@@ -896,43 +814,75 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
                   type: MaterialType.transparency,
                   child: Column(
                     children: [
-                      ListTile(
-                        leading: Icon(Icons.event_available_rounded, color: p.accent),
-                        title: Text(
-                          _storage.getConfessionFatherName().isNotEmpty
-                              ? 'مواعيد أبونا • ${_storage.getConfessionFatherName()}'
-                              : 'اختيار أب الاعتراف (دليل الآباء الكهنة)',
-                          style: GoogleFonts.cairo(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: p.ink,
-                          ),
-                        ),
-                        subtitle: Text(
-                          _storage.getConfessionFatherChurch().isNotEmpty
-                              ? _storage.getConfessionFatherChurch()
-                              : 'ابحث باسم أبونا أو ابعت لقدسه دعوة ينضم للتطبيق',
-                          style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkMuted),
-                        ),
-                        trailing: Icon(Icons.chevron_left_rounded, color: p.inkSubtle),
-                        onTap: () async {
-                          final hasFather = _storage.getConfessionFatherUid().isNotEmpty;
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => hasFather
-                                  ? const MyFatherScheduleView()
-                                  : const FathersDirectoryView(),
+                      if (!isPriest) ...[
+                        ListTile(
+                          leading: Icon(Icons.event_available_rounded,
+                              color: p.accent),
+                          title: Text(
+                            _storage.getConfessionFatherName().isNotEmpty
+                                ? 'مواعيد أبونا • ${_storage.getConfessionFatherName()}'
+                                : 'الربط بكود أب اعترافي',
+                            style: GoogleFonts.cairo(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: p.ink,
                             ),
-                          );
-                          if (mounted) setState(() {});
-                        },
-                      ),
-                      Divider(color: p.border, height: 1),
+                          ),
+                          subtitle: Text(
+                            _storage.getConfessionFatherChurch().isNotEmpty
+                                ? _storage.getConfessionFatherChurch()
+                                : 'اربط حسابك بكود أب اعترافك الخاص بخصوصية تامة',
+                            style: GoogleFonts.cairo(
+                                fontSize: 11.5, color: p.inkMuted),
+                          ),
+                          trailing: Icon(Icons.chevron_left_rounded,
+                              color: p.inkSubtle),
+                          onTap: () async {
+                            final hasFather =
+                                _storage.getConfessionFatherUid().isNotEmpty;
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => hasFather
+                                    ? const MyFatherScheduleView()
+                                    : const FathersDirectoryView(),
+                              ),
+                            );
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                        Divider(color: p.border, height: 1),
+                        SwitchListTile(
+                          secondary: Icon(Icons.fingerprint_rounded,
+                              color: p.accent),
+                          title: Text(
+                            'قفل مذكرة الاعتراف بالبصمة',
+                            style: GoogleFonts.cairo(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: p.ink,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'تُحفظ مشفرة على جهازك فقط ولا تُرفع لأي خادم خارجي',
+                            style: GoogleFonts.cairo(
+                                fontSize: 11.5, color: p.inkMuted),
+                          ),
+                          activeThumbColor: p.accent,
+                          value: _storage.isBiometricConfessionLockEnabled(),
+                          onChanged: (val) async {
+                            await _storage
+                                .setBiometricConfessionLockEnabled(val);
+                            if (mounted) setState(() {});
+                          },
+                        ),
+                        Divider(color: p.border, height: 1),
+                      ],
                       ListTile(
-                        leading: Icon(Icons.person_search_rounded, color: p.accent),
+                        leading:
+                            Icon(Icons.verified_user_outlined, color: p.accent),
                         title: Text(
-                          'دليل الآباء الكهنة ومشاركة دعوة لأبونا',
+                          'سياسة الخصوصية وحذف الحساب',
                           style: GoogleFonts.cairo(
                             fontSize: 13.5,
                             fontWeight: FontWeight.w600,
@@ -940,293 +890,54 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
                           ),
                         ),
                         subtitle: Text(
-                          'اختيار أو تغيير أب الاعتراف في أي وقت بخصوصية',
-                          style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkMuted),
+                          'تفاصيل أمان بياناتك وحق حذف الحساب نهائياً',
+                          style: GoogleFonts.cairo(
+                              fontSize: 11.5, color: p.inkMuted),
                         ),
-                        trailing: Icon(Icons.chevron_left_rounded, color: p.inkSubtle),
-                        onTap: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const FathersDirectoryView(),
-                            ),
-                          );
-                          if (mounted) setState(() {});
-                        },
+                        trailing: Icon(Icons.chevron_left_rounded,
+                            color: p.inkSubtle),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const PrivacyPolicyView()),
+                        ),
                       ),
                       Divider(color: p.border, height: 1),
                       ListTile(
-                        leading: Icon(
-                          _storage.isPriestRole() ? Icons.people_outline_rounded : Icons.church_rounded,
-                          color: p.gold,
-                        ),
+                        leading:
+                            Icon(Icons.auto_awesome_rounded, color: p.accent),
                         title: Text(
-                          _storage.isPriestRole()
-                              ? 'التبديل إلى واجهة الشعب (التطبيق العادي)'
-                              : 'الدخول إلى بوابة الأب الكاهن الكاملة',
+                          'إعادة مشاهدة الجولة التعريفية',
                           style: GoogleFonts.cairo(
                             fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             color: p.ink,
                           ),
                         ),
-                        subtitle: Text(
-                          _storage.isPriestRole()
-                              ? 'الرجوع للرئيسية العادية وصلواتك والكتاب المقدس والألحان'
-                              : 'واجهة خاصة للمذبح والخولاجي والاعترافات والافتقاد',
-                          style: GoogleFonts.cairo(fontSize: 11.5, color: p.accent),
+                        trailing: Icon(Icons.chevron_left_rounded,
+                            color: p.inkSubtle),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                const WalkthroughView(replayMode: true),
+                          ),
                         ),
-                        trailing: Icon(Icons.swap_horiz_rounded, color: p.gold),
-                        onTap: () async {
-                          final switchToPriest = !_storage.isPriestRole();
-                          final confirmed = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              backgroundColor: p.surfaceElevated,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(20),
-                                side: BorderSide(color: p.goldBorder),
-                              ),
-                              title: Text(
-                                switchToPriest
-                                    ? 'التحويل لبوابة الأب الكاهن؟'
-                                    : 'الرجوع لواجهة الشعب العادية؟',
-                                style: GoogleFonts.amiri(
-                                  fontSize: 21,
-                                  fontWeight: FontWeight.bold,
-                                  color: p.ink,
-                                ),
-                              ),
-                              content: Text(
-                                switchToPriest
-                                    ? 'الواجهة دي مخصصة للآباء الكهنة فقط (الخولاجي السري، مواعيد الاعتراف، أسماء المذبح، ودفتر الافتقاد). متأكد إنك عايز تدخل عليها؟'
-                                    : 'هترجع لواجهة الشعب العادية (يومي، صلواتك، الكتاب المقدس، الألحان، ومواعيد أب اعترافك). تقدر تبدّل تاني في أي وقت.',
-                                style: GoogleFonts.cairo(
-                                  fontSize: 13,
-                                  color: p.inkSecondary,
-                                  height: 1.55,
-                                ),
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(ctx, false),
-                                  child: Text('إلغاء', style: GoogleFonts.cairo(color: p.inkMuted)),
-                                ),
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: switchToPriest ? p.gold : p.accent,
-                                    foregroundColor:
-                                        switchToPriest ? const Color(0xFF19130A) : p.onAccent,
-                                  ),
-                                  onPressed: () => Navigator.pop(ctx, true),
-                                  child: Text(
-                                    switchToPriest ? 'أيوة، دخول بوابة أبونا' : 'أيوة، رجوع لواجهة الشعب',
-                                    style: GoogleFonts.cairo(fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (confirmed != true) return;
-                          await _storage.setUserRole(switchToPriest ? 'priest' : 'member');
-                          if (!context.mounted) return;
-                          Navigator.of(context).pushAndRemoveUntil(
-                            MaterialPageRoute(
-                              builder: (_) => switchToPriest
-                                  ? const PriestNavigationShell()
-                                  : const MainNavigationShell(),
-                            ),
-                            (_) => false,
-                          );
-                        },
                       ),
                     ],
                   ),
                 ),
               ),
 
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
 
-              // 4. Personal Spiritual Tools & Privacy
-              _sectionLabel(p, 'الخصوصية والأدوات الشخصية'),
-              Container(
-                decoration: BoxDecoration(
-                  color: p.surfaceElevated,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: p.border),
-                ),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Column(
-                    children: [
-                    SwitchListTile(
-                      secondary: Icon(Icons.fingerprint_rounded, color: p.accent),
-                      title: Text(
-                        'قفل مذكرة الاعتراف بالبصمة',
-                        style: GoogleFonts.cairo(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: p.ink,
-                        ),
-                      ),
-                      subtitle: Text(
-                        'تُحفظ مشفرة على جهازك فقط ولا تُرفع لأي خادم خارجي',
-                        style: GoogleFonts.cairo(
-                            fontSize: 11.5, color: p.inkMuted),
-                      ),
-                      activeThumbColor: p.accent,
-                      value: _storage.isBiometricConfessionLockEnabled(),
-                      onChanged: (val) async {
-                        await _storage.setBiometricConfessionLockEnabled(val);
-                        if (mounted) setState(() {});
-                      },
-                    ),
-                    Divider(color: p.border, height: 1),
-                    ListTile(
-                      leading: Icon(Icons.shield_outlined, color: p.accent),
-                      title: Text(
-                        'فحص الضمير ومذكرة الاعتراف',
-                        style: GoogleFonts.cairo(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: p.ink,
-                        ),
-                      ),
-                      subtitle: Text(
-                        'خصوصية تامة على جهازك الشخصي فقط',
-                        style: GoogleFonts.cairo(
-                            fontSize: 11.5, color: p.inkMuted),
-                      ),
-                      trailing:
-                          Icon(Icons.chevron_left_rounded, color: p.inkSubtle),
-                      onTap: () => _guardPersonalSection(
-                          'فحص الضمير للاعتراف', const ConscienceExamView()),
-                    ),
-                    Divider(color: p.border, height: 1),
-                    ListTile(
-                      leading: Icon(Icons.insights_rounded, color: p.accent),
-                      title: Text(
-                        'مُتتبع الجهاد الروحي اليومي',
-                        style: GoogleFonts.cairo(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: p.ink,
-                        ),
-                      ),
-                      subtitle: Text(
-                        'سجل قراءاتك وصلواتك اليومية بخصوصية كاملة',
-                        style: GoogleFonts.cairo(
-                            fontSize: 11.5, color: p.inkMuted),
-                      ),
-                      trailing:
-                          Icon(Icons.chevron_left_rounded, color: p.inkSubtle),
-                      onTap: () => _guardPersonalSection(
-                          'متتبع الجهاد الروحي', const SpiritualTrackerView()),
-                    ),
-                    Divider(color: p.border, height: 1),
-                    ListTile(
-                      leading:
-                          Icon(Icons.verified_user_outlined, color: p.accent),
-                      title: Text(
-                        'الخصوصية وأمان بياناتك وحذف الحساب',
-                        style: GoogleFonts.cairo(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: p.ink,
-                        ),
-                      ),
-                      subtitle: Text(
-                        'تفاصيل الحماية وحق المسح النهائي للبيانات',
-                        style: GoogleFonts.cairo(
-                            fontSize: 11.5, color: p.inkMuted),
-                      ),
-                      trailing:
-                          Icon(Icons.chevron_left_rounded, color: p.inkSubtle),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const PrivacyPolicyView()),
-                      ),
-                    ),
-                    Divider(color: p.border, height: 1),
-                    ListTile(
-                      leading: Icon(Icons.auto_awesome_rounded, color: p.accent),
-                      title: Text(
-                        'شاهد جولة أرثوذكسيا التعريفية',
-                        style: GoogleFonts.cairo(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: p.ink,
-                        ),
-                      ),
-                      subtitle: Text(
-                        'عرض سينمائي تفاعلي يشرح كنوز التطبيق ومواعيد الصلاة',
-                        style: GoogleFonts.cairo(
-                            fontSize: 11.5, color: p.inkMuted),
-                      ),
-                      trailing:
-                          Icon(Icons.chevron_left_rounded, color: p.inkSubtle),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const WalkthroughView(replayMode: true),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              // 5. Offline Readiness Footer
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: p.surfaceMuted,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: p.border),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.offline_pin_rounded,
-                            color: p.success, size: 19),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'يعمل داخل الكنيسة بدون إنترنت',
-                            style: GoogleFonts.cairo(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: p.ink,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'الخولاجي المقدس، الأجبية الكاملة، الكتاب المقدس، القطمارس، السنكسار، والمكتبة المقروءة محفوظة جميعها على جهازك.',
-                      style: GoogleFonts.cairo(
-                        fontSize: 11.5,
-                        color: p.inkMuted,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Divider(color: p.border, height: 1),
-                    const SizedBox(height: 8),
-                    Text(
-                      'تطبيق أرثوذكسيا — الإصدار 1.0.0',
-                      style: GoogleFonts.cairo(
-                        fontSize: 11,
-                        color: p.inkSubtle,
-                      ),
-                    ),
-                  ],
+              Center(
+                child: Text(
+                  '☦ أرثوذكسيا • الإصدار 1.2.9',
+                  style: GoogleFonts.cairo(
+                    fontSize: 11.5,
+                    color: p.inkSubtle,
+                  ),
                 ),
               ),
             ],

@@ -1,4 +1,4 @@
-const { setCorsHeaders, getFirebaseAdmin } = require('../lib/otp_core');
+const { setCorsHeaders, getFirebaseAdmin, createSmtpTransporter } = require('../lib/otp_core');
 
 module.exports = async (req, res) => {
   setCorsHeaders(res);
@@ -13,16 +13,42 @@ module.exports = async (req, res) => {
   );
 
   let firebaseReady = false;
+  let firebaseError = null;
   if (hasServiceAccount) {
     try {
       getFirebaseAdmin();
       firebaseReady = true;
-    } catch (_) {
+    } catch (e) {
       firebaseReady = false;
+      firebaseError = e && e.code ? String(e.code) : 'init-failed';
     }
   }
 
-  const ready = hasSmtpUser && hasSmtpPass && firebaseReady;
+  let smtpVerified = null;
+  let smtpError = null;
+  const checkSmtp =
+    req.query && (req.query.smtp === '1' || req.query.smtp === 'true');
+  if (checkSmtp && hasSmtpUser && hasSmtpPass) {
+    try {
+      const { transporter } = createSmtpTransporter();
+      await transporter.verify();
+      smtpVerified = true;
+    } catch (err) {
+      smtpVerified = false;
+      smtpError = {
+        code: err?.code || null,
+        responseCode: err?.responseCode || null,
+        command: err?.command || null,
+      };
+    }
+  }
+
+  const ready =
+    hasSmtpUser &&
+    hasSmtpPass &&
+    firebaseReady &&
+    (smtpVerified === null || smtpVerified === true);
+
   return res.status(ready ? 200 : 503).json({
     service: 'orthodoxia-otp-server',
     ready,
@@ -30,6 +56,9 @@ module.exports = async (req, res) => {
       smtpUser: hasSmtpUser,
       smtpPass: hasSmtpPass,
       firebaseAdmin: firebaseReady,
+      ...(firebaseError ? { firebaseError } : {}),
+      ...(smtpVerified !== null ? { smtpVerified } : {}),
+      ...(smtpError ? { smtpError } : {}),
     },
   });
 };

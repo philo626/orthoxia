@@ -308,7 +308,7 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
               _hubRow(
                 p: p,
                 image: 'assets/images/thumb_synaxarium.jpg',
-                title: 'السنكسار القبطي اليومي',
+                title: 'السنكسار اليومي',
                 subtitle: 'سير القديسين والشهداء (يتجدد تلقائياً بعد صلاة عشية)',
                 onTap: () => Navigator.push(context, luxeRoute(const SynaxariumDailyView())),
                 isLast: true,

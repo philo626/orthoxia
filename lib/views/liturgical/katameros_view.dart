@@ -9,7 +9,6 @@ import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../models/katameros_model.dart';
 import '../../providers/theme_provider.dart';
-import '../synaxarium/synaxarium_daily_view.dart';
 
 class KatamerosView extends StatefulWidget {
   final KatamerosDay katameros;
@@ -46,7 +45,6 @@ class _KatamerosViewState extends State<KatamerosView> {
   late int _selectedDay;
   bool _useVespersShift = true;
   DateTime? _pickedGregorianDate;
-  String _selectedSynCategory = 'today';
 
   @override
   void initState() {
@@ -204,7 +202,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'القطمارس القبطي',
+                            'القطمارس',
                             textAlign: TextAlign.center,
                             style: GoogleFonts.amiri(
                               fontSize: 22,
@@ -323,7 +321,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                             ? _buildGreatLentKatamerosView(p, fontScale)
                             : (_activeEngine == 2
                                 ? _buildPentecostKatamerosView(p, fontScale)
-                                : _buildAnnualAndCategorizedSynaxariumView(
+                                : _buildAnnualAndDailySynaxariumView(
                                     p, fontScale))),
                   ),
                 ],
@@ -812,7 +810,7 @@ class _KatamerosViewState extends State<KatamerosView> {
   }
 
   // ENGINE 4: السنوي والسنكسار اليومي (بنصوص قراءات القداس الكاملة!)
-  Widget _buildAnnualAndCategorizedSynaxariumView(
+  Widget _buildAnnualAndDailySynaxariumView(
       AppPalette p, double fontScale) {
     final copticToday = CopticCalendarService.todayLiturgical();
     final monthName =
@@ -831,10 +829,9 @@ class _KatamerosViewState extends State<KatamerosView> {
                   'text': '',
                 })
             .toList();
-    final synItems = CopticCalendarService.getCategorizedSynaxariumItems(
-      month: _selectedMonth,
-      day: _selectedDay,
-      category: _selectedSynCategory,
+    final synItems = CopticCalendarService.getSynaxariumEventsForDate(
+      _selectedMonth,
+      _selectedDay,
     );
 
     return ListView(
@@ -995,62 +992,20 @@ class _KatamerosViewState extends State<KatamerosView> {
                 color: p.ink,
               ),
             ),
-            TextButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  luxeRoute(SynaxariumDailyView(
-                    initialMonth: _selectedMonth,
-                    initialDay: _selectedDay,
-                  )),
-                );
-              },
-              icon: Icon(Icons.open_in_new_rounded, size: 15, color: p.accent),
-              label: Text(
-                'السنكسار الكامل',
-                style: GoogleFonts.cairo(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: p.accent,
-                ),
+            Text(
+              '$_selectedDay $monthName',
+              style: GoogleFonts.cairo(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: p.accent,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        SizedBox(
-          height: 38,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: CopticCalendarService.synaxariumCategories.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (context, cIdx) {
-              final cat = CopticCalendarService.synaxariumCategories[cIdx];
-              final sel = _selectedSynCategory == cat['id'];
-              return ChoiceChip(
-                label: Text(
-                  cat['name']!,
-                  style: GoogleFonts.cairo(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: sel ? p.onAccent : p.ink,
-                  ),
-                ),
-                selected: sel,
-                selectedColor: p.accent,
-                backgroundColor: p.surfaceElevated,
-                showCheckmark: false,
-                side: BorderSide(color: sel ? p.accent : p.border),
-                onSelected: (_) {
-                  HapticFeedback.selectionClick();
-                  setState(() => _selectedSynCategory = cat['id']!);
-                },
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 12),
-        ...synItems.take(12).map((item) {
+        const SizedBox(height: 10),
+        ...synItems.map((item) {
+          final title = '${item['title'] ?? ''}'.trim();
+          final body = '${item['text'] ?? item['summary'] ?? ''}'.trim();
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(16),
@@ -1063,44 +1018,14 @@ class _KatamerosViewState extends State<KatamerosView> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: p.accentSoft,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        item['category_name'] ?? 'السنكسار',
-                        style: GoogleFonts.cairo(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: p.accent,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      item['date'] ?? '$_selectedDay $monthName',
-                      style: GoogleFonts.cairo(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: p.inkMuted,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
                   children: [
                     CopticCross(size: 16, color: p.accent),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        item['title'] ?? '',
+                        title,
                         style: GoogleFonts.amiri(
-                          fontSize: 18.5,
+                          fontSize: 19,
                           fontWeight: FontWeight.w700,
                           color: p.ink,
                         ),
@@ -1108,10 +1033,10 @@ class _KatamerosViewState extends State<KatamerosView> {
                     ),
                   ],
                 ),
-                if ((item['summary'] ?? '').isNotEmpty) ...[
+                if (body.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Text(
-                    item['summary']!,
+                  SelectableText(
+                    body,
                     style: GoogleFonts.amiri(
                       fontSize: 18.5 * fontScale,
                       height: 1.85,

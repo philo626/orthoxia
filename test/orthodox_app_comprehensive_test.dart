@@ -464,7 +464,7 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('السنكسار القبطي اليومي'), findsOneWidget);
+      expect(find.text('السنكسار اليومي'), findsOneWidget);
       expect(find.textContaining('النيروز'), findsWidgets);
     });
 

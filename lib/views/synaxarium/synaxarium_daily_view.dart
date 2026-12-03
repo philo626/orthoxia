@@ -110,7 +110,7 @@ class _SynaxariumDailyViewState extends State<SynaxariumDailyView> {
         elevation: 0,
         centerTitle: true,
         title: Text(
-          'السنكسار القبطي اليومي',
+          'السنكسار اليومي',
           style: GoogleFonts.amiri(
             fontWeight: FontWeight.w700,
             fontSize: 22,
@@ -125,7 +125,7 @@ class _SynaxariumDailyViewState extends State<SynaxariumDailyView> {
               SharePlus.instance.share(
                 ShareParams(
                   text:
-                      'السنكسار القبطي (${_activeDate.formatted})\n\n$fullText\n\nمن تطبيق أرثوذكسيا',
+                      'السنكسار اليومي (${_activeDate.formatted})\n\n$fullText\n\nمن تطبيق أرثوذكسيا',
                 ),
               );
             },

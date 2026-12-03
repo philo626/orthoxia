@@ -61,9 +61,101 @@ class CopticCalendarService {
     return DateTime(shifted.year, shifted.month, shifted.day);
   }
 
+  /// Returns today's civil Coptic date (without the 5:00 PM Vespers advance),
+  /// ideal for the home header so users always see today's calendar day alongside any Vespers cue.
+  static CopticDate todayCivil([DateTime? now]) {
+    final dt = now ?? DateTime.now();
+    return fromGregorian(DateTime(dt.year, dt.month, dt.day));
+  }
+
   /// Returns today's active Coptic liturgical date (automatically advances at 5:00 PM Vespers).
   static CopticDate todayLiturgical([DateTime? now]) =>
       fromGregorian(effectiveLiturgicalDate(now));
+
+  /// Formats season + fasting note without duplicating identical strings (e.g. صوم الميلاد المجيد).
+  static String formatSeasonSubtitle(CopticDate d) {
+    final s = d.seasonName.trim();
+    final f = d.fastingNote.trim();
+    if (f.isEmpty || s == f || s.contains(f) || f.contains(s)) {
+      return f.length > s.length ? f : s;
+    }
+    return '$s • $f';
+  }
+
+  /// Detects which Katameros engine applies to a given date (using 5:00 PM Vespers clock by default):
+  /// 0 = الآحاد (Sundays), 1 = الصوم الكبير وصوم يونان, 2 = الخماسين المقدسة, 3 = السنوي (Weekdays)
+  static ({int engineIndex, int easterOffset, CopticDate copticDate, DateTime effectiveDate})
+      detectActiveKatamerosCycle([DateTime? now, bool applyVespersShift = true]) {
+    final dt = now ?? DateTime.now();
+    final eff = applyVespersShift
+        ? effectiveLiturgicalDate(dt)
+        : DateTime(dt.year, dt.month, dt.day);
+    final cDate = fromGregorian(eff);
+    final targetUtc = DateTime.utc(eff.year, eff.month, eff.day);
+    final easter = computeOrthodoxEaster(eff.year);
+    final easterUtc = DateTime.utc(easter.year, easter.month, easter.day);
+    final offset = targetUtc.difference(easterUtc).inDays;
+
+    if ((offset >= -69 && offset <= -66) || (offset >= -57 && offset <= -7)) {
+      return (engineIndex: 1, easterOffset: offset, copticDate: cDate, effectiveDate: eff);
+    }
+    if (offset >= 0 && offset <= 49) {
+      return (engineIndex: 2, easterOffset: offset, copticDate: cDate, effectiveDate: eff);
+    }
+    if (eff.weekday == DateTime.sunday) {
+      // Baramhat 1-4, Baramouda 1-4, Bashans 1-2 fall inside Lent/Fifty, handled above;
+      // any other Sunday uses Sunday Katameros (engine 0) if present.
+      return (engineIndex: 0, easterOffset: offset, copticDate: cDate, effectiveDate: eff);
+    }
+    return (engineIndex: 3, easterOffset: offset, copticDate: cDate, effectiveDate: eff);
+  }
+
+  /// Returns authentic Coptic Orthodox liturgical introduction & conclusion for each Katameros reading.
+  static ({String intro, String conclusion}) getReadingLiturgicalFraming(
+    String section,
+    String ref,
+  ) {
+    final s = section.trim();
+    if (s.contains('البولس')) {
+      return (
+        intro: 'فصلٌ من رسالة معلمنا بولس الرسول — بركته المقدسة تكون معنا آمين.',
+        conclusion: 'نعمة الله الآب فلتكن مع جميعكم آمين.',
+      );
+    }
+    if (s.contains('الكاثوليكون')) {
+      return (
+        intro: 'الكاثوليكون: فصلٌ من رسالة معلمنا الرسول — بركته تكون معنا آمين.',
+        conclusion:
+            'لا تحبوا العالم ولا الأشياء التي في العالم، لأن العالم يمضي وشهوته معه، أما الذي يصنع مشيئة الله فيثبت إلى الأبد. آمين.',
+      );
+    }
+    if (s.contains('الإبركسيس')) {
+      return (
+        intro: 'الإبركسيس: فصلٌ من أعمال آبائنا الرسل الأطهار — بركتهم تكون معنا آمين.',
+        conclusion: 'لم تزل كلمة الرب تنمو وتعتز وتكثر في هذه البيعة وكل بيعة. آمين.',
+      );
+    }
+    if (s.contains('مزمور')) {
+      return (
+        intro: 'من مزامير وتراتيل أبينا داود النبي والملك — بركته علينا آمين.',
+        conclusion: 'هلليلويا.',
+      );
+    }
+    if (s.contains('إنجيل') || s == 'الإنجيل') {
+      return (
+        intro:
+            'قفوا بخوفٍ أمام الله وأنصتوا لسماع الإنجيل المقدس. مباركٌ الآتي باسم الرب إله القوات، ربنا وإلهنا ومخلصنا وملكنا كلنا يسوع المسيح ابن الله الحي الذي له المجد الدائم إلى الأبد آمين.',
+        conclusion: 'والمجد لله دائماً أبدياً آمين.',
+      );
+    }
+    if (s.contains('النبوات')) {
+      return (
+        intro: 'فصلٌ من النبوات المقدسة — بركة أنبياء الله القديسين تكون معنا آمين.',
+        conclusion: 'مجداً للثالوث الأقدس إلهنا إلى الأبد آمين.',
+      );
+    }
+    return (intro: '', conclusion: '');
+  }
 
   /// Preload both the authentic Coptic lectionary & the complete 366-day Arabic Synaxarium
   static Future<void> ensureLectionaryLoaded() async {
@@ -131,11 +223,15 @@ class CopticCalendarService {
 
       final versesText = _extractBiblePassage(bookName, chNum, verseSpec);
       final key = switch (type) {
+        'مزمور عشية' => 'vespers_psalm',
+        'إنجيل عشية' => 'vespers_gospel',
+        'مزمور باكر' => 'matins_psalm',
+        'إنجيل باكر' => 'matins_gospel',
         'البولس' => 'pauline',
         'الكاثوليكون' => 'catholic',
         'الإبركسيس' => 'acts',
-        'المزمور' => 'psalm',
-        'الإنجيل' => 'gospel',
+        'المزمور' || 'مزمور القداس' => 'psalm',
+        'الإنجيل' || 'إنجيل القداس' => 'gospel',
         _ => '',
       };
       if (key.isNotEmpty) {
@@ -148,9 +244,88 @@ class CopticCalendarService {
       }
     }
 
-    // On Sundays (months 1..12), enrich with authentic Coptic Sunday Katameros (`katameros_complete.json`)
-    if (effectiveDate.weekday == DateTime.sunday && cDate.month <= 12) {
-      await _ensureCompleteKatamerosLoaded();
+    // Helper to apply authentic readings array from katameros_complete.json into result slots
+    void applyCompleteReadings(List<dynamic> readings, String occasionTitle) {
+      for (final rawR in readings) {
+        if (rawR is! Map<String, dynamic>) continue;
+        final sec = '${rawR['section'] ?? ''}'.trim();
+        final ref = '${rawR['ref'] ?? ''}'.trim();
+        final txt = '${rawR['text'] ?? ''}'.trim();
+        if (txt.isEmpty) continue;
+        String? slotKey;
+        if (sec.contains('مزمور عشية')) {
+          slotKey = 'vespers_psalm';
+        } else if (sec.contains('إنجيل عشية')) {
+          slotKey = 'vespers_gospel';
+        } else if (sec.contains('مزمور باكر')) {
+          slotKey = 'matins_psalm';
+        } else if (sec.contains('إنجيل باكر')) {
+          slotKey = 'matins_gospel';
+        } else if (sec.contains('البولس')) {
+          slotKey = 'pauline';
+        } else if (sec.contains('الكاثوليكون')) {
+          slotKey = 'catholic';
+        } else if (sec.contains('الإبركسيس')) {
+          slotKey = 'acts';
+        } else if (sec.contains('مزمور القداس') || sec == 'المزمور') {
+          slotKey = 'psalm';
+        } else if (sec.contains('إنجيل القداس') || sec == 'الإنجيل') {
+          slotKey = 'gospel';
+        } else if (sec.contains('النبوات')) {
+          slotKey = 'prophecies';
+        }
+        if (slotKey != null) {
+          result[slotKey] = {
+            'type': sec,
+            'book': '',
+            'ref': occasionTitle.isNotEmpty ? '$occasionTitle • $ref' : ref,
+            'text': txt,
+          };
+        }
+      }
+    }
+
+    // Check moveable seasons first (Jonah Fast, Great Lent, Holy Fifty), then Sundays!
+    final cycle = detectActiveKatamerosCycle(now);
+    await _ensureCompleteKatamerosLoaded();
+    if (cycle.engineIndex == 1) {
+      // Jonah Fast (-69..-66) or Great Lent (-57..-7)
+      final weeks = _completeKatamerosCache?['great_lent_katameros'] as List<dynamic>?;
+      if (weeks != null) {
+        for (final w in weeks) {
+          if (w is! Map<String, dynamic>) continue;
+          for (final d in (w['days'] as List<dynamic>? ?? [])) {
+            if (d is Map<String, dynamic> &&
+                (d['easter_offset'] as num?)?.toInt() == cycle.easterOffset) {
+              applyCompleteReadings(
+                d['readings'] as List<dynamic>? ?? [],
+                '${d['day_title'] ?? ''}'.trim(),
+              );
+              return result;
+            }
+          }
+        }
+      }
+    } else if (cycle.engineIndex == 2) {
+      // Holy Fifty Days (0..49)
+      final weeks = _completeKatamerosCache?['pentecost_katameros'] as List<dynamic>?;
+      if (weeks != null) {
+        for (final w in weeks) {
+          if (w is! Map<String, dynamic>) continue;
+          for (final d in (w['days'] as List<dynamic>? ?? [])) {
+            if (d is Map<String, dynamic> &&
+                (d['easter_offset'] as num?)?.toInt() == cycle.easterOffset) {
+              applyCompleteReadings(
+                d['readings'] as List<dynamic>? ?? [],
+                '${d['day_title'] ?? ''}'.trim(),
+              );
+              return result;
+            }
+          }
+        }
+      }
+    } else if (effectiveDate.weekday == DateTime.sunday) {
+      // Authentic Coptic Sunday Katameros (`katameros_complete.json`)
       final sundaysMonths = _completeKatamerosCache?['sundays_katameros'] as List<dynamic>?;
       if (sundaysMonths != null) {
         Map<String, dynamic>? monthObj;
@@ -162,35 +337,21 @@ class CopticCalendarService {
         }
         final sundays = monthObj?['sundays'] as List<dynamic>?;
         if (sundays != null && sundays.isNotEmpty) {
-          final sundayIdx = ((cDate.day - 1) ~/ 7).clamp(0, sundays.length - 1);
-          final sunObj = sundays[sundayIdx] as Map<String, dynamic>;
-          final sunTitle = '${sunObj['title'] ?? ''}'.trim();
-          final readings = sunObj['readings'] as List<dynamic>? ?? [];
-          for (final rawR in readings) {
-            if (rawR is! Map<String, dynamic>) continue;
-            final sec = '${rawR['section'] ?? ''}'.trim();
-            final ref = '${rawR['ref'] ?? ''}'.trim();
-            final txt = '${rawR['text'] ?? ''}'.trim();
-            if (txt.isEmpty) continue;
-            String? slotKey;
-            if (sec.contains('البولس')) {
-              slotKey = 'pauline';
-            } else if (sec.contains('الكاثوليكون')) {
-              slotKey = 'catholic';
-            } else if (sec.contains('الإبركسيس')) {
-              slotKey = 'acts';
-            } else if (sec.contains('إنجيل القداس') || sec == 'الإنجيل') {
-              slotKey = 'gospel';
-            }
-            if (slotKey != null) {
-              result[slotKey] = {
-                'type': sec,
-                'book': '',
-                'ref': sunTitle.isNotEmpty ? '$sunTitle • $ref' : ref,
-                'text': txt,
-              };
+          final desiredSunNum = ((cDate.day - 1) ~/ 7) + 1;
+          Map<String, dynamic>? matchedSun;
+          for (final rawS in sundays) {
+            if (rawS is Map<String, dynamic> &&
+                (rawS['sunday_num'] as num?)?.toInt() == desiredSunNum) {
+              matchedSun = rawS;
+              break;
             }
           }
+          matchedSun ??= sundays[(desiredSunNum - 1).clamp(0, sundays.length - 1)]
+              as Map<String, dynamic>;
+          applyCompleteReadings(
+            matchedSun['readings'] as List<dynamic>? ?? [],
+            '${matchedSun['title'] ?? ''}'.trim(),
+          );
         }
       }
     }
@@ -584,16 +745,18 @@ class CopticCalendarService {
                 };
               }
 
+              // True Coptic Orthodox chronological liturgical order:
+              // Vespers -> Matins -> Pauline -> Catholic -> Acts -> Liturgy Psalm & Gospel
               return [
-                extract('pauline', 'البولس'),
-                extract('catholic', 'الكاثوليكون'),
-                extract('acts', 'الإبركسيس'),
-                extract('liturgy_psalm', 'المزمور'),
-                extract('liturgy_gospel', 'الإنجيل'),
                 extract('vespers_psalm', 'مزمور عشية'),
                 extract('vespers_gospel', 'إنجيل عشية'),
                 extract('matins_psalm', 'مزمور باكر'),
                 extract('matins_gospel', 'إنجيل باكر'),
+                extract('pauline', 'البولس'),
+                extract('catholic', 'الكاثوليكون'),
+                extract('acts', 'الإبركسيس'),
+                extract('liturgy_psalm', 'مزمور القداس'),
+                extract('liturgy_gospel', 'إنجيل القداس'),
               ];
             }
           }

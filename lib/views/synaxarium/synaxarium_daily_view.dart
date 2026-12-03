@@ -169,7 +169,7 @@ class _SynaxariumDailyViewState extends State<SynaxariumDailyView> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${_activeDate.seasonName} • ${_activeDate.fastingNote}',
+                                  CopticCalendarService.formatSeasonSubtitle(_activeDate),
                                   style: GoogleFonts.cairo(
                                     fontSize: 11.5,
                                     color: p.inkMuted,

@@ -13,12 +13,12 @@ import '../synaxarium/synaxarium_daily_view.dart';
 
 class KatamerosView extends StatefulWidget {
   final KatamerosDay katameros;
-  final int initialTabIndex;
+  final int? initialTabIndex;
 
   const KatamerosView({
     super.key,
     required this.katameros,
-    this.initialTabIndex = 0,
+    this.initialTabIndex,
   });
 
   @override
@@ -29,6 +29,7 @@ class _KatamerosViewState extends State<KatamerosView> {
   late int _activeEngine;
   List<dynamic> _sundaysMonths = [];
   List<dynamic> _greatLentWeeks = [];
+  List<dynamic> _pentecostWeeks = [];
   bool _isLoading = true;
 
   int _selectedSundayMonthIdx = 0;
@@ -37,161 +38,131 @@ class _KatamerosViewState extends State<KatamerosView> {
   int _selectedLentWeekIdx = 0;
   int _selectedLentDayIdx = 0;
 
-  int _selectedPentecostIdx = 0;
-  List<Map<String, String>> _pentecostResolvedReadings = [];
+  int _selectedPentecostWeekIdx = 0;
+  int _selectedPentecostDayIdx = 0;
   List<Map<String, String>> _annualResolvedReadings = [];
 
   late int _selectedMonth;
   late int _selectedDay;
+  bool _useVespersShift = true;
+  DateTime? _pickedGregorianDate;
   String _selectedSynCategory = 'today';
-
-  static const List<Map<String, dynamic>> _pentecostOccasions = [
-    {
-      'title': 'أحد القيامة المجيد (عيد الفصح)',
-      'subtitle': 'الأسبوع الأول من الخماسين • «إخرستوس آنستي — المسيح قام»',
-      'contemplation':
-          'انتصار الحياة على الموت وإعلان القيامة للمريمات والتلاميذ: «لماذا تطلبن الحي بين الأموات؟ ليس هو ههنا، لكنه قام!»',
-      'refs': [
-        {'section': 'البولس', 'book': 'كورنثوس الأولى', 'ch': 15, 'v': '1-23', 'ref': '١ كورنثوس (١٥: ١-٢٣)'},
-        {'section': 'الكاثوليكون', 'book': 'بطرس الأولى', 'ch': 3, 'v': '15-22', 'ref': '١ بطرس (٣: ١٥-٢٢)'},
-        {'section': 'الإبركسيس', 'book': 'أعمال الرسل', 'ch': 2, 'v': '22-28', 'ref': 'أعمال الرسل (٢: ٢٢-٢٨)'},
-        {'section': 'المزمور', 'book': 'المزامير', 'ch': 118, 'v': '24-26', 'ref': 'مزمور (١١٨: ٢٤-٢٦)'},
-        {'section': 'الإنجيل', 'book': 'إنجيل مرقس', 'ch': 16, 'v': '1-11', 'ref': 'إنجيل مرقس (١٦: ١-١١)'},
-      ],
-    },
-    {
-      'title': 'أحد توما (أحد التجديد)',
-      'subtitle': 'الأحد الثاني من الخماسين • «ربي وإلهي»',
-      'contemplation':
-          'ظهور الرب يسوع لتوما الرسول والأبواب مغلقة وتطويب الإيمان الواثق: «طوبى للذين آمنوا ولم يروا».',
-      'refs': [
-        {'section': 'البولس', 'book': 'كولوسي', 'ch': 1, 'v': '12-23', 'ref': 'كولوسي (١: ١٢-٢٣)'},
-        {'section': 'الكاثوليكون', 'book': 'يوحنا الأولى', 'ch': 1, 'v': '1-10', 'ref': '١ يوحنا (١: ١-١٠)'},
-        {'section': 'الإبركسيس', 'book': 'أعمال الرسل', 'ch': 4, 'v': '19-31', 'ref': 'أعمال الرسل (٤: ١٩-٣١)'},
-        {'section': 'المزمور', 'book': 'المزامير', 'ch': 147, 'v': '12-13', 'ref': 'مزمور (١٤٧: ١٢-١٣)'},
-        {'section': 'الإنجيل', 'book': 'إنجيل يوحنا', 'ch': 20, 'v': '19-31', 'ref': 'إنجيل يوحنا (٢٠: ١٩-٣١)'},
-      ],
-    },
-    {
-      'title': 'الأحد الثالث (أحد خبز الحياة)',
-      'subtitle': 'الأسبوع الثالث من الخماسين • «أنا هو خبز الحياة»',
-      'contemplation':
-          'المسيح القائم يشبع نفوسنا بجسده ودمه الأقدسين لنحيا به إلى الأبد في شركة الإفخارستيا.',
-      'refs': [
-        {'section': 'البولس', 'book': 'كورنثوس الأولى', 'ch': 15, 'v': '35-49', 'ref': '١ كورنثوس (١٥: ٣٥-٤٩)'},
-        {'section': 'الكاثوليكون', 'book': 'بطرس الأولى', 'ch': 1, 'v': '3-12', 'ref': '١ بطرس (١: ٣-١٢)'},
-        {'section': 'الإبركسيس', 'book': 'أعمال الرسل', 'ch': 10, 'v': '34-43', 'ref': 'أعمال الرسل (١٠: ٣٤-٤٣)'},
-        {'section': 'المزمور', 'book': 'المزامير', 'ch': 65, 'v': '1-4', 'ref': 'مزمور (٦٥: ١-٤)'},
-        {'section': 'الإنجيل', 'book': 'إنجيل يوحنا', 'ch': 6, 'v': '35-45', 'ref': 'إنجيل يوحنا (٦: ٣٥-٤٥)'},
-      ],
-    },
-    {
-      'title': 'الأحد الرابع (أحد الماء الحي)',
-      'subtitle': 'الأسبوع الرابع من الخماسين • «إن عطش أحد فليقبل إليّ ويشرب»',
-      'contemplation':
-          'المسيح يروي عطش النفس بفيض الروح القدس: أنهار ماء حي تجري من قلب كل من يؤمن به.',
-      'refs': [
-        {'section': 'البولس', 'book': 'كولوسي', 'ch': 3, 'v': '1-17', 'ref': 'كولوسي (٣: ١-١٧)'},
-        {'section': 'الكاثوليكون', 'book': 'يعقوب', 'ch': 1, 'v': '17-27', 'ref': 'يعقوب (١: ١٧-٢٧)'},
-        {'section': 'الإبركسيس', 'book': 'أعمال الرسل', 'ch': 13, 'v': '26-39', 'ref': 'أعمال الرسل (١٣: ٢٦-٣٩)'},
-        {'section': 'المزمور', 'book': 'المزامير', 'ch': 118, 'v': '14-16', 'ref': 'مزمور (١١٨: ١٤-١٦)'},
-        {'section': 'الإنجيل', 'book': 'إنجيل يوحنا', 'ch': 4, 'v': '5-26', 'ref': 'إنجيل يوحنا (٤: ٥-٢٦)'},
-      ],
-    },
-    {
-      'title': 'الأحد الخامس (أحد النور الحقيقي)',
-      'subtitle': 'الأسبوع الخامس من الخماسين • «أنا هو نور العالم»',
-      'contemplation':
-          'القائم من بين الأموات هو شمس البر الذي يبدد ظلمة القلوب ويمنحنا استنارة الإيمان والرجاء.',
-      'refs': [
-        {'section': 'البولس', 'book': 'أفسس', 'ch': 5, 'v': '8-21', 'ref': 'أفسس (٥: ٨-٢١)'},
-        {'section': 'الكاثوليكون', 'book': 'يوحنا الأولى', 'ch': 2, 'v': '7-17', 'ref': '١ يوحنا (٢: ٧-١٧)'},
-        {'section': 'الإبركسيس', 'book': 'أعمال الرسل', 'ch': 26, 'v': '12-23', 'ref': 'أعمال الرسل (٢٦: ١٢-٢٣)'},
-        {'section': 'المزمور', 'book': 'المزامير', 'ch': 27, 'v': '1-4', 'ref': 'مزمور (٢٧: ١-٤)'},
-        {'section': 'الإنجيل', 'book': 'إنجيل يوحنا', 'ch': 12, 'v': '35-50', 'ref': 'إنجيل يوحنا (١٢: ٣٥-٥٠)'},
-      ],
-    },
-    {
-      'title': 'الأحد السادس (أحد الطريق والحق والحياة)',
-      'subtitle': 'الأسبوع السادس من الخماسين • «أنا هو الطريق والحق والحياة»',
-      'contemplation':
-          'وعد الرب المريح بتهيئة المكان السماوي لكل مؤمن يسلك في طريقه بقلب مطمئن غير مضطرب.',
-      'refs': [
-        {'section': 'البولس', 'book': 'العبرانيين', 'ch': 10, 'v': '19-31', 'ref': 'العبرانيين (١٠: ١٩-٣١)'},
-        {'section': 'الكاثوليكون', 'book': 'بطرس الأولى', 'ch': 2, 'v': '1-10', 'ref': '١ بطرس (٢: ١-١٠)'},
-        {'section': 'الإبركسيس', 'book': 'أعمال الرسل', 'ch': 16, 'v': '25-34', 'ref': 'أعمال الرسل (١٦: ٢٥-٣٤)'},
-        {'section': 'المزمور', 'book': 'المزامير', 'ch': 68, 'v': '18-19', 'ref': 'مزمور (٦٨: ١٨-١٩)'},
-        {'section': 'الإنجيل', 'book': 'إنجيل يوحنا', 'ch': 14, 'v': '1-14', 'ref': 'إنجيل يوحنا (١٤: ١-١٤)'},
-      ],
-    },
-    {
-      'title': 'عيد الصعود المجيد (اليوم الأربعون للقيامة)',
-      'subtitle': 'عيد سيدي كبير • صعود الرب بالجسد إلى السماوات',
-      'contemplation':
-          'صعد رب المجد إلى أعلى السماوات وجلس عن يمين الآب وبارك تلاميذه واعداً إياهم بموعد الروح القدس.',
-      'refs': [
-        {'section': 'البولس', 'book': 'أفسس', 'ch': 4, 'v': '1-16', 'ref': 'أفسس (٤: ١-١٦)'},
-        {'section': 'الكاثوليكون', 'book': 'بطرس الأولى', 'ch': 3, 'v': '18-22', 'ref': '١ بطرس (٣: ١٨-٢٢)'},
-        {'section': 'الإبركسيس', 'book': 'أعمال الرسل', 'ch': 1, 'v': '1-14', 'ref': 'أعمال الرسل (١: ١-١٤)'},
-        {'section': 'المزمور', 'book': 'المزامير', 'ch': 47, 'v': '5-8', 'ref': 'مزمور (٤٧: ٥-٨)'},
-        {'section': 'الإنجيل', 'book': 'إنجيل لوقا', 'ch': 24, 'v': '44-53', 'ref': 'إنجيل لوقا (٢٤: ٤٤-٥٣)'},
-      ],
-    },
-    {
-      'title': 'الأحد السابع (أحد انتظار الروح القدس)',
-      'subtitle': 'الأسبوع السابع بعد الصعود • السهر والصلاة في العلية',
-      'contemplation':
-          'التلاميذ مع السيدة العذراء مريم يواظبون بنفس واحدة على الصلاة والطلبة انتظاراً للقوة من الأعالي.',
-      'refs': [
-        {'section': 'البولس', 'book': 'أفسس', 'ch': 1, 'v': '15-23', 'ref': 'أفسس (١: ١٥-٢٣)'},
-        {'section': 'الكاثوليكون', 'book': 'بطرس الأولى', 'ch': 4, 'v': '7-14', 'ref': '١ بطرس (٤: ٧-١٤)'},
-        {'section': 'الإبركسيس', 'book': 'أعمال الرسل', 'ch': 1, 'v': '12-26', 'ref': 'أعمال الرسل (١: ١٢-٢٦)'},
-        {'section': 'المزمور', 'book': 'المزامير', 'ch': 68, 'v': '32-35', 'ref': 'مزمور (٦٨: ٣٢-٣٥)'},
-        {'section': 'الإنجيل', 'book': 'إنجيل يوحنا', 'ch': 15, 'v': '26-27', 'ref': 'إنجيل يوحنا (١٥: ٢٦-٢٧)'},
-      ],
-    },
-    {
-      'title': 'عيد العنصرة المجيد (حلول الروح القدس — اليوم ٥٠)',
-      'subtitle': 'عيد سيدي كبير • ختام الخماسين المقدسة وصلاة السجدة',
-      'contemplation':
-          'حلول الروح القدس المعزي بألسنة منقسمة كأنها من نار على التلاميذ وميلاد الكنيسة الجامعة الكارزة في العالم كله.',
-      'refs': [
-        {'section': 'البولس', 'book': 'كورنثوس الأولى', 'ch': 12, 'v': '1-13', 'ref': '١ كورنثوس (١٢: ١-١٣)'},
-        {'section': 'الكاثوليكون', 'book': 'يوحنا الأولى', 'ch': 4, 'v': '1-16', 'ref': '١ يوحنا (٤: ١-١٦)'},
-        {'section': 'الإبركسيس', 'book': 'أعمال الرسل', 'ch': 2, 'v': '1-21', 'ref': 'أعمال الرسل (٢: ١-٢١)'},
-        {'section': 'المزمور', 'book': 'المزامير', 'ch': 51, 'v': '10-12', 'ref': 'مزمور (٥١: ١٠-١٢)'},
-        {'section': 'الإنجيل', 'book': 'إنجيل يوحنا', 'ch': 14, 'v': '15-27', 'ref': 'إنجيل يوحنا (١٤: ١٥-٢٧)'},
-      ],
-    },
-  ];
 
   @override
   void initState() {
     super.initState();
-    _activeEngine = widget.initialTabIndex.clamp(0, 3);
-    final today = CopticCalendarService.todayLiturgical();
-    _selectedMonth = today.month.clamp(1, 13);
-    _selectedDay = today.day.clamp(1, 30);
-    _selectedSundayMonthIdx = (_selectedMonth - 1).clamp(0, 12);
-    _loadKatamerosComplete();
+    final cycle = CopticCalendarService.detectActiveKatamerosCycle();
+    _activeEngine = (widget.initialTabIndex ?? cycle.engineIndex).clamp(0, 3);
+    _selectedMonth = cycle.copticDate.month.clamp(1, 13);
+    _selectedDay = cycle.copticDate.day.clamp(1, 30);
+    _loadKatamerosComplete(initialCycle: cycle);
   }
 
-  Future<void> _loadKatamerosComplete() async {
+  Future<void> _loadKatamerosComplete({
+    ({int engineIndex, int easterOffset, CopticDate copticDate, DateTime effectiveDate})?
+        initialCycle,
+  }) async {
     try {
       await CopticCalendarService.ensureLectionaryLoaded();
-      final raw =
-          await rootBundle.loadString('assets/data/katameros_complete.json');
+      final raw = await rootBundle.loadString(
+        'assets/data/katameros_complete.json',
+        cache: false,
+      );
       final data = jsonDecode(raw) as Map<String, dynamic>;
       _sundaysMonths = data['sundays_katameros'] as List<dynamic>? ?? [];
       _greatLentWeeks = data['great_lent_katameros'] as List<dynamic>? ?? [];
+      _pentecostWeeks = data['pentecost_katameros'] as List<dynamic>? ?? [];
+
+      if (initialCycle != null) {
+        _syncIndicesToCycle(initialCycle);
+      }
       await _resolveAnnualReadings();
-      await _resolvePentecostReadings();
     } catch (_) {
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  void _syncIndicesToCycle(
+    ({int engineIndex, int easterOffset, CopticDate copticDate, DateTime effectiveDate}) cycle,
+  ) {
+    final mIdx = _sundaysMonths.indexWhere(
+      (m) => (m is Map<String, dynamic>) && (m['month_num'] as num?)?.toInt() == cycle.copticDate.month,
+    );
+    if (mIdx >= 0) {
+      _selectedSundayMonthIdx = mIdx;
+      final suns = (_sundaysMonths[mIdx]['sundays'] as List<dynamic>? ?? []);
+      final targetSunNum = ((cycle.copticDate.day - 1) ~/ 7) + 1;
+      final sIdx = suns.indexWhere(
+        (s) => (s is Map<String, dynamic>) && (s['sunday_num'] as num?)?.toInt() == targetSunNum,
+      );
+      _selectedSundayIdx = sIdx >= 0 ? sIdx : (targetSunNum - 1).clamp(0, suns.isEmpty ? 0 : suns.length - 1);
+    }
+
+    for (int wi = 0; wi < _greatLentWeeks.length; wi++) {
+      final days = (_greatLentWeeks[wi]['days'] as List<dynamic>? ?? []);
+      for (int di = 0; di < days.length; di++) {
+        if ((days[di]['easter_offset'] as num?)?.toInt() == cycle.easterOffset) {
+          _selectedLentWeekIdx = wi;
+          _selectedLentDayIdx = di;
+          break;
+        }
+      }
+    }
+
+    for (int wi = 0; wi < _pentecostWeeks.length; wi++) {
+      final days = (_pentecostWeeks[wi]['days'] as List<dynamic>? ?? []);
+      for (int di = 0; di < days.length; di++) {
+        if ((days[di]['easter_offset'] as num?)?.toInt() == cycle.easterOffset) {
+          _selectedPentecostWeekIdx = wi;
+          _selectedPentecostDayIdx = di;
+          break;
+        }
+      }
+    }
+  }
+
+  Future<void> _pickGregorianDate() async {
+    HapticFeedback.selectionClick();
+    final now = DateTime.now();
+    final initial = _pickedGregorianDate ?? CopticCalendarService.effectiveLiturgicalDate(now);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(1950, 1, 1),
+      lastDate: DateTime(2099, 12, 31),
+      helpText: 'اختر التاريخ الميلادي لعرض قطمارس اليوم',
+      cancelText: 'إلغاء',
+      confirmText: 'عرض القراءات',
+    );
+    if (picked == null || !mounted) return;
+
+    final cycle = CopticCalendarService.detectActiveKatamerosCycle(picked, false);
+    setState(() {
+      _pickedGregorianDate = picked;
+      _activeEngine = cycle.engineIndex;
+      _selectedMonth = cycle.copticDate.month.clamp(1, 13);
+      _selectedDay = cycle.copticDate.day.clamp(1, 30);
+      _syncIndicesToCycle(cycle);
+    });
+    await _resolveAnnualReadings();
+  }
+
+  Future<void> _toggleVespersDay() async {
+    HapticFeedback.selectionClick();
+    final nextShift = !_useVespersShift;
+    final cycle = CopticCalendarService.detectActiveKatamerosCycle(DateTime.now(), nextShift);
+    setState(() {
+      _useVespersShift = nextShift;
+      _pickedGregorianDate = null;
+      _activeEngine = cycle.engineIndex;
+      _selectedMonth = cycle.copticDate.month.clamp(1, 13);
+      _selectedDay = cycle.copticDate.day.clamp(1, 30);
+      _syncIndicesToCycle(cycle);
+    });
+    await _resolveAnnualReadings();
   }
 
   Future<void> _resolveAnnualReadings() async {
@@ -203,30 +174,6 @@ class _KatamerosViewState extends State<KatamerosView> {
       setState(() => _annualResolvedReadings = resolved);
     } else {
       _annualResolvedReadings = resolved;
-    }
-  }
-
-  Future<void> _resolvePentecostReadings() async {
-    final occ = _pentecostOccasions[_selectedPentecostIdx];
-    final refs = occ['refs'] as List<dynamic>;
-    final list = <Map<String, String>>[];
-    for (final r in refs) {
-      final m = r as Map<String, dynamic>;
-      final txt = await CopticCalendarService.resolveBiblePassage(
-        '${m['book']}',
-        m['ch'] as int,
-        '${m['v']}',
-      );
-      list.add({
-        'section': '${m['section']}',
-        'ref': '${m['ref']}',
-        'text': txt,
-      });
-    }
-    if (mounted) {
-      setState(() => _pentecostResolvedReadings = list);
-    } else {
-      _pentecostResolvedReadings = list;
     }
   }
 
@@ -254,10 +201,10 @@ class _KatamerosViewState extends State<KatamerosView> {
                             }
                           },
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'القطمارس والسنكسار القبطي',
+                            'القطمارس القبطي',
                             textAlign: TextAlign.center,
                             style: GoogleFonts.amiri(
                               fontSize: 22,
@@ -266,13 +213,88 @@ class _KatamerosViewState extends State<KatamerosView> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        CopticCross(size: 22, color: p.accent),
+                        const SizedBox(width: 8),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: _pickGregorianDate,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: p.goldSoft,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: p.goldBorder),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.calendar_month_rounded,
+                                    size: 15, color: p.gold),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'ميلادي',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: p.gold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
 
-                  // 4-Engine Complete Katameros Selector
+                  // Clear Vespers 5:00 PM notice banner (with 1-tap switch to today's civil date!)
+                  if (CopticCalendarService.isAfterVespers() &&
+                      _pickedGregorianDate == null)
+                    Container(
+                      margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: p.surfaceElevated,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: p.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.nights_stay_outlined,
+                              size: 15, color: p.accent),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _useVespersShift
+                                  ? 'بعد ٥:٠٠ م (عشية) • تُعرض قراءات ${CopticCalendarService.todayLiturgical().formatted}'
+                                  : 'عرض قراءات اليوم المدني (${CopticCalendarService.todayCivil().formatted})',
+                              style: GoogleFonts.cairo(
+                                fontSize: 11,
+                                color: p.inkSecondary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          GestureDetector(
+                            onTap: _toggleVespersDay,
+                            child: Text(
+                              _useVespersShift
+                                  ? 'اليوم (${CopticCalendarService.todayCivil().day})'
+                                  : 'عشية (${CopticCalendarService.todayLiturgical().day})',
+                              style: GoogleFonts.cairo(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: p.accent,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  // 4-Engine Complete Katameros Selector (Ordered logically: اليومي/السنوي -> الآحاد -> الصوم الكبير -> الخماسين)
                   Container(
                     margin:
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -284,10 +306,10 @@ class _KatamerosViewState extends State<KatamerosView> {
                     ),
                     child: Row(
                       children: [
+                        _buildEngineTab(p, 3, 'السنوي'),
                         _buildEngineTab(p, 0, 'الآحاد'),
                         _buildEngineTab(p, 1, 'الصوم الكبير'),
                         _buildEngineTab(p, 2, 'الخماسين'),
-                        _buildEngineTab(p, 3, 'السنوي'),
                       ],
                     ),
                   ),
@@ -646,24 +668,41 @@ class _KatamerosViewState extends State<KatamerosView> {
     );
   }
 
-  // ENGINE 3: قطمارس الخماسين المقدسة (من القيامة إلى العنصرة بنصوص الكتاب المقدس الكاملة)
+  // ENGINE 3: قطمارس الخماسين المقدسة الكامل (كل الـ ٥٠ يوماً من القيامة إلى العنصرة!)
   Widget _buildPentecostKatamerosView(AppPalette p, double fontScale) {
-    final occ = _pentecostOccasions[_selectedPentecostIdx];
+    if (_pentecostWeeks.isEmpty) {
+      return Center(
+        child: Text('جارٍ تحميل قطمارس الخماسين المقدسة...',
+            style: GoogleFonts.cairo(color: p.inkMuted)),
+      );
+    }
+    final safeWIdx =
+        _selectedPentecostWeekIdx.clamp(0, _pentecostWeeks.length - 1);
+    final weekData = _pentecostWeeks[safeWIdx] as Map<String, dynamic>;
+    final days = weekData['days'] as List<dynamic>? ?? [];
+    final safeDIdx =
+        _selectedPentecostDayIdx.clamp(0, days.isEmpty ? 0 : days.length - 1);
+    final dayData = days.isNotEmpty
+        ? days[safeDIdx] as Map<String, dynamic>
+        : <String, dynamic>{};
+    final readings = dayData['readings'] as List<dynamic>? ?? [];
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
       children: [
+        // 7 Weeks of Holy Fifty Selector
         SizedBox(
           height: 40,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            itemCount: _pentecostOccasions.length,
+            itemCount: _pentecostWeeks.length,
             separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (context, idx) {
-              final item = _pentecostOccasions[idx];
-              final sel = idx == _selectedPentecostIdx;
+              final w = _pentecostWeeks[idx] as Map<String, dynamic>;
+              final sel = idx == safeWIdx;
               return ChoiceChip(
                 label: Text(
-                  '${item['title']}'.split('(').first.trim(),
+                  '${w['week_title']}'.split('(').first.trim(),
                   style: GoogleFonts.cairo(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
@@ -677,8 +716,43 @@ class _KatamerosViewState extends State<KatamerosView> {
                 side: BorderSide(color: sel ? p.accent : p.border),
                 onSelected: (_) {
                   HapticFeedback.selectionClick();
-                  setState(() => _selectedPentecostIdx = idx);
-                  _resolvePentecostReadings();
+                  setState(() {
+                    _selectedPentecostWeekIdx = idx;
+                    _selectedPentecostDayIdx = 0;
+                  });
+                },
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        // Days of the Selected Holy Fifty Week
+        SizedBox(
+          height: 36,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: days.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 6),
+            itemBuilder: (context, dIdx) {
+              final d = days[dIdx] as Map<String, dynamic>;
+              final sel = dIdx == safeDIdx;
+              return ChoiceChip(
+                label: Text(
+                  '${d['day_title']}'.split('(').first.trim(),
+                  style: GoogleFonts.cairo(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: sel ? p.onAccent : p.ink,
+                  ),
+                ),
+                selected: sel,
+                selectedColor: p.accent,
+                backgroundColor: p.surfaceElevated,
+                showCheckmark: false,
+                side: BorderSide(color: sel ? p.accent : p.border),
+                onSelected: (_) {
+                  HapticFeedback.selectionClick();
+                  setState(() => _selectedPentecostDayIdx = dIdx);
                 },
               );
             },
@@ -696,7 +770,7 @@ class _KatamerosViewState extends State<KatamerosView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${occ['title']}',
+                '${dayData['day_title'] ?? ''}',
                 style: GoogleFonts.amiri(
                   fontSize: 21,
                   fontWeight: FontWeight.w700,
@@ -705,7 +779,7 @@ class _KatamerosViewState extends State<KatamerosView> {
               ),
               const SizedBox(height: 3),
               Text(
-                '${occ['subtitle']}',
+                '${weekData['week_title'] ?? ''}',
                 style: GoogleFonts.cairo(
                   fontSize: 11.5,
                   color: p.accent,
@@ -714,7 +788,7 @@ class _KatamerosViewState extends State<KatamerosView> {
               ),
               const SizedBox(height: 6),
               Text(
-                '${occ['contemplation']}',
+                '${dayData['contemplation'] ?? weekData['week_theme'] ?? ''}',
                 style: GoogleFonts.cairo(
                   fontSize: 12.5 * fontScale,
                   height: 1.55,
@@ -725,14 +799,12 @@ class _KatamerosViewState extends State<KatamerosView> {
           ),
         ),
         const SizedBox(height: 14),
-        for (final r in _pentecostResolvedReadings)
+        for (final rawR in readings)
           _buildReadingCard(
             p: p,
-            section: r['section'] ?? '',
-            reference: r['ref'] ?? '',
-            text: (r['text'] ?? '').isNotEmpty
-                ? r['text']!
-                : 'الشاهد الكتابي: ${r['ref']}',
+            section: '${(rawR as Map<String, dynamic>)['section'] ?? ''}',
+            reference: '${rawR['ref'] ?? ''}',
+            text: '${rawR['text'] ?? ''}',
             fontScale: fontScale,
           ),
       ],
@@ -796,7 +868,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${copticToday.seasonName} • ${copticToday.fastingNote}',
+                          CopticCalendarService.formatSeasonSubtitle(copticToday),
                           style: GoogleFonts.cairo(
                             fontSize: 11.5,
                             color: p.accent,
@@ -1062,8 +1134,10 @@ class _KatamerosViewState extends State<KatamerosView> {
     required String text,
     required double fontScale,
   }) {
+    final framing =
+        CopticCalendarService.getReadingLiturgicalFraming(section, reference);
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: p.surfaceElevated,
@@ -1078,10 +1152,10 @@ class _KatamerosViewState extends State<KatamerosView> {
             children: [
               Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: p.accentSoft,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(9),
                 ),
                 child: Text(
                   section,
@@ -1106,16 +1180,57 @@ class _KatamerosViewState extends State<KatamerosView> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          if (framing.intro.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: p.crimsonSoft.withValues(alpha: p.isDark ? 0.5 : 0.7),
+                borderRadius: BorderRadius.circular(10),
+                border: Border(
+                  right: BorderSide(color: p.crimson, width: 2.5),
+                ),
+              ),
+              child: Text(
+                framing.intro,
+                style: GoogleFonts.cairo(
+                  fontSize: 11.5 * fontScale,
+                  height: 1.55,
+                  color: p.crimson,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
           SelectableText(
             text,
             textAlign: TextAlign.justify,
             style: GoogleFonts.amiri(
-              fontSize: 19.5 * fontScale,
-              height: 1.85,
+              fontSize: 20 * fontScale,
+              height: 1.9,
               color: p.ink,
             ),
           ),
+          if (framing.conclusion.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: p.goldSoft,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '✦ ${framing.conclusion} ✦',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.cairo(
+                  fontSize: 11.5 * fontScale,
+                  fontWeight: FontWeight.bold,
+                  color: p.gold,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

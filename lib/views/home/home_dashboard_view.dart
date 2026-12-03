@@ -665,7 +665,9 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     final p = context.palette;
     final themeProv = context.watch<ThemeProvider>();
     final trackerProv = context.watch<SpiritualTrackerProvider>();
+    final copticCivil = CopticCalendarService.todayCivil();
     final copticToday = CopticCalendarService.todayLiturgical();
+    final isAfterVespers = CopticCalendarService.isAfterVespers();
     final fast = CopticFastService.getTodayFastStatus();
     final moment = _currentLiturgicalMoment();
     final dailyCompanion = HomeWidgetSyncService.todayMoment();
@@ -725,12 +727,32 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Text(
-                                    '${copticToday.formatted} • ${copticToday.seasonName}',
+                                    '${copticCivil.formatted} • ${copticCivil.seasonName}',
                                     style: GoogleFonts.cairo(
                                       fontSize: 11.5,
                                       color: p.inkSecondary,
                                     ),
                                   ),
+                                  if (isAfterVespers &&
+                                      copticToday.day != copticCivil.day)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: p.surfaceElevated,
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                            color: p.border, width: 0.8),
+                                      ),
+                                      child: Text(
+                                        'عشية ${copticToday.day} ${copticToday.monthName}',
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: p.inkMuted,
+                                        ),
+                                      ),
+                                    ),
                                   GestureDetector(
                                     onTap: () => _showFastingInfoSheet(context, fast),
                                     child: Container(

@@ -654,5 +654,45 @@ void main() {
       expect(find.textContaining('دليل الآباء الكهنة'), findsNothing);
       expect(find.textContaining('الإصدار 1.0.0'), findsNothing);
     });
+
+    test('Authentic Katameros (Sundays, Great Lent, 50-Day Holy Fifty) & liturgical cycle auto-detection', () {
+      final raw = File('assets/data/katameros_complete.json').readAsStringSync();
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      final sundaysMonths = data['sundays_katameros'] as List<dynamic>;
+      final lentWeeks = data['great_lent_katameros'] as List<dynamic>;
+      final fiftyWeeks = data['pentecost_katameros'] as List<dynamic>;
+
+      // Verify Hathor (Month 3) & Kiahk (Month 4) Sundays have distinct authentic Gospels (not repeated!)
+      final hathor = sundaysMonths.firstWhere((m) => m['month_num'] == 3) as Map<String, dynamic>;
+      final hSuns = hathor['sundays'] as List<dynamic>;
+      expect(hSuns.length, 4);
+      expect((hSuns[0]['readings'] as List).last['ref'], contains('8:4-15'));
+      expect((hSuns[1]['readings'] as List).last['ref'], contains('13:1-9'));
+      expect((hSuns[2]['readings'] as List).last['ref'], contains('14:25-35'));
+      expect((hSuns[3]['readings'] as List).last['ref'], contains('10:17-31'));
+
+      final kiahk = sundaysMonths.firstWhere((m) => m['month_num'] == 4) as Map<String, dynamic>;
+      final kSuns = kiahk['sundays'] as List<dynamic>;
+      expect((kSuns[0]['readings'] as List).last['ref'], contains('1:1-25'));
+      expect((kSuns[1]['readings'] as List).last['ref'], contains('1:26-38'));
+      expect((kSuns[2]['readings'] as List).last['ref'], contains('1:39-56'));
+      expect((kSuns[3]['readings'] as List).last['ref'], contains('1:57-80'));
+
+      // Verify all 55 Jonah + Great Lent days and all 50 Holy Fifty days are present with real text
+      final totalLentDays = lentWeeks.fold<int>(0, (s, w) => s + (w['days'] as List).length);
+      final totalFiftyDays = fiftyWeeks.fold<int>(0, (s, w) => s + (w['days'] as List).length);
+      expect(totalLentDays, 55);
+      expect(totalFiftyDays, 50);
+
+      // Verify cycle auto-detection: Weekday Dec 3 2026 -> Annual (3), Sunday Dec 6 2026 -> Sunday (0)
+      final thuCycle = CopticCalendarService.detectActiveKatamerosCycle(DateTime(2026, 12, 3, 22, 0));
+      expect(thuCycle.engineIndex, 3);
+      final sunCycle = CopticCalendarService.detectActiveKatamerosCycle(DateTime(2026, 12, 6, 9, 0));
+      expect(sunCycle.engineIndex, 0);
+
+      // Verify deduplicated season subtitle (never repeats صوم الميلاد المجيد twice!)
+      final sub = CopticCalendarService.formatSeasonSubtitle(thuCycle.copticDate);
+      expect(sub, 'صوم الميلاد المجيد');
+    });
   });
 }

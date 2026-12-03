@@ -575,7 +575,63 @@ class _VisualBookPagesReaderViewState extends State<VisualBookPagesReaderView> {
               ],
             ),
           ),
-        Expanded(child: WebViewWidget(controller: _webController!)),
+        Expanded(
+          child: Stack(
+            children: [
+              WebViewWidget(controller: _webController!),
+              if (_webProgress < 85)
+                Positioned.fill(
+                  child: Container(
+                    color: p.canvas.withValues(alpha: 0.94),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(
+                          value: _webProgress > 5 ? _webProgress / 100.0 : null,
+                          color: p.accent,
+                          strokeWidth: 2.8,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'جارٍ تحميل صفحات الكتاب المصوّر... ${_webProgress > 0 ? '$_webProgress%' : ''}',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.cairo(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: p.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'يتم جلب الصفحات الأصلية بجودة عالية من المكتبة القبطية',
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.cairo(fontSize: 12, color: p.inkMuted),
+                        ),
+                        if (_hasDirectPdf) ...[
+                          const SizedBox(height: 16),
+                          OutlinedButton.icon(
+                            onPressed: () => _switchMode('native_pdf'),
+                            icon: Icon(Icons.download_for_offline_rounded,
+                                size: 17, color: p.accent),
+                            label: Text(
+                              'تحميل الكتاب أوفلاين (PDF مباشر)',
+                              style: GoogleFonts.cairo(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: p.accent,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }

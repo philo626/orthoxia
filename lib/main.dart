@@ -28,6 +28,20 @@ import 'views/onboarding/splash_view.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb) {
+    final view = PlatformDispatcher.instance.views.isNotEmpty
+        ? PlatformDispatcher.instance.views.first
+        : null;
+    final shortestDp = view == null
+        ? 400.0
+        : (view.physicalSize.shortestSide / view.devicePixelRatio);
+    if (shortestDp < 600) {
+      await SystemChrome.setPreferredOrientations([
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ]);
+    }
+  }
 
   // Production Global Error Shield (replaces harsh red Flutter error box with calm Arabic fallback)
   FlutterError.onError = (FlutterErrorDetails details) {

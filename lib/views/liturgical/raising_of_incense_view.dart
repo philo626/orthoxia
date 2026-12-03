@@ -6,13 +6,17 @@ import 'package:provider/provider.dart';
 import '../../core/services/coptic_calendar_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
-import '../../core/widgets/sacred_section_banner.dart';
+import '../../core/widgets/luxe_widgets.dart';
+import '../../providers/liturgy_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../liturgies/liturgy_reader_view.dart';
 
-/// Complete Raising of Incense (رفع بخور عشية وباكر) Reader:
-/// - 14 canonical sections from Elisoneemas & Thanksgiving through Absolution & Final Blessing
-/// - Instant 5-checkbox language/role toggle bar: ع (عربي) | م (معرّب) | ق (قبطي) | E (English) | ص.ك (سراً)
-/// - Quick dropdown section switcher just like Orsozoxi, with calm modern illuminated styling
+/// Complete Raising of Incense (رفع بخور عشية وباكر) Reader — Modern Calm Sanctuary Style:
+/// - Orsozoxi-clear canonical section jump selector + Prev/Next navigation
+/// - Instant Vespers (عشية) / Matins (باكر) mode switcher (auto-selects Vespers after 5:00 PM)
+/// - LIVE auto-injected Today's Authentic Psalm & Gospel inside Section 11 from Katameros
+/// - Instant 5-toggle strip (ع | م | ق | E | ص.ك) + optional Side-by-Side Kholagy columns
+/// - Seamless 1-tap transition to Offering of the Lamb (تقديم الحمل) at the end of Matins!
 class RaisingOfIncenseView extends StatefulWidget {
   const RaisingOfIncenseView({super.key});
 
@@ -22,9 +26,12 @@ class RaisingOfIncenseView extends StatefulWidget {
 
 class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
   List<Map<String, dynamic>> _sections = [];
+  Map<String, Map<String, String>> _dailyReadings = {};
   bool _loading = true;
   int _selectedIdx = 0;
 
+  bool _isVespers = CopticCalendarService.isAfterVespers();
+  bool _kholagyColumns = false;
   bool _showArabic = true;
   bool _showArabized = true;
   bool _showCoptic = true;
@@ -44,6 +51,7 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
       _sections = (map['sections'] as List? ?? [])
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
+      _dailyReadings = await CopticCalendarService.getResolvedLiturgyReadings();
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -62,6 +70,18 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
     }
   }
 
+  Future<void> _goToOfferingOfLamb() async {
+    HapticFeedback.lightImpact();
+    final prov = context.read<LiturgyProvider>();
+    await prov.loadLiturgies();
+    prov.selectLiturgyById('liturgy_basil');
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      luxeRoute(const LiturgyReaderView(initialSectionIndex: 0)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -74,24 +94,73 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
         backgroundColor: p.canvas,
         foregroundColor: p.ink,
         elevation: 0,
+        titleSpacing: 0,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'رفع بخور عشية وباكر',
+              _isVespers ? 'رفع بخور عشية' : 'رفع بخور باكر',
               style: GoogleFonts.amiri(
                 fontWeight: FontWeight.bold,
-                fontSize: 22,
+                fontSize: 21,
                 color: p.ink,
                 height: 1.15,
               ),
             ),
             Text(
               '${copticToday.formatted} • ${copticToday.seasonName}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.cairo(fontSize: 11, color: p.inkMuted),
             ),
           ],
         ),
+        actions: [
+          // Vespers / Matins sleek toggle
+          Container(
+            margin: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              color: p.surfaceSubtle,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: p.border),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _modeChip(p, 'باكر', !_isVespers, () => setState(() => _isVespers = false)),
+                _modeChip(p, 'عشية', _isVespers, () => setState(() => _isVespers = true)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          // Side-by-side Kholagy Columns toggle
+          GestureDetector(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              setState(() => _kholagyColumns = !_kholagyColumns);
+            },
+            child: Container(
+              margin: const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: _kholagyColumns ? p.accent : p.goldSoft,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _kholagyColumns ? p.accent : p.goldBorder),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                _kholagyColumns ? 'أعمدة' : 'خولاجي',
+                style: GoogleFonts.cairo(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.bold,
+                  color: _kholagyColumns ? p.onAccent : (p.isDark ? p.gold : p.accent),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+        ],
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: p.accent, strokeWidth: 2))
@@ -102,17 +171,49 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
                 )
               : Column(
                   children: [
-                    SacredSectionBanner(
-                      imageAsset: 'assets/images/banner_tasbeha.jpg',
-                      title: 'رفع بخور عشية وباكر',
-                      subtitle: '${copticToday.formatted} • ${copticToday.seasonName}',
-                      badge: 'الخولاجي المقدس',
-                      height: 98,
-                      margin: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-                    ),
-                    // 1. Instant 5-checkbox language strip (ع | م | ق | E | ص.ك)
+                    // 1. Clean Section Jump Dropdown (Orsozoxi-fast 1-tap navigation!)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      margin: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: p.surface,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: p.goldBorder),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<int>(
+                          isExpanded: true,
+                          dropdownColor: p.surface,
+                          value: _selectedIdx.clamp(0, _sections.length - 1),
+                          icon: Icon(Icons.keyboard_arrow_down_rounded, color: p.accent),
+                          items: List.generate(_sections.length, (i) {
+                            return DropdownMenuItem<int>(
+                              value: i,
+                              child: Text(
+                                '${_sections[i]['title']}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.cairo(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: p.ink,
+                                ),
+                              ),
+                            );
+                          }),
+                          onChanged: (val) {
+                            if (val != null) {
+                              HapticFeedback.selectionClick();
+                              setState(() => _selectedIdx = val);
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+
+                    // 2. Crisp 5-checkbox language strip (ع | م | ق | E | ص.ك)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
                         color: p.surfaceSubtle,
                         border: Border(
@@ -141,47 +242,7 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
                       ),
                     ),
 
-                    // 2. Quick Section Dropdown Selector (exact 1-tap navigation!)
-                    Container(
-                      margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: p.goldBorder),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          isExpanded: true,
-                          dropdownColor: p.surface,
-                          value: _selectedIdx.clamp(0, _sections.length - 1),
-                          icon: Icon(Icons.keyboard_arrow_down_rounded, color: p.accent),
-                          items: List.generate(_sections.length, (i) {
-                            return DropdownMenuItem<int>(
-                              value: i,
-                              child: Text(
-                                '${_sections[i]['title']}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.cairo(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: p.ink,
-                                ),
-                              ),
-                            );
-                          }),
-                          onChanged: (val) {
-                            if (val != null) {
-                              HapticFeedback.selectionClick();
-                              setState(() => _selectedIdx = val);
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-
-                    // 3. Illuminated Reader Body
+                    // 3. Illuminated Eye-Comfortable Reader Body
                     Expanded(
                       child: Center(
                         child: ConstrainedBox(
@@ -191,7 +252,7 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
                       ),
                     ),
 
-                    // 4. Prev / Next Section Navigation Bar
+                    // 4. Prev / Next Section Bar (+ Seamless jump to Offering of the Lamb!)
                     Container(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                       decoration: BoxDecoration(
@@ -222,13 +283,17 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
                             ),
                             const SizedBox(width: 10),
                             Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: _selectedIdx < _sections.length - 1
-                                    ? () => setState(() => _selectedIdx++)
-                                    : null,
-                                icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                                label: Text('التالي', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
-                              ),
+                              child: _selectedIdx < _sections.length - 1
+                                  ? ElevatedButton.icon(
+                                      onPressed: () => setState(() => _selectedIdx++),
+                                      icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                                      label: Text('التالي', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+                                    )
+                                  : ElevatedButton.icon(
+                                      onPressed: _goToOfferingOfLamb,
+                                      icon: const Icon(Icons.church_rounded, size: 17),
+                                      label: Text('تقديم الحمل', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+                                    ),
                             ),
                           ],
                         ),
@@ -239,15 +304,45 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
     );
   }
 
+  Widget _modeChip(AppPalette p, String label, bool active, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        decoration: BoxDecoration(
+          color: active ? p.accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.cairo(
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            color: active ? p.onAccent : p.inkSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSectionBody(AppPalette p, double fontScale) {
     final sec = _sections[_selectedIdx];
+    final secTitle = '${sec['title'] ?? ''}';
+    final isGospelSection = secTitle.contains('الإنجيل');
     final rawVerses = (sec['verses'] as List? ?? [])
         .map((e) => Map<String, dynamic>.from(e))
         .where((v) => _showSilent || v['role'] != 'priest_silent')
         .toList();
 
+    final psalmSlot = _dailyReadings[_isVespers ? 'vespers_psalm' : 'matins_psalm'];
+    final gospelSlot = _dailyReadings[_isVespers ? 'vespers_gospel' : 'matins_gospel'];
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
       children: [
         Row(
           children: [
@@ -255,7 +350,7 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '${sec['title']}',
+                secTitle,
                 style: GoogleFonts.amiri(
                   fontSize: 22 * fontScale.clamp(0.85, 1.3),
                   fontWeight: FontWeight.bold,
@@ -280,100 +375,282 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
             ),
           )
         else
-          ...rawVerses.map((v) {
-            final role = '${v['role'] ?? 'people'}';
-            final roleAr = '${v['roleArabic'] ?? 'الشعب'}';
-            final ar = '${v['arabic'] ?? ''}'.trim();
-            final ab = '${v['arabized'] ?? ''}'.trim();
-            final cop = '${v['coptic'] ?? ''}'.trim();
-            final en = '${v['english'] ?? ''}'.trim();
-            final rColor = _roleColor(p, role);
-            final isPeople = role == 'people';
+          ...rawVerses.map((v) => _buildPrayerCard(p, v, fontScale)),
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(15),
-              decoration: BoxDecoration(
-                color: isPeople ? p.goldSoft.withValues(alpha: p.isDark ? 0.45 : 0.6) : p.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: isPeople ? p.goldBorder : p.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: rColor.withValues(alpha: p.isDark ? 0.18 : 0.11),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        roleAr,
-                        style: GoogleFonts.cairo(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                          color: rColor,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (_showArabic && ar.isNotEmpty)
-                    SelectableText(
-                      ar,
-                      style: GoogleFonts.amiri(
-                        fontSize: 19.5 * fontScale,
-                        height: 1.85,
-                        color: p.ink,
-                        fontWeight: isPeople ? FontWeight.bold : FontWeight.normal,
-                      ),
-                    ),
-                  if (_showArabized && ab.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    SelectableText(
-                      ab,
-                      style: GoogleFonts.cairo(
-                        fontSize: 14 * fontScale,
-                        height: 1.65,
-                        color: p.gold,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                  if (_showCoptic && cop.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    SelectableText(
-                      cop,
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.left,
-                      style: TextStyle(
-                        fontFamily: 'Coptic',
-                        fontSize: 15 * fontScale,
-                        height: 1.6,
-                        color: p.inkSecondary,
-                      ),
-                    ),
-                  ],
-                  if (_showEnglish && en.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    SelectableText(
-                      en,
-                      textDirection: TextDirection.ltr,
-                      textAlign: TextAlign.left,
-                      style: GoogleFonts.cairo(
-                        fontSize: 13 * fontScale,
-                        height: 1.55,
-                        color: p.inkMuted,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            );
-          }),
+        // LIVE Auto-Injected Today's Vespers or Matins Psalm & Gospel inside Section 11!
+        if (isGospelSection && (psalmSlot != null || gospelSlot != null)) ...[
+          const SizedBox(height: 6),
+          if (psalmSlot != null && (psalmSlot['text'] ?? '').isNotEmpty)
+            _buildLiveReadingCard(
+              p: p,
+              title: _isVespers ? 'مزمور عشية اليوم' : 'مزمور باكر اليوم',
+              ref: psalmSlot['ref'] ?? '',
+              text: psalmSlot['text'] ?? '',
+              fontScale: fontScale,
+            ),
+          if (gospelSlot != null && (gospelSlot['text'] ?? '').isNotEmpty)
+            _buildLiveReadingCard(
+              p: p,
+              title: _isVespers ? 'إنجيل عشية اليوم' : 'إنجيل باكر اليوم',
+              ref: gospelSlot['ref'] ?? '',
+              text: gospelSlot['text'] ?? '',
+              fontScale: fontScale,
+            ),
+        ],
       ],
+    );
+  }
+
+  Widget _buildLiveReadingCard({
+    required AppPalette p,
+    required String title,
+    required String ref,
+    required String text,
+    required double fontScale,
+  }) {
+    final framing = CopticCalendarService.getReadingLiturgicalFraming(title, ref);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: p.surfaceElevated,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: p.goldBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: p.goldSoft,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Text(
+                  title,
+                  style: GoogleFonts.cairo(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: p.gold,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  ref,
+                  textAlign: TextAlign.left,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.cairo(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: p.crimson,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (framing.intro.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              framing.intro,
+              style: GoogleFonts.cairo(
+                fontSize: 11.5 * fontScale,
+                color: p.crimson,
+                fontWeight: FontWeight.w600,
+                height: 1.5,
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          SelectableText(
+            text,
+            textAlign: TextAlign.justify,
+            style: GoogleFonts.amiri(
+              fontSize: 20 * fontScale,
+              height: 1.9,
+              color: p.ink,
+            ),
+          ),
+          if (framing.conclusion.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              '✦ ${framing.conclusion} ✦',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.cairo(
+                fontSize: 11.5 * fontScale,
+                fontWeight: FontWeight.bold,
+                color: p.gold,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrayerCard(AppPalette p, Map<String, dynamic> v, double fontScale) {
+    final role = '${v['role'] ?? 'people'}';
+    final roleAr = '${v['roleArabic'] ?? 'الشعب'}';
+    final ar = '${v['arabic'] ?? ''}'.trim();
+    final ab = '${v['arabized'] ?? ''}'.trim();
+    final cop = '${v['coptic'] ?? ''}'.trim();
+    final en = '${v['english'] ?? ''}'.trim();
+    final rColor = _roleColor(p, role);
+    final isPeople = role == 'people';
+
+    final cols = <Widget>[];
+    if (_kholagyColumns) {
+      if (_showArabic && ar.isNotEmpty) {
+        cols.add(Expanded(
+          child: SelectableText(
+            ar,
+            style: GoogleFonts.amiri(
+              fontSize: 17 * fontScale,
+              height: 1.75,
+              color: p.ink,
+              fontWeight: isPeople ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
+        ));
+      }
+      if (_showArabized && ab.isNotEmpty) {
+        if (cols.isNotEmpty) cols.add(VerticalDivider(color: p.border, width: 12));
+        cols.add(Expanded(
+          child: SelectableText(
+            ab,
+            style: GoogleFonts.cairo(
+              fontSize: 12.5 * fontScale,
+              height: 1.6,
+              color: p.gold,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ));
+      }
+      if (_showCoptic && cop.isNotEmpty) {
+        if (cols.isNotEmpty) cols.add(VerticalDivider(color: p.border, width: 12));
+        cols.add(Expanded(
+          child: SelectableText(
+            cop,
+            textDirection: TextDirection.ltr,
+            style: TextStyle(
+              fontFamily: 'Coptic',
+              fontSize: 13.5 * fontScale,
+              height: 1.55,
+              color: p.inkSecondary,
+            ),
+          ),
+        ));
+      }
+      if (_showEnglish && en.isNotEmpty) {
+        if (cols.isNotEmpty) cols.add(VerticalDivider(color: p.border, width: 12));
+        cols.add(Expanded(
+          child: SelectableText(
+            en,
+            textDirection: TextDirection.ltr,
+            style: GoogleFonts.cairo(
+              fontSize: 12 * fontScale,
+              height: 1.5,
+              color: p.inkMuted,
+            ),
+          ),
+        ));
+      }
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: isPeople ? p.goldSoft.withValues(alpha: p.isDark ? 0.45 : 0.6) : p.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: isPeople ? p.goldBorder : p.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(
+                color: rColor.withValues(alpha: p.isDark ? 0.18 : 0.11),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                roleAr,
+                style: GoogleFonts.cairo(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.bold,
+                  color: rColor,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (_kholagyColumns && cols.length > 1)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: cols,
+              ),
+            )
+          else ...[
+            if (_showArabic && ar.isNotEmpty)
+              SelectableText(
+                ar,
+                style: GoogleFonts.amiri(
+                  fontSize: 19.5 * fontScale,
+                  height: 1.85,
+                  color: p.ink,
+                  fontWeight: isPeople ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            if (_showArabized && ab.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              SelectableText(
+                ab,
+                style: GoogleFonts.cairo(
+                  fontSize: 14 * fontScale,
+                  height: 1.65,
+                  color: p.gold,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+            if (_showCoptic && cop.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              SelectableText(
+                cop,
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.left,
+                style: TextStyle(
+                  fontFamily: 'Coptic',
+                  fontSize: 15 * fontScale,
+                  height: 1.6,
+                  color: p.inkSecondary,
+                ),
+              ),
+            ],
+            if (_showEnglish && en.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              SelectableText(
+                en,
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.left,
+                style: GoogleFonts.cairo(
+                  fontSize: 13 * fontScale,
+                  height: 1.55,
+                  color: p.inkMuted,
+                ),
+              ),
+            ],
+          ],
+        ],
+      ),
     );
   }
 

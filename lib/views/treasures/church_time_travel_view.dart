@@ -522,7 +522,7 @@ class _ChurchTimeTravelViewState extends State<ChurchTimeTravelView> {
                   p: p,
                   active: _viewMode == 0,
                   icon: Icons.compare_rounded,
-                  label: 'شريط الزمن (${site.archiveYear} ↔ ${site.modernYear})',
+                  label: 'شريط الزمن (${site.archiveYear})',
                   onTap: () {
                     HapticFeedback.selectionClick();
                     setState(() => _viewMode = 0);

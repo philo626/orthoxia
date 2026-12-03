@@ -79,12 +79,15 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
     } catch (_) {}
   }
 
-  void _openLiturgyById(BuildContext context, String id) async {
+  void _openLiturgyById(BuildContext context, String id, {int initialSectionIndex = 0}) async {
     final prov = context.read<LiturgyProvider>();
     await prov.loadLiturgies();
     prov.selectLiturgyById(id);
     if (!context.mounted) return;
-    Navigator.push(context, luxeRoute(const LiturgyReaderView()));
+    Navigator.push(
+      context,
+      luxeRoute(LiturgyReaderView(initialSectionIndex: initialSectionIndex)),
+    );
   }
 
   @override
@@ -183,15 +186,46 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 36),
           children: [
-            // SECTION 1: THE THREE DIVINE LITURGIES (KHOLAGY — WITH USER-CHOSEN DISPLAY MODES INSIDE)
-            _sectionHeading(p, 'الخولاجي المقدس (القداسات الثلاثة)'),
+            // SECTION 1: ORSOZOXI-ORGANIZED HOLY KHOLAGY IN MODERN LUXURY STYLE
+            _sectionHeading(p, 'الخولاجي المقدس (خطوة بخطوة)'),
             Padding(
               padding: const EdgeInsets.only(top: 2, bottom: 10),
               child: Text(
-                'اختر طريقة العرض المناسبة لك جوا القداس: عربي • معرّب • قبطي • English • خط كبير • طقس',
+                'ترتيب الكنيسة الكامل بواجهة مريحة للعين: رفع البخور • الحمل • القداسات الثلاثة',
                 style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
               ),
             ),
+
+            // Step 1 & 2: Raising of Incense + Offering of the Lamb (1-tap!)
+            Row(
+              children: [
+                Expanded(
+                  child: _kholagyStepTile(
+                    p: p,
+                    step: '١',
+                    icon: Icons.local_fire_department_rounded,
+                    title: 'رفع بخور عشية وباكر',
+                    subtitle: 'بمزمور وإنجيل اليوم تلقائياً',
+                    onTap: () => Navigator.push(context, luxeRoute(const RaisingOfIncenseView())),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _kholagyStepTile(
+                    p: p,
+                    step: '٢',
+                    icon: Icons.bakery_dining_outlined,
+                    title: 'تقديم الحمل والأجبية',
+                    subtitle: 'بداية القداس مع زر الأجبية',
+                    onTap: () => _openLiturgyById(context, 'liturgy_basil', initialSectionIndex: 0),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            // Step 3: The Three Divine Liturgies (Basil, Gregory, Cyril)
             Row(
               children: [
                 Expanded(
@@ -200,7 +234,7 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
                     image: 'assets/images/thumb_basil.jpg',
                     title: 'الباسيلي',
                     subtitle: 'الأكثر استخداماً',
-                    onTap: () => _openLiturgyById(context, 'liturgy_basil'),
+                    onTap: () => _openLiturgyById(context, 'liturgy_basil', initialSectionIndex: 0),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -210,7 +244,7 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
                     image: 'assets/images/thumb_gregory.jpg',
                     title: 'الغريغوري',
                     subtitle: 'للأعياد السيدية',
-                    onTap: () => _openLiturgyById(context, 'liturgy_gregory'),
+                    onTap: () => _openLiturgyById(context, 'liturgy_gregory', initialSectionIndex: 5),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -220,7 +254,7 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
                     image: 'assets/images/thumb_cyril.jpg',
                     title: 'الكيرلسي',
                     subtitle: 'قداس مارمرقس',
-                    onTap: () => _openLiturgyById(context, 'liturgy_cyril'),
+                    onTap: () => _openLiturgyById(context, 'liturgy_cyril', initialSectionIndex: 5),
                   ),
                 ),
               ],
@@ -228,15 +262,8 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
 
             const SizedBox(height: 12),
 
-            // Companion Kholagy Services (Raising of Incense + 39 Seasonal Fractions)
+            // Companion Kholagy Services (39 Seasonal Fractions + Madayeh + Learn Responses)
             _groupedCard(p, [
-              _hubRow(
-                p: p,
-                image: 'assets/images/banner_tasbeha.jpg',
-                title: 'رفع بخور عشية وباكر كاملاً',
-                subtitle: 'الشكر • أرباع الناقوس • الأواشي • أجيوس • الذكصولوجيات • التحاليل',
-                onTap: () => Navigator.push(context, luxeRoute(const RaisingOfIncenseView())),
-              ),
               _hubRow(
                 p: p,
                 image: 'assets/images/thumb_cyril.jpg',
@@ -330,6 +357,99 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
         fontSize: 20,
         fontWeight: FontWeight.bold,
         color: p.ink,
+      ),
+    );
+  }
+
+  Widget _kholagyStepTile({
+    required AppPalette p,
+    required String step,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: p.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onTap();
+        },
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: p.goldBorder),
+            gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [
+                p.goldSoft.withValues(alpha: p.isDark ? 0.55 : 0.7),
+                p.surface,
+              ],
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: p.accent,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(icon, size: 16, color: p.onAccent),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: p.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: p.border),
+                    ),
+                    child: Text(
+                      'خطوة $step',
+                      style: GoogleFonts.cairo(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: p.gold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.cairo(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: p.ink,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.cairo(
+                  fontSize: 10.5,
+                  color: p.inkSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_typography.dart';
 import 'church_resources_view.dart';
 import 'prayer_wall_view.dart';
 import 'trivia_game_view.dart';
@@ -10,21 +10,31 @@ class CommunityHubView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: p.canvas,
         appBar: AppBar(
+          backgroundColor: p.canvas,
+          foregroundColor: p.ink,
+          elevation: 0,
           title: Text(
             'المجتمع والخدمة بين الكنائس',
-            style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 18),
+            style: AppTypography.sacred(
+              fontWeight: FontWeight.bold,
+              fontSize: 22,
+              color: p.ink,
+            ),
           ),
           bottom: TabBar(
-            labelColor: AppColors.primaryGold,
-            unselectedLabelColor: AppColors.textMuted,
-            indicatorColor: AppColors.primaryGold,
+            labelColor: p.gold,
+            unselectedLabelColor: p.inkMuted,
+            indicatorColor: p.gold,
             indicatorWeight: 3,
-            labelStyle: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 12.5),
+            labelStyle:
+                AppTypography.ui(fontWeight: FontWeight.bold, fontSize: 12.2),
             tabs: const [
               Tab(
                 icon: Icon(Icons.handshake_rounded, size: 20),

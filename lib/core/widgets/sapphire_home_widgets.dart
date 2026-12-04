@@ -200,29 +200,35 @@ class AnimatedProgressRing extends StatelessWidget {
                 strokeWidth: 4.8,
               ),
               child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      toArabicDigits('$completed/$safeTotal'),
-                      style: AppTypography.ui(
-                        fontSize: size * 0.235,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFFF9F4E8),
-                        height: 1.1,
-                      ),
+                child: Padding(
+                  padding: EdgeInsets.all(size * 0.13),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          toArabicDigits('$completed/$safeTotal'),
+                          style: AppTypography.ui(
+                            fontSize: size * 0.235,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFFF9F4E8),
+                            height: 1.1,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          label,
+                          style: AppTypography.ui(
+                            fontSize: size * 0.145,
+                            fontWeight: FontWeight.w500,
+                            color: const Color(0xFFC8D3EA),
+                            height: 1.15,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 1),
-                    Text(
-                      label,
-                      style: AppTypography.ui(
-                        fontSize: size * 0.145,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFFC8D3EA),
-                        height: 1.15,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

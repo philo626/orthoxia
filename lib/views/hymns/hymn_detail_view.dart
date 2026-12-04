@@ -4,15 +4,17 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/services/offline_audio_cache_service.dart';
 import '../../core/services/response_learning_service.dart';
 import '../../core/services/security_guard_service.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../models/hymn_model.dart';
 import '../../providers/audio_provider.dart';
 import '../../providers/theme_provider.dart';
-import '../search/global_search_view.dart';
+import '../liturgies/learn_response_view.dart';
 import 'widgets/youtube_hymn_player.dart';
 
 class HymnDetailView extends StatefulWidget {
@@ -27,11 +29,14 @@ class HymnDetailView extends StatefulWidget {
 
 class _HymnDetailViewState extends State<HymnDetailView>
     with SingleTickerProviderStateMixin {
+  final OfflineAudioCacheService _audioCache = OfflineAudioCacheService();
   late Hymn _activeHymn;
   bool _showThreeColumnCards = true; // Clean 3-script Cantor Study View by default
   bool _showCoptic = true;
   bool _showArabized = true;
   bool _showArabic = true;
+  bool _sanctuaryFocusMode = false; // Distraction-free large-print church mode!
+  double _localFontBoost = 0.0;
   bool _useYouTubeMode = false;
   Duration _youtubePosition = Duration.zero;
   final ScrollController _lyricsScrollCtrl = ScrollController();
@@ -239,7 +244,7 @@ class _HymnDetailViewState extends State<HymnDetailView>
                     )
                   : ListView.separated(
                       itemCount: _activeHymn.analysis.length,
-                      separatorBuilder: (_, __) =>
+                      separatorBuilder: (_, _) =>
                           Divider(color: p.border, height: 1),
                       itemBuilder: (context, idx) {
                         final item = _activeHymn.analysis[idx];
@@ -298,10 +303,39 @@ class _HymnDetailViewState extends State<HymnDetailView>
     );
   }
 
+  String _toneBadgeForCategory(String categoryId) {
+    switch (categoryId) {
+      case 'resurrection':
+      case 'feasts':
+        return 'فرايحي';
+      case 'holy_week':
+        return 'حزايني';
+      case 'great_lent':
+        return 'صيامي';
+      case 'kiahk_nativity':
+        return 'كيهكي / فرايحي';
+      default:
+        return 'سنوي';
+    }
+  }
+
+  bool get _canTrainInLearnResponse {
+    if (_activeHymn.verses.isEmpty ||
+        !_activeHymn.audioUrl.trim().startsWith('http')) {
+      return false;
+    }
+    return _activeHymn.verses.every((v) =>
+        v.coptic.trim().length > 2 &&
+        v.arabized.trim().length > 2 &&
+        v.arabic.trim().length > 2);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final fontScale = context.watch<ThemeProvider>().fontScale;
+    final baseScale = context.watch<ThemeProvider>().fontScale;
+    final fontScale = (baseScale + _localFontBoost).clamp(0.8, 1.85);
+    final isFav = _audioCache.isFavorite(_activeHymn.id);
 
     return Scaffold(
       backgroundColor: p.background,
@@ -348,7 +382,7 @@ class _HymnDetailViewState extends State<HymnDetailView>
               children: [
                 // 1. Top Header Bar
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -356,6 +390,7 @@ class _HymnDetailViewState extends State<HymnDetailView>
                         icon: Icons.keyboard_arrow_down_rounded,
                         onTap: () => Navigator.pop(context),
                       ),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: Column(
                           children: [
@@ -364,40 +399,86 @@ class _HymnDetailViewState extends State<HymnDetailView>
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.cairo(
+                              style: AppTypography.ui(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
                                 color: p.ink,
                               ),
                             ),
                             Text(
-                              isLoaded
-                                  ? audioProv.activeCantor
-                                  : _activeHymn.cantor,
+                              '${isLoaded ? audioProv.activeCantor : _activeHymn.cantor} • ${_toneBadgeForCategory(_activeHymn.categoryId)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.cairo(
+                              style: AppTypography.ui(
                                 fontSize: 11,
-                                color: p.inkMuted,
+                                color: p.gold,
                               ),
                             ),
                           ],
                         ),
                       ),
+                      const SizedBox(width: 6),
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (_canTrainInLearnResponse) ...[
+                            InkWell(
+                              borderRadius: BorderRadius.circular(11),
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                Navigator.push(
+                                  context,
+                                  luxeRoute(
+                                    LearnResponseView(
+                                      initialHymnId: _activeHymn.id,
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 9, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: p.goldSoft,
+                                  borderRadius: BorderRadius.circular(11),
+                                  border: Border.all(color: p.goldBorder),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.school_rounded,
+                                        size: 14, color: p.gold),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'تدرّب',
+                                      style: AppTypography.ui(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: p.gold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          LuxeCircleButton(
+                            icon: isFav
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              _audioCache.toggleFavorite(_activeHymn.id);
+                              setState(() {});
+                            },
+                          ),
+                          const SizedBox(width: 6),
                           LuxeCircleButton(
                             icon: Icons.translate_rounded,
                             onTap: () =>
                                 _showOptionsAndAnalysisSheet(context, audioProv),
-                          ),
-                          const SizedBox(width: 6),
-                          LuxeCircleButton(
-                            icon: Icons.search_rounded,
-                            onTap: () => Navigator.push(
-                                context, luxeRoute(const GlobalSearchView())),
                           ),
                         ],
                       ),
@@ -525,25 +606,27 @@ class _HymnDetailViewState extends State<HymnDetailView>
                     ),
                   ),
 
-                // 3. YouTube Online Player OR Audio Studio Card
-                if (_useYouTubeMode)
-                  YouTubeHymnPlayer(
-                    hymn: _activeHymn,
-                    onPositionChanged: (posYt) =>
-                        setState(() => _youtubePosition = posYt),
-                    onSwitchToAudio: () {
-                      setState(() => _useYouTubeMode = false);
-                      audioProv.play(_activeHymn);
-                    },
-                  )
-                else
-                  _buildAudioStudioCard(
-                    p: p,
-                    audioProv: audioProv,
-                    isAudioPlaying: isAudioPlaying,
-                    isAudioLoading: isAudioLoading,
-                    audioError: audioError,
-                  ),
+                // 3. YouTube Online Player OR Audio Studio Card (collapsible in Sanctuary Focus Mode!)
+                if (!_sanctuaryFocusMode) ...[
+                  if (_useYouTubeMode)
+                    YouTubeHymnPlayer(
+                      hymn: _activeHymn,
+                      onPositionChanged: (posYt) =>
+                          setState(() => _youtubePosition = posYt),
+                      onSwitchToAudio: () {
+                        setState(() => _useYouTubeMode = false);
+                        audioProv.play(_activeHymn);
+                      },
+                    )
+                  else
+                    _buildAudioStudioCard(
+                      p: p,
+                      audioProv: audioProv,
+                      isAudioPlaying: isAudioPlaying,
+                      isAudioLoading: isAudioLoading,
+                      audioError: audioError,
+                    ),
+                ],
 
                 // 4a. LIVE «اللي بيتقال دلوقتي» ONLY when verified per-line timestamps exist (never jump to wrong verse!)
                 if (hasVerifiedSync && activeIdx >= 0 && verses.isNotEmpty) ...[
@@ -623,10 +706,12 @@ class _HymnDetailViewState extends State<HymnDetailView>
                   ),
                 ],
 
-                // 4. Clean Script Filter & View Mode Bar (قبطي • معرّب • عربي)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                  child: Row(
+                // 4. Clean Script Filter, Font Zoom & Sanctuary Focus Bar (قبطي • معرّب • عربي • A-/A+ • وضع الكنيسة)
+                SizedBox(
+                  height: 36,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     children: [
                       _scriptPill(
                         p: p,
@@ -634,7 +719,9 @@ class _HymnDetailViewState extends State<HymnDetailView>
                         active: _showCoptic,
                         onTap: () {
                           HapticFeedback.selectionClick();
-                          if (_showCoptic && !_showArabized && !_showArabic) return;
+                          if (_showCoptic && !_showArabized && !_showArabic) {
+                            return;
+                          }
                           setState(() => _showCoptic = !_showCoptic);
                         },
                       ),
@@ -645,7 +732,9 @@ class _HymnDetailViewState extends State<HymnDetailView>
                         active: _showArabized,
                         onTap: () {
                           HapticFeedback.selectionClick();
-                          if (_showArabized && !_showCoptic && !_showArabic) return;
+                          if (_showArabized && !_showCoptic && !_showArabic) {
+                            return;
+                          }
                           setState(() => _showArabized = !_showArabized);
                         },
                       ),
@@ -656,52 +745,60 @@ class _HymnDetailViewState extends State<HymnDetailView>
                         active: _showArabic,
                         onTap: () {
                           HapticFeedback.selectionClick();
-                          if (_showArabic && !_showCoptic && !_showArabized) return;
+                          if (_showArabic && !_showCoptic && !_showArabized) {
+                            return;
+                          }
                           setState(() => _showArabic = !_showArabic);
                         },
                       ),
-                      const Spacer(),
-                      InkWell(
+                      const SizedBox(width: 8),
+                      _scriptPill(
+                        p: p,
+                        label: 'A-',
+                        active: _localFontBoost < 0,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _localFontBoost =
+                              (_localFontBoost - 0.12).clamp(-0.24, 0.48));
+                        },
+                      ),
+                      const SizedBox(width: 5),
+                      _scriptPill(
+                        p: p,
+                        label: 'A+',
+                        active: _localFontBoost > 0,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _localFontBoost =
+                              (_localFontBoost + 0.12).clamp(-0.24, 0.48));
+                        },
+                      ),
+                      const SizedBox(width: 8),
+                      _scriptPill(
+                        p: p,
+                        label: _sanctuaryFocusMode ? 'إنهاء التكبير' : 'وضع الخورس',
+                        active: _sanctuaryFocusMode,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(
+                              () => _sanctuaryFocusMode = !_sanctuaryFocusMode);
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                      _scriptPill(
+                        p: p,
+                        label: _showThreeColumnCards ? 'قراءة مركّزة' : 'بطاقات',
+                        active: !_showThreeColumnCards,
                         onTap: () {
                           HapticFeedback.selectionClick();
                           setState(() =>
                               _showThreeColumnCards = !_showThreeColumnCards);
                         },
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 9, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: p.surfaceElevated,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: p.border),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                _showThreeColumnCards
-                                    ? Icons.view_headline_rounded
-                                    : Icons.view_agenda_rounded,
-                                size: 14,
-                                color: p.accent,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                _showThreeColumnCards ? 'قراءة مركّزة' : 'بطاقات',
-                                style: GoogleFonts.cairo(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: p.ink,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(height: 4),
 
                 // 5. Center Synchronized Lyrics Area
                 Expanded(
@@ -1001,63 +1098,136 @@ class _HymnDetailViewState extends State<HymnDetailView>
       );
     }
 
+    // Unused global search import removed if needed - keep clean studio card with A-B Phrase Repeat!
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: p.surfaceElevated,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: p.border),
+        border: Border.all(color: p.goldBorder),
       ),
-      child: Row(
+      child: Column(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(13),
-            child: const SizedBox(
-              width: 68,
-              height: 68,
-              child: SafeAssetImage(
-                'assets/images/hymn_album_art.jpg',
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isAudioLoading
-                      ? 'جارٍ تحميل التسجيل الصوتي...'
-                      : (isAudioPlaying
-                          ? 'استوديو المرتل — قيد التشغيل'
-                          : 'استوديو المرتل — جاهز للتشغيل'),
-                  style: GoogleFonts.cairo(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: p.accent,
+          Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(13),
+                child: const SizedBox(
+                  width: 64,
+                  height: 64,
+                  child: SafeAssetImage(
+                    'assets/images/hymn_album_art.jpg',
+                    fit: BoxFit.cover,
                   ),
                 ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 22,
-                  child: AnimatedBuilder(
-                    animation: _waveController,
-                    builder: (_, __) => CustomPaint(
-                      size: const Size(double.infinity, 22),
-                      painter: _WaveformPainter(
-                        phase: _waveController.value,
-                        active: isAudioPlaying,
-                        color: p.accent,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAudioLoading
+                          ? 'جارٍ تحميل التسجيل الصوتي...'
+                          : (isAudioPlaying
+                              ? 'استوديو المرتل — قيد التشغيل ♫'
+                              : 'استوديو المرتل — جاهز للتشغيل'),
+                      style: AppTypography.ui(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: p.gold,
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      height: 20,
+                      child: AnimatedBuilder(
+                        animation: _waveController,
+                        builder: (_, _) => CustomPaint(
+                          size: const Size(double.infinity, 20),
+                          painter: _WaveformPainter(
+                            phase: _waveController.value,
+                            active: isAudioPlaying,
+                            color: p.gold,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        _miniLoopPill(
+                          p: p,
+                          label: audioProv.loopPointA != null
+                              ? 'A ${_formatClock(audioProv.loopPointA!)}'
+                              : 'تحديد A',
+                          active: audioProv.loopPointA != null,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            audioProv.setLoopPointA();
+                          },
+                        ),
+                        _miniLoopPill(
+                          p: p,
+                          label: audioProv.loopPointB != null
+                              ? 'B ${_formatClock(audioProv.loopPointB!)}'
+                              : 'تحديد B',
+                          active: audioProv.loopPointB != null,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            audioProv.setLoopPointB();
+                          },
+                        ),
+                        if (audioProv.loopPointA != null ||
+                            audioProv.loopPointB != null)
+                          _miniLoopPill(
+                            p: p,
+                            label: 'إلغاء A-B',
+                            active: false,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              audioProv.clearABLoop();
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _miniLoopPill({
+    required AppPalette p,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: active ? p.goldSoft : p.surfaceSubtle,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: active ? p.gold : p.border),
+        ),
+        child: Text(
+          label,
+          style: AppTypography.ui(
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+            color: active ? p.gold : p.inkSecondary,
+          ),
+        ),
       ),
     );
   }
@@ -1278,7 +1448,7 @@ class _HymnDetailViewState extends State<HymnDetailView>
       controller: _lyricsScrollCtrl,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       itemCount: _activeHymn.verses.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final verse = _activeHymn.verses[index];
         if (_isSectionHeaderVerse(verse)) {

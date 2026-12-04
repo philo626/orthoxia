@@ -314,6 +314,22 @@ class StorageService {
     return seed;
   }
 
+  /// User's customizable personal spiritual rule («قانوني اليومي البسيط» — 100% local).
+  Map<String, dynamic>? getSpiritualRuleJson() {
+    final raw = _prefs?.getString('spiritual_personal_rule_v1');
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> saveSpiritualRuleJson(Map<String, dynamic> rule) async {
+    await _prefs?.setString('spiritual_personal_rule_v1', jsonEncode(rule));
+  }
+
   // First-Launch Cinematic Christ Walkthrough Gate
   bool isWalkthroughCompleted() =>
       _prefs?.getBool('christ_walkthrough_v2_completed') ?? false;

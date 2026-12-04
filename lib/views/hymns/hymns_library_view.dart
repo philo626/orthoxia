@@ -210,7 +210,7 @@ class _HymnsLibraryViewState extends State<HymnsLibraryView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'اتعلّم المرد معايا — أكثر من ٣٠٠ مرد ولحن',
+                              'اتعلّم المرد معايا — مردات وألحان الكنيسة',
                               style: GoogleFonts.cairo(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,

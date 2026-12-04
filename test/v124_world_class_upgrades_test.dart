@@ -211,6 +211,12 @@ void main() {
 
       expect(tracker.todayLog.reflectionNote, 'أشكرك يا رب على سلام النهاردة');
       expect(find.text('تم الحفظ بأمان على جهازك ✓'), findsOneWidget);
+
+      // Gentle custom rule («باكر + النوم بس») reaches 100% peacefully with just 2 prayers!
+      await tracker.updateSpiritualRule(SpiritualRule.gentleStart);
+      tracker.toggleAgpeyaHour('compline');
+      await tester.pump();
+      expect(tracker.todayProgressScore, 1.0);
     });
   });
 }

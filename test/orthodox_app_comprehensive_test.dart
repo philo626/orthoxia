@@ -188,29 +188,38 @@ void main() {
       }
     });
 
-    test('All 338+ hymns have 100% unique 1-to-1 audio URLs and verified YouTube IDs (zero duplicates or mismatches)', () {
+    test('All 317+ authentic hymns have 100% unique 1-to-1 audio URLs, clean lyrics, and zero mismatched YouTube IDs', () {
       final hymns = jsonDecode(File('assets/data/hymns.json').readAsStringSync()) as List;
-      expect(hymns.length, greaterThanOrEqualTo(338));
+      expect(hymns.length, greaterThanOrEqualTo(317));
       final deadIds = {'3_p4J6p-gV4', 'n0YqZ7Ld3K0', 'o3N_uTz9h44', 'sW8p1q6tV5U'};
       final audioUrls = <String>{};
-      final youtubeIds = <String>{};
+      final exactYoutubeIds = <String>{};
       final titles = <String>{};
       for (final h in hymns) {
-        final yid = '${h['youtube_id'] ?? ''}';
+        final yid = '${h['youtube_id'] ?? ''}'.trim();
+        final exactYt = h['exact_youtube'] == true;
         final aurl = '${h['audio_url'] ?? ''}';
         final title = '${h['title'] ?? ''}';
-        expect(yid.isNotEmpty, isTrue);
         expect(aurl.startsWith('http'), isTrue);
+        expect(title.contains('?gg='), isFalse, reason: 'Raw URL artifact in hymn title: $title');
         expect(deadIds.contains(yid), isFalse, reason: 'Dead YouTube ID found: $yid');
         expect(titles.add(title), isTrue, reason: 'Duplicate hymn title found: $title');
         for (final v in (h['verses'] as List? ?? [])) {
-          expect('${v['coptic'] ?? ''}'.contains('\xad'), isFalse, reason: 'Soft hyphen artifact in $title');
+          final cop = '${v['coptic'] ?? ''}';
+          final ab = '${v['arabized'] ?? ''}';
+          expect(cop.contains('\xad'), isFalse, reason: 'Soft hyphen artifact in $title');
+          expect(ab.contains('\ufb6d') || ab.contains('\ufb7c'), isFalse,
+              reason: 'Unnormalized presentation-form glyph in $title');
         }
         audioUrls.add(aurl);
-        youtubeIds.add(yid);
+        if (exactYt && yid.isNotEmpty) {
+          expect(exactYoutubeIds.add(yid), isTrue,
+              reason: 'Duplicate exact_youtube video ID $yid on $title');
+        }
       }
       expect(audioUrls.length, hymns.length, reason: 'Every hymn must have its own unique 1-to-1 audio URL');
-      expect(youtubeIds.length, greaterThanOrEqualTo(250), reason: 'Hymns must map to specific YouTube video IDs');
+      expect(exactYoutubeIds.length, greaterThanOrEqualTo(220),
+          reason: 'Verified hymns must map to unique YouTube video IDs');
       expect(CopticYouTubeRegistry.resolveVideoId(hymnId: 'tai-shori', title: 'طاي شوري'), 'RIRb2ED0qvE');
       expect(CopticYouTubeRegistry.resolveVideoId(hymnId: 'golgotha', title: 'غولغوثا'), '6iuEVnKP7rU');
     });

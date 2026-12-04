@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../core/services/response_learning_service.dart';
 import '../../core/services/security_guard_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/luxe_widgets.dart';
@@ -27,7 +28,10 @@ class _HymnDetailViewState extends State<HymnDetailView>
     with SingleTickerProviderStateMixin {
   late Hymn _activeHymn;
   bool _showThreeColumnCards = true; // Clean 3-script Cantor Study View by default
-  bool _useYouTubeMode = true;
+  bool _showCoptic = true;
+  bool _showArabized = true;
+  bool _showArabic = true;
+  bool _useYouTubeMode = false;
   Duration _youtubePosition = Duration.zero;
   final ScrollController _lyricsScrollCtrl = ScrollController();
   int _lastScrolledIdx = -1;
@@ -321,10 +325,12 @@ class _HymnDetailViewState extends State<HymnDetailView>
                 dur.inMilliseconds > 0 ? dur.inMilliseconds.toDouble() : 1.0;
             final curSec = pos.inMilliseconds.toDouble().clamp(0.0, maxSec);
 
-            int activeIdx = 0;
+            int activeIdx = -1;
             final posMs = pos.inMilliseconds;
             final verses = _activeHymn.verses;
-            if (verses.isNotEmpty) {
+            final hasVerifiedSync =
+                ResponseLearningService.detectReviewedLineTimestamps(verses);
+            if (hasVerifiedSync && verses.isNotEmpty) {
               for (int i = 0; i < verses.length; i++) {
                 if (verses[i].endMs > 0 &&
                     posMs >= verses[i].startMs &&
@@ -332,13 +338,6 @@ class _HymnDetailViewState extends State<HymnDetailView>
                   activeIdx = i;
                   break;
                 }
-              }
-              if (activeIdx == 0 && posMs > 0 && dur.inMilliseconds > 0) {
-                final progress =
-                    (posMs / dur.inMilliseconds).clamp(0.0, 0.999);
-                activeIdx = (progress * verses.length)
-                    .floor()
-                    .clamp(0, verses.length - 1);
               }
             }
 
@@ -403,114 +402,113 @@ class _HymnDetailViewState extends State<HymnDetailView>
                   ),
                 ),
 
-                // 2. Mode Switcher Pill (فيديو يوتيوب vs مشغل الصوت المباشر)
-                Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: p.surfaceMuted,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: p.border),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _useYouTubeMode = true);
-                            audioProv.pause();
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 7),
-                            decoration: BoxDecoration(
-                              color: _useYouTubeMode
-                                  ? p.surfaceElevated
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(11),
-                              border: _useYouTubeMode
-                                  ? Border.all(
-                                      color: p.crimson.withValues(alpha: 0.45))
-                                  : null,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.play_circle_filled_rounded,
-                                  size: 15,
-                                  color: _useYouTubeMode
-                                      ? p.crimson
-                                      : p.inkMuted,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  _activeHymn.hasVerifiedYoutube
-                                      ? 'فيديو يوتيوب موثّق'
-                                      : 'بحث يوتيوب',
-                                  style: GoogleFonts.cairo(
-                                    fontSize: 11.5,
-                                    fontWeight: _useYouTubeMode
-                                        ? FontWeight.w700
-                                        : FontWeight.w600,
-                                    color:
-                                        _useYouTubeMode ? p.ink : p.inkMuted,
+                // 2. Mode Switcher Pill (only shown when this hymn has a genuinely verified matching YouTube video)
+                if (_activeHymn.hasVerifiedYoutube)
+                  Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: p.surfaceMuted,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: p.border),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _useYouTubeMode = false);
+                              audioProv.play(_activeHymn);
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 7),
+                              decoration: BoxDecoration(
+                                color: !_useYouTubeMode
+                                    ? p.surfaceElevated
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(11),
+                                border: !_useYouTubeMode
+                                    ? Border.all(
+                                        color: p.accent.withValues(alpha: 0.55))
+                                    : null,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.audiotrack_rounded,
+                                    size: 15,
+                                    color: !_useYouTubeMode
+                                        ? p.accent
+                                        : p.inkMuted,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    'الصوت المباشر (MP3)',
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 11.5,
+                                      fontWeight: !_useYouTubeMode
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                      color:
+                                          !_useYouTubeMode ? p.ink : p.inkMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _useYouTubeMode = false);
-                            audioProv.play(_activeHymn);
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 7),
-                            decoration: BoxDecoration(
-                              color: !_useYouTubeMode
-                                  ? p.surfaceElevated
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(11),
-                              border: !_useYouTubeMode
-                                  ? Border.all(
-                                      color: p.accent.withValues(alpha: 0.55))
-                                  : null,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.audiotrack_rounded,
-                                  size: 15,
-                                  color: !_useYouTubeMode
-                                      ? p.accent
-                                      : p.inkMuted,
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  'الصوت المباشر (MP3)',
-                                  style: GoogleFonts.cairo(
-                                    fontSize: 11.5,
-                                    fontWeight: !_useYouTubeMode
-                                        ? FontWeight.w700
-                                        : FontWeight.w600,
-                                    color:
-                                        !_useYouTubeMode ? p.ink : p.inkMuted,
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _useYouTubeMode = true);
+                              audioProv.pause();
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 7),
+                              decoration: BoxDecoration(
+                                color: _useYouTubeMode
+                                    ? p.surfaceElevated
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(11),
+                                border: _useYouTubeMode
+                                    ? Border.all(
+                                        color: p.crimson.withValues(alpha: 0.45))
+                                    : null,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.play_circle_filled_rounded,
+                                    size: 15,
+                                    color: _useYouTubeMode
+                                        ? p.crimson
+                                        : p.inkMuted,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    'فيديو يوتيوب موثّق',
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 11.5,
+                                      fontWeight: _useYouTubeMode
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                      color:
+                                          _useYouTubeMode ? p.ink : p.inkMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
 
                 // 3. YouTube Online Player OR Audio Studio Card
                 if (_useYouTubeMode)
@@ -532,8 +530,8 @@ class _HymnDetailViewState extends State<HymnDetailView>
                     audioError: audioError,
                   ),
 
-                // 4a. LIVE «اللي بيتقال دلوقتي» (Now Chanting Spotlight Card)
-                if (verses.isNotEmpty) ...[
+                // 4a. LIVE «اللي بيتقال دلوقتي» ONLY when verified per-line timestamps exist (never jump to wrong verse!)
+                if (hasVerifiedSync && activeIdx >= 0 && verses.isNotEmpty) ...[
                   Builder(
                     builder: (_) {
                       final safeIdx = activeIdx.clamp(0, verses.length - 1);
@@ -571,11 +569,6 @@ class _HymnDetailViewState extends State<HymnDetailView>
                                     fontWeight: FontWeight.bold,
                                     color: p.accent,
                                   ),
-                                ),
-                                const Spacer(),
-                                Text(
-                                  'اضغط أي فقرة تحت للانتقال',
-                                  style: GoogleFonts.cairo(fontSize: 10, color: p.inkMuted),
                                 ),
                               ],
                             ),
@@ -615,18 +608,42 @@ class _HymnDetailViewState extends State<HymnDetailView>
                   ),
                 ],
 
-                // 4. Lyrics View Mode Toggle Bar
+                // 4. Clean Script Filter & View Mode Bar (قبطي • معرّب • عربي)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                   child: Row(
                     children: [
-                      Text(
-                        'كلمات اللحن (${verses.length} فقرة)',
-                        style: GoogleFonts.cairo(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: p.inkMuted,
-                        ),
+                      _scriptPill(
+                        p: p,
+                        label: 'قبطي',
+                        active: _showCoptic,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          if (_showCoptic && !_showArabized && !_showArabic) return;
+                          setState(() => _showCoptic = !_showCoptic);
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                      _scriptPill(
+                        p: p,
+                        label: 'معرّب',
+                        active: _showArabized,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          if (_showArabized && !_showCoptic && !_showArabic) return;
+                          setState(() => _showArabized = !_showArabized);
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                      _scriptPill(
+                        p: p,
+                        label: 'عربي',
+                        active: _showArabic,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          if (_showArabic && !_showCoptic && !_showArabized) return;
+                          setState(() => _showArabic = !_showArabic);
+                        },
                       ),
                       const Spacer(),
                       InkWell(
@@ -638,12 +655,11 @@ class _HymnDetailViewState extends State<HymnDetailView>
                         borderRadius: BorderRadius.circular(10),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
+                              horizontal: 9, vertical: 4),
                           decoration: BoxDecoration(
-                            color: p.accentSoft,
+                            color: p.surfaceElevated,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                                color: p.accent.withValues(alpha: 0.3)),
+                            border: Border.all(color: p.border),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -655,15 +671,13 @@ class _HymnDetailViewState extends State<HymnDetailView>
                                 size: 14,
                                 color: p.accent,
                               ),
-                              const SizedBox(width: 5),
+                              const SizedBox(width: 4),
                               Text(
-                                _showThreeColumnCards
-                                    ? 'وضع التلقين المركز'
-                                    : 'البطاقات الثلاثية',
+                                _showThreeColumnCards ? 'قراءة مركّزة' : 'بطاقات',
                                 style: GoogleFonts.cairo(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: p.accent,
+                                  color: p.ink,
                                 ),
                               ),
                             ],
@@ -1056,62 +1070,87 @@ class _HymnDetailViewState extends State<HymnDetailView>
       itemCount: verses.length,
       itemBuilder: (context, idx) {
         final v = verses[idx];
-        final isCurrent = idx == activeIdx;
-        final mainText = v.arabic.isNotEmpty
+        final isCurrent = activeIdx >= 0 && idx == activeIdx;
+        final mainText = _showArabic && v.arabic.isNotEmpty
             ? v.arabic
-            : (v.arabized.isNotEmpty ? v.arabized : v.coptic);
-        final subText = v.arabized.isNotEmpty && v.arabized != mainText
+            : (_showArabized && v.arabized.isNotEmpty
+                ? v.arabized
+                : (_showCoptic && v.coptic.isNotEmpty
+                    ? v.coptic
+                    : (v.arabic.isNotEmpty ? v.arabic : v.arabized)));
+        final subText = _showArabized &&
+                v.arabized.isNotEmpty &&
+                v.arabized != mainText
             ? v.arabized
-            : v.coptic;
+            : (_showCoptic && v.coptic.isNotEmpty && v.coptic != mainText
+                ? v.coptic
+                : '');
 
-        return GestureDetector(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            if (audioProv.duration.inMilliseconds > 0 &&
-                verses.isNotEmpty &&
-                !_useYouTubeMode) {
-              final targetMs =
-                  ((idx / verses.length) * audioProv.duration.inMilliseconds)
-                      .round();
-              audioProv.seek(Duration(milliseconds: targetMs));
-            }
-          },
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: isCurrent ? p.accentSoft : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              children: [
+        return Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: isCurrent ? p.accentSoft : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            children: [
+              Text(
+                mainText,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.amiri(
+                  fontSize: (isCurrent ? 22 : 20) * fontScale,
+                  fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w600,
+                  height: 1.6,
+                  color: p.ink,
+                ),
+              ),
+              if (subText.isNotEmpty) ...[
+                const SizedBox(height: 4),
                 Text(
-                  mainText,
+                  subText,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.amiri(
-                    fontSize: (isCurrent ? 22 : 19) * fontScale,
-                    fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
-                    height: 1.55,
-                    color: isCurrent ? p.ink : p.inkMuted,
+                  style: GoogleFonts.cairo(
+                    fontSize: 13.5 * fontScale,
+                    color: p.accent,
+                    height: 1.5,
                   ),
                 ),
-                if (subText.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    subText,
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.cairo(
-                      fontSize: 13 * fontScale,
-                      color: isCurrent ? p.accent : p.inkSubtle,
-                      height: 1.45,
-                    ),
-                  ),
-                ],
               ],
-            ),
+            ],
           ),
         );
       },
+    );
+  }
+
+  Widget _scriptPill({
+    required AppPalette p,
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: active ? p.accentSoft : p.surfaceElevated,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: active ? p.accent.withValues(alpha: 0.65) : p.border,
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.cairo(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w700,
+            color: active ? p.accent : p.inkMuted,
+          ),
+        ),
+      ),
     );
   }
 
@@ -1130,71 +1169,65 @@ class _HymnDetailViewState extends State<HymnDetailView>
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final verse = _activeHymn.verses[index];
-        final isActive = isPlaying && activeIdx == index;
-        return GestureDetector(
-          onTap: () {
-            if (audioProv.duration.inMilliseconds > 0 &&
-                _activeHymn.verses.isNotEmpty &&
-                !_useYouTubeMode) {
-              final ms = ((index / _activeHymn.verses.length) *
-                      audioProv.duration.inMilliseconds)
-                  .round();
-              audioProv.seek(Duration(milliseconds: ms));
-            }
-          },
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: isActive ? p.accentSoft : p.surfaceElevated,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isActive ? p.accent : p.border,
-                width: isActive ? 1.3 : 1,
-              ),
+        final isActive = isPlaying && activeIdx >= 0 && activeIdx == index;
+        final hasCoptic = _showCoptic && verse.coptic.isNotEmpty;
+        final hasArabized = _showArabized && verse.arabized.isNotEmpty;
+        final hasArabic = _showArabic && verse.arabic.isNotEmpty;
+        // Always display at least one available script if user toggled off all populated ones on this verse
+        final fallbackArabic =
+            !hasCoptic && !hasArabized && !hasArabic && verse.arabic.isNotEmpty;
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isActive ? p.accentSoft : p.surfaceElevated,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isActive ? p.accent : p.border,
+              width: isActive ? 1.3 : 1,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (verse.coptic.isNotEmpty) ...[
-                  Text(
-                    verse.coptic,
-                    textAlign: TextAlign.center,
-                    textDirection: TextDirection.ltr,
-                    style: GoogleFonts.cairo(
-                      fontSize: 14.5 * fontScale,
-                      fontWeight: FontWeight.w700,
-                      color: p.accent,
-                      height: 1.45,
-                    ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasCoptic) ...[
+                Text(
+                  verse.coptic,
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.ltr,
+                  style: GoogleFonts.cairo(
+                    fontSize: 14.5 * fontScale,
+                    fontWeight: FontWeight.w700,
+                    color: p.accent,
+                    height: 1.5,
                   ),
-                  const SizedBox(height: 6),
-                ],
-                if (verse.arabized.isNotEmpty) ...[
-                  Text(
-                    verse.arabized,
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.cairo(
-                      fontSize: 13.5 * fontScale,
-                      fontWeight: FontWeight.w600,
-                      color: p.crimson,
-                      height: 1.45,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                ],
-                if (verse.arabic.isNotEmpty)
-                  Text(
-                    verse.arabic,
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.amiri(
-                      fontSize: 17.5 * fontScale,
-                      fontWeight: FontWeight.w600,
-                      color: p.ink,
-                      height: 1.55,
-                    ),
-                  ),
+                ),
+                if (hasArabized || hasArabic) const SizedBox(height: 6),
               ],
-            ),
+              if (hasArabized) ...[
+                Text(
+                  verse.arabized,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.cairo(
+                    fontSize: 13.5 * fontScale,
+                    fontWeight: FontWeight.w600,
+                    color: p.crimson,
+                    height: 1.5,
+                  ),
+                ),
+                if (hasArabic) const SizedBox(height: 6),
+              ],
+              if (hasArabic || fallbackArabic)
+                Text(
+                  verse.arabic,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.amiri(
+                    fontSize: 18 * fontScale,
+                    fontWeight: FontWeight.w600,
+                    color: p.ink,
+                    height: 1.6,
+                  ),
+                ),
+            ],
           ),
         );
       },

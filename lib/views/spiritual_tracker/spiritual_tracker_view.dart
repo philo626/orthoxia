@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,10 +7,14 @@ import '../../core/services/security_guard_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../models/spiritual_tracker_model.dart';
 import '../../providers/spiritual_tracker_provider.dart';
 import '../liturgical/agpeya_view.dart';
 import '../prayer_rope/coptic_prayer_rope_view.dart';
 
+/// Ultra-simple, customizable, zero-guilt Spiritual Note («نوتتي الروحية»).
+/// Adapts 100% to the user's OWN chosen daily rule («قانوني اليومي»):
+/// whether just 2 prayers (باكر + النوم) or a full monastic rhythm — 1 tap per item!
 class SpiritualTrackerView extends StatefulWidget {
   const SpiritualTrackerView({super.key});
 
@@ -20,26 +22,25 @@ class SpiritualTrackerView extends StatefulWidget {
   State<SpiritualTrackerView> createState() => _SpiritualTrackerViewState();
 }
 
-class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
-    with SingleTickerProviderStateMixin {
+class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
   static const List<String> _arabicWeekdays = [
-    'إثنين',
-    'ثلاثاء',
-    'أربعاء',
-    'خميس',
-    'جمعة',
-    'سبت',
-    'أحد',
+    'ن',
+    'ث',
+    'ر',
+    'خ',
+    'ج',
+    'س',
+    'ح',
   ];
 
-  static const List<({String id, String label})> _agpeyaHours = [
-    (id: 'prime', label: 'باكر'),
-    (id: 'terce', label: 'الثالثة'),
-    (id: 'sext', label: 'السادسة'),
-    (id: 'none', label: 'التاسعة'),
-    (id: 'vespers', label: 'الغروب'),
-    (id: 'compline', label: 'النوم'),
-    (id: 'midnight', label: 'نصف الليل'),
+  static const List<({String id, String label, String hint})> _allAgpeyaHours = [
+    (id: 'prime', label: 'باكر', hint: 'صلاة الصباح'),
+    (id: 'terce', label: 'الثالثة', hint: '٩ صباحاً'),
+    (id: 'sext', label: 'السادسة', hint: '١٢ ظهراً'),
+    (id: 'none', label: 'التاسعة', hint: '٣ عصراً'),
+    (id: 'vespers', label: 'الغروب', hint: 'المساء'),
+    (id: 'compline', label: 'النوم', hint: 'قبل النوم'),
+    (id: 'midnight', label: 'نصف الليل', hint: 'السهر الروحي'),
   ];
 
   static const List<String> _gratitudePrompts = [
@@ -49,26 +50,21 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
   ];
 
   final TextEditingController _reflectionCtrl = TextEditingController();
-  late final AnimationController _haloCtrl;
   Timer? _savedBannerTimer;
   int _encouragementOffset = 0;
   bool _reflectionInitialized = false;
   bool _noteJustSaved = false;
+  bool _showExtras = false;
 
   @override
   void initState() {
     super.initState();
     SecurityGuardService().setSecureScreen(true);
-    _haloCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 7),
-    )..repeat();
   }
 
   @override
   void dispose() {
     _savedBannerTimer?.cancel();
-    _haloCtrl.dispose();
     _reflectionCtrl.dispose();
     SecurityGuardService().setSecureScreen(false);
     super.dispose();
@@ -84,6 +80,224 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
     return raw.split(RegExp(r'\s+')).first;
   }
 
+  void _openCustomizeRuleSheet(
+    BuildContext context,
+    SpiritualTrackerProvider trackerProv,
+  ) {
+    final p = context.palette;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: p.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (ctx) => Consumer<SpiritualTrackerProvider>(
+        builder: (_, prov, __) {
+          final rule = prov.spiritualRule;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: p.border,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'ظبّط قانونك اليومي على قدّك ✝️',
+                      style: GoogleFonts.amiri(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: p.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'اختار بس الحاجات اللي ناوي تواظب عليها — ولو آخر يومك صلاة أو اتنين بس، دي بداية عظيمة جداً عند ربنا.',
+                      style: GoogleFonts.cairo(
+                        fontSize: 12,
+                        color: p.inkSecondary,
+                        height: 1.55,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'اختيارات سريعة جاهزة:',
+                      style: GoogleFonts.cairo(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: p.accent,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _presetPill(
+                          p: p,
+                          title: 'بداية هادية (باكر + النوم بس)',
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            prov.updateSpiritualRule(SpiritualRule.gentleStart);
+                          },
+                        ),
+                        _presetPill(
+                          p: p,
+                          title: 'متوازن (باكر + النوم + إنجيل)',
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            prov.updateSpiritualRule(SpiritualRule.balancedDaily);
+                          },
+                        ),
+                        _presetPill(
+                          p: p,
+                          title: 'أجبية أعمق (٥ صلوات + إنجيل)',
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            prov.updateSpiritualRule(SpiritualRule.deepAgpeya);
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'صلوات الأجبية اللي في قانونك:',
+                      style: GoogleFonts.cairo(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: p.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _allAgpeyaHours.map((h) {
+                        final selected = rule.agpeyaHourIds.contains(h.id);
+                        return FilterChip(
+                          selected: selected,
+                          showCheckmark: true,
+                          checkmarkColor: p.onAccent,
+                          selectedColor: p.accent,
+                          backgroundColor: p.surfaceElevated,
+                          side: BorderSide(color: selected ? p.accent : p.border),
+                          label: Text(
+                            h.label,
+                            style: GoogleFonts.cairo(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: selected ? p.onAccent : p.ink,
+                            ),
+                          ),
+                          onSelected: (_) {
+                            HapticFeedback.selectionClick();
+                            prov.toggleRuleAgpeyaHour(h.id);
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'عادات تانية تحب تتابعها:',
+                      style: GoogleFonts.cairo(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
+                        color: p.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    _ruleSwitchTile(
+                      p: p,
+                      label: 'قراءة الإنجيل اليومي',
+                      value: rule.trackBible,
+                      onChanged: (v) =>
+                          prov.updateSpiritualRule(rule.copyWith(trackBible: v)),
+                    ),
+                    _ruleSwitchTile(
+                      p: p,
+                      label: 'وقفة صلاة خاصة / خلوة قصيرة',
+                      value: rule.trackHeartPrayer,
+                      onChanged: (v) => prov.updateSpiritualRule(
+                          rule.copyWith(trackHeartPrayer: v)),
+                    ),
+                    _ruleSwitchTile(
+                      p: p,
+                      label: 'صلاة يسوع أو مطانيات',
+                      value: rule.trackMetanoias,
+                      onChanged: (v) => prov.updateSpiritualRule(
+                          rule.copyWith(trackMetanoias: v)),
+                    ),
+                    _ruleSwitchTile(
+                      p: p,
+                      label: 'الصوم والضبط',
+                      value: rule.trackFasting,
+                      onChanged: (v) =>
+                          prov.updateSpiritualRule(rule.copyWith(trackFasting: v)),
+                    ),
+                    _ruleSwitchTile(
+                      p: p,
+                      label: 'التناول المقدس',
+                      value: rule.trackCommunion,
+                      onChanged: (v) => prov.updateSpiritualRule(
+                          rule.copyWith(trackCommunion: v)),
+                    ),
+                    _ruleSwitchTile(
+                      p: p,
+                      label: 'عمل محبة اليوم',
+                      value: rule.trackCharity,
+                      onChanged: (v) =>
+                          prov.updateSpiritualRule(rule.copyWith(trackCharity: v)),
+                    ),
+                    const SizedBox(height: 14),
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 46),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text(
+                        'تم الحفظ ✓',
+                        style: GoogleFonts.cairo(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  bool _hasAnyActivity(SpiritualLog log) {
+    return log.agpeyaHoursCompleted > 0 ||
+        log.bibleChaptersRead > 0 ||
+        log.personalPrayerMinutes > 0 ||
+        log.tookCommunion ||
+        log.actsOfCharity ||
+        log.keptFasting ||
+        log.metanoiasCount > 0 ||
+        log.reflectionNote.trim().isNotEmpty;
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -92,13 +306,18 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
     return Consumer<SpiritualTrackerProvider>(
       builder: (context, trackerProv, _) {
         final today = trackerProv.todayLog;
+        final rule = trackerProv.spiritualRule;
         if (!_reflectionInitialized) {
           _reflectionCtrl.text = today.reflectionNote;
           _reflectionInitialized = true;
         }
+
         final weekLogs = trackerProv.last7DaysLogs;
         final streak = trackerProv.activeStreakDays;
+        final doneCount = trackerProv.todayRuleCompletedCount;
+        final totalCount = trackerProv.todayRuleTotalCount;
         final progress = trackerProv.todayProgressScore;
+        final ruleCompleted = progress >= 1.0;
         final dailyMsg = trackerProv.getDailyEncouragement(
           offset: _encouragementOffset,
         );
@@ -106,14 +325,13 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
             .where((l) => l.date != today.date)
             .toList();
 
-        double maxActivity = 6.0;
-        for (final l in weekLogs) {
-          final score = (l.bibleChaptersRead + l.agpeyaHoursCompleted).toDouble();
-          if (score > maxActivity) maxActivity = score + 1;
-        }
-        final hasAnyWeekData = weekLogs.any(
-          (l) => l.bibleChaptersRead > 0 || l.agpeyaHoursCompleted > 0,
-        );
+        // Active rule Agpeya hours vs extra optional Agpeya hours
+        final myHours = _allAgpeyaHours
+            .where((h) => rule.agpeyaHourIds.contains(h.id))
+            .toList();
+        final extraHours = _allAgpeyaHours
+            .where((h) => !rule.agpeyaHourIds.contains(h.id))
+            .toList();
 
         return Scaffold(
           backgroundColor: p.background,
@@ -129,32 +347,29 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
               ),
             ),
             actions: [
-              IconButton(
-                tooltip: 'صلي الأجبية',
-                icon: Icon(Icons.auto_stories_rounded, color: p.accent, size: 22),
-                onPressed: () => Navigator.push(
-                  context,
-                  luxeRoute(const AgpeyaView()),
+              TextButton.icon(
+                onPressed: () => _openCustomizeRuleSheet(context, trackerProv),
+                icon: Icon(Icons.tune_rounded, size: 17, color: p.accent),
+                label: Text(
+                  'قانوني',
+                  style: GoogleFonts.cairo(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: p.accent,
+                  ),
                 ),
               ),
-              IconButton(
-                tooltip: 'صلاة يسوع والمطانيات',
-                icon: Icon(Icons.self_improvement_rounded, color: p.accent, size: 22),
-                onPressed: () => Navigator.push(
-                  context,
-                  luxeRoute(const CopticPrayerRopeView()),
-                ),
-              ),
+              const SizedBox(width: 4),
             ],
           ),
           body: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 34),
+            padding: const EdgeInsets.fromLTRB(18, 6, 18, 36),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. Living Daily Personal Encouragement Card with Gentle Floating Christ Medallion
+                // 1. Calm Daily Encouragement & MY-RULE Progress Card
                 Container(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topRight,
@@ -163,56 +378,34 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
                           ? [const Color(0xFF281D13), const Color(0xFF19130D)]
                           : [const Color(0xFFFFFBF2), const Color(0xFFF6ECDA)],
                     ),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: p.goldBorder, width: 1.2),
-                    boxShadow: [
-                      BoxShadow(
-                        color: p.shadow.withValues(alpha: 0.16),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: ruleCompleted ? p.accent : p.goldBorder,
+                      width: ruleCompleted ? 1.5 : 1.1,
+                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Row(
                         children: [
-                          AnimatedBuilder(
-                            animation: _haloCtrl,
-                            builder: (_, child) {
-                              final dy = math.sin(_haloCtrl.value * 2 * math.pi) * 2.5;
-                              return Transform.translate(
-                                offset: Offset(0, dy),
-                                child: child,
-                              );
-                            },
-                            child: Container(
-                              width: 48,
-                              height: 48,
-                              padding: const EdgeInsets.all(2.2),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: const LinearGradient(
-                                  colors: [Color(0xFFF5D88E), Color(0xFFA97F2E)],
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: p.gold.withValues(alpha: 0.35),
-                                    blurRadius: 10,
-                                  ),
-                                ],
-                              ),
-                              child: ClipOval(
-                                child: Image.asset(
-                                  'assets/images/christ_good_shepherd.jpg',
-                                  fit: BoxFit.cover,
-                                  alignment: Alignment.topCenter,
-                                ),
+                          Container(
+                            width: 42,
+                            height: 42,
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: p.gold, width: 1.5),
+                            ),
+                            child: ClipOval(
+                              child: Image.asset(
+                                'assets/images/christ_good_shepherd.jpg',
+                                fit: BoxFit.cover,
+                                alignment: Alignment.topCenter,
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 11),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -222,7 +415,7 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
                                       ? 'رسالة تشجيع ليك النهاردة يا $firstName ✨'
                                       : 'رسالة تشجيع لقلبك النهاردة ✨',
                                   style: GoogleFonts.cairo(
-                                    fontSize: 12,
+                                    fontSize: 11.5,
                                     fontWeight: FontWeight.bold,
                                     color: p.accent,
                                   ),
@@ -230,7 +423,7 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
                                 Text(
                                   dailyMsg.title,
                                   style: GoogleFonts.amiri(
-                                    fontSize: 20,
+                                    fontSize: 19,
                                     fontWeight: FontWeight.bold,
                                     color: p.ink,
                                   ),
@@ -239,49 +432,119 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
                             ),
                           ),
                           IconButton(
-                            tooltip: 'رسالة تشجيع تانية',
+                            tooltip: 'رسالة تانية',
                             onPressed: () {
                               HapticFeedback.selectionClick();
                               setState(() => _encouragementOffset++);
                             },
-                            icon: Icon(Icons.refresh_rounded, color: p.accent, size: 21),
+                            icon: Icon(
+                              Icons.refresh_rounded,
+                              color: p.accent,
+                              size: 20,
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       Text(
                         dailyMsg.body,
                         style: GoogleFonts.cairo(
-                          fontSize: 13,
-                          color: p.ink,
-                          height: 1.65,
+                          fontSize: 12.5,
+                          color: p.inkSecondary,
+                          height: 1.6,
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                        decoration: BoxDecoration(
-                          color: p.surface.withValues(alpha: p.isDark ? 0.55 : 0.8),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: p.border),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              dailyMsg.verse,
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.amiri(
-                                fontSize: 16.5,
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Icon(
+                            ruleCompleted
+                                ? Icons.check_circle_rounded
+                                : Icons.local_fire_department_rounded,
+                            size: 16,
+                            color: ruleCompleted ? p.sage : p.gold,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              ruleCompleted
+                                  ? 'عاش! كمّلت قانونك اليومي بسلام ✝️'
+                                  : (streak > 0
+                                      ? 'مواظبتك: $streak ${streak == 1 ? "يوم" : "أيام"} • $doneCount من $totalCount النهاردة'
+                                      : 'ابدأ بخطوة واحدة بسيطة • $doneCount من $totalCount'),
+                              style: GoogleFonts.cairo(
+                                fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: p.ink,
-                                height: 1.5,
+                                color: ruleCompleted ? p.sage : p.ink,
                               ),
                             ),
-                            const SizedBox(height: 3),
+                          ),
+                          Text(
+                            '${(progress * 100).round()}٪',
+                            style: GoogleFonts.cairo(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: p.accent,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 7),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: progress,
+                          minHeight: 7,
+                          backgroundColor: p.border,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            ruleCompleted ? p.sage : p.accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+
+                // 2. MY SIMPLE DAILY RULE («قانوني النهاردة» — 1 tap per item!)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'قانوني النهاردة',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.amiri(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: p.ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => _openCustomizeRuleSheet(context, trackerProv),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.surfaceElevated,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: p.border),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.edit_rounded, size: 13, color: p.accent),
+                            const SizedBox(width: 4),
                             Text(
-                              dailyMsg.reference,
+                              'تعديل على قدّي',
                               style: GoogleFonts.cairo(
-                                fontSize: 11,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.bold,
                                 color: p.accent,
                               ),
@@ -289,255 +552,385 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
                           ],
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      // Peaceful Daily Rhythm Bar & Streak
-                      Row(
-                        children: [
-                          Icon(Icons.local_fire_department_rounded,
-                              size: 16, color: p.gold),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              streak > 0
-                                  ? 'أيام مواظبتك الهادئة: $streak ${streak == 1 ? "يوم" : "أيام"}'
-                                  : 'ابدأ أول خطوة بسيطة النهاردة بسلام',
-                              style: GoogleFonts.cairo(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.bold,
-                                color: p.inkSecondary,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+
+                // Big, effortless 1-tap cards for user's chosen Agpeya prayers
+                if (myHours.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: myHours.map((h) {
+                      final done = today.completedAgpeyaHourIds.contains(h.id);
+                      return _bigPrayerTile(
+                        p: p,
+                        label: h.label,
+                        hint: h.hint,
+                        done: done,
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          trackerProv.toggleAgpeyaHour(h.id);
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                // 1-Tap Bible Card (if enabled in rule)
+                if (rule.trackBible) ...[
+                  _simpleHabitCard(
+                    p: p,
+                    icon: Icons.menu_book_rounded,
+                    title: 'قراءة من الإنجيل',
+                    subtitle: today.bibleChaptersRead > 0
+                        ? 'قرأت ${today.bibleChaptersRead} ${today.bibleChaptersRead == 1 ? "أصحاح" : "أصحاحات"} النهاردة ✓'
+                        : 'اضغط ضغطة واحدة لما تقرأ حتى لو آيات بسيطة',
+                    done: today.bibleChaptersRead > 0,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      trackerProv.toggleBibleToday();
+                    },
+                    trailing: today.bibleChaptersRead > 0
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _miniStepBtn(
+                                p: p,
+                                icon: Icons.remove_rounded,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  trackerProv.decrementBibleChapters();
+                                },
                               ),
-                            ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 7),
+                                child: Text(
+                                  '${today.bibleChaptersRead}',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: p.ink,
+                                  ),
+                                ),
+                              ),
+                              _miniStepBtn(
+                                p: p,
+                                icon: Icons.add_rounded,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  trackerProv.incrementBibleChapters();
+                                },
+                              ),
+                            ],
+                          )
+                        : null,
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                // Other enabled rule items (1-tap!)
+                if (rule.trackHeartPrayer) ...[
+                  _simpleHabitCard(
+                    p: p,
+                    icon: Icons.self_improvement_rounded,
+                    title: 'وقفة صلاة خاصة / خلوة',
+                    subtitle: today.personalPrayerMinutes > 0
+                        ? 'وقفت قدام ربنا النهاردة ✓'
+                        : 'دقايق هادية من قلبك مع ربنا',
+                    done: today.personalPrayerMinutes > 0,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      trackerProv.toggleHeartPrayerToday();
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                if (rule.trackMetanoias) ...[
+                  _simpleHabitCard(
+                    p: p,
+                    icon: Icons.spa_rounded,
+                    title: 'صلاة يسوع / مطانيات',
+                    subtitle: today.metanoiasCount > 0
+                        ? 'تمت النهاردة ✓'
+                        : 'يا ربي يسوع المسيح ارحمني',
+                    done: today.metanoiasCount > 0,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      trackerProv.toggleMetanoiasToday();
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                if (rule.trackFasting) ...[
+                  _simpleHabitCard(
+                    p: p,
+                    icon: Icons.restaurant_outlined,
+                    title: 'الصوم والضبط',
+                    subtitle: today.keptFasting ? 'تم النهاردة ✓' : 'حسب طقس اليوم',
+                    done: today.keptFasting,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      trackerProv.toggleFasting();
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                if (rule.trackCommunion) ...[
+                  _simpleHabitCard(
+                    p: p,
+                    icon: Icons.church_rounded,
+                    title: 'التناول المقدس',
+                    subtitle: today.tookCommunion
+                        ? 'اتناولت النهاردة — بركة ونعمة ✓'
+                        : 'اضغط لو حضرت قداس وتناولت',
+                    done: today.tookCommunion,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      trackerProv.toggleCommunion();
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                if (rule.trackCharity) ...[
+                  _simpleHabitCard(
+                    p: p,
+                    icon: Icons.volunteer_activism_rounded,
+                    title: 'عمل محبة النهاردة',
+                    subtitle: today.actsOfCharity
+                        ? 'فرحت قلب حد النهاردة ✓'
+                        : 'كلمة طيبة أو مساعدة بسيطة',
+                    done: today.actsOfCharity,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      trackerProv.toggleCharity();
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
+                // Quick shortcuts row: Open Agpeya / Open Prayer Rope
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          luxeRoute(const AgpeyaView()),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: p.ink,
+                          side: BorderSide(color: p.border),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13),
                           ),
-                          Text(
-                            '${(progress * 100).round()}٪',
-                            style: GoogleFonts.cairo(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                              color: p.accent,
-                            ),
+                        ),
+                        icon: Icon(Icons.auto_stories_rounded,
+                            size: 16, color: p.accent),
+                        label: Text(
+                          'صلّي الأجبية',
+                          style: GoogleFonts.cairo(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: LinearProgressIndicator(
-                          value: progress,
-                          minHeight: 7,
-                          backgroundColor: p.border,
-                          valueColor: AlwaysStoppedAnimation<Color>(p.accent),
                         ),
                       ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          luxeRoute(const CopticPrayerRopeView()),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: p.ink,
+                          side: BorderSide(color: p.border),
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                        ),
+                        icon: Icon(Icons.spa_rounded, size: 16, color: p.accent),
+                        label: Text(
+                          'صلاة يسوع',
+                          style: GoogleFonts.cairo(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 14),
+
+                // 3. Quiet Collapsible «إضافات اختيارية» (ONLY if user wants to log extra things today)
+                Container(
+                  decoration: BoxDecoration(
+                    color: p.surfaceElevated,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: Column(
+                    children: [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _showExtras = !_showExtras);
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.add_circle_outline_rounded,
+                                size: 18,
+                                color: p.inkMuted,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'حاجات تانية عملتها النهاردة؟ (اختياري)',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.inkSecondary,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                _showExtras
+                                    ? Icons.expand_less_rounded
+                                    : Icons.expand_more_rounded,
+                                color: p.inkMuted,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (_showExtras) ...[
+                        Divider(height: 1, color: p.border),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (extraHours.isNotEmpty) ...[
+                                Text(
+                                  'صلوات أجبية إضافية:',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 11.5,
+                                    color: p.inkMuted,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 7,
+                                  runSpacing: 7,
+                                  children: extraHours.map((h) {
+                                    final done = today.completedAgpeyaHourIds
+                                        .contains(h.id);
+                                    return FilterChip(
+                                      selected: done,
+                                      showCheckmark: true,
+                                      checkmarkColor: p.onAccent,
+                                      selectedColor: p.accent,
+                                      backgroundColor: p.surfaceSubtle,
+                                      side: BorderSide(
+                                        color: done ? p.accent : p.border,
+                                      ),
+                                      label: Text(
+                                        h.label,
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: done ? p.onAccent : p.ink,
+                                        ),
+                                      ),
+                                      onSelected: (_) {
+                                        HapticFeedback.selectionClick();
+                                        trackerProv.toggleAgpeyaHour(h.id);
+                                      },
+                                    );
+                                  }).toList(),
+                                ),
+                                const SizedBox(height: 10),
+                              ],
+                              Wrap(
+                                spacing: 7,
+                                runSpacing: 7,
+                                children: [
+                                  if (!rule.trackBible)
+                                    _extraToggleChip(
+                                      p: p,
+                                      label: 'قرأت إنجيل',
+                                      done: today.bibleChaptersRead > 0,
+                                      onTap: trackerProv.toggleBibleToday,
+                                    ),
+                                  if (!rule.trackHeartPrayer)
+                                    _extraToggleChip(
+                                      p: p,
+                                      label: 'خلوة / صلاة خاصة',
+                                      done: today.personalPrayerMinutes > 0,
+                                      onTap: trackerProv.toggleHeartPrayerToday,
+                                    ),
+                                  if (!rule.trackMetanoias)
+                                    _extraToggleChip(
+                                      p: p,
+                                      label: 'صلاة يسوع / مطانيات',
+                                      done: today.metanoiasCount > 0,
+                                      onTap: trackerProv.toggleMetanoiasToday,
+                                    ),
+                                  if (!rule.trackCommunion)
+                                    _extraToggleChip(
+                                      p: p,
+                                      label: 'التناول المقدس',
+                                      done: today.tookCommunion,
+                                      onTap: trackerProv.toggleCommunion,
+                                    ),
+                                  if (!rule.trackFasting)
+                                    _extraToggleChip(
+                                      p: p,
+                                      label: 'الصوم',
+                                      done: today.keptFasting,
+                                      onTap: trackerProv.toggleFasting,
+                                    ),
+                                  if (!rule.trackCharity)
+                                    _extraToggleChip(
+                                      p: p,
+                                      label: 'عمل محبة',
+                                      done: today.actsOfCharity,
+                                      onTap: trackerProv.toggleCharity,
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
 
-                // 2. Interactive Agpeya Hours Checklist
-                Row(
-                  children: [
-                    Icon(Icons.access_time_filled_rounded, size: 17, color: p.crimson),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'صلوات الأجبية اليوم (${today.agpeyaHoursCompleted} / ٧)',
-                        style: GoogleFonts.cairo(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: p.ink,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.push(
-                        context,
-                        luxeRoute(const AgpeyaView()),
-                      ),
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      child: Text(
-                        'افتح الأجبية ←',
-                        style: GoogleFonts.cairo(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.bold,
-                          color: p.accent,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _agpeyaHours.map((h) {
-                    final done = today.completedAgpeyaHourIds.contains(h.id);
-                    return FilterChip(
-                      selected: done,
-                      showCheckmark: true,
-                      checkmarkColor: p.onAccent,
-                      selectedColor: p.accent,
-                      backgroundColor: p.surfaceElevated,
-                      side: BorderSide(color: done ? p.accent : p.border),
-                      label: Text(
-                        h.label,
-                        style: GoogleFonts.cairo(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: done ? p.onAccent : p.ink,
-                        ),
-                      ),
-                      onSelected: (_) {
-                        HapticFeedback.selectionClick();
-                        trackerProv.toggleAgpeyaHour(h.id);
-                      },
-                    );
-                  }).toList(),
-                ),
-
-                const SizedBox(height: 20),
-
-                // 3. Daily Spiritual Habits Counters (with both + and - undo controls!)
-                Text(
-                  'أعمال اليوم الروحية',
-                  style: GoogleFonts.cairo(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: p.accent,
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildCounterTile(
-                        p: p,
-                        title: 'أصحاحات الإنجيل',
-                        count: '${today.bibleChaptersRead}',
-                        unit: 'أصحاح',
-                        icon: Icons.menu_book_rounded,
-                        accentColor: p.accent,
-                        onIncrement: () {
-                          HapticFeedback.lightImpact();
-                          trackerProv.incrementBibleChapters();
-                        },
-                        onDecrement: today.bibleChaptersRead > 0
-                            ? () {
-                                HapticFeedback.selectionClick();
-                                trackerProv.decrementBibleChapters();
-                              }
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildCounterTile(
-                        p: p,
-                        title: 'الصلاة السرية',
-                        count: '${today.personalPrayerMinutes}',
-                        unit: 'دقيقة',
-                        icon: Icons.self_improvement_rounded,
-                        accentColor: p.crimson,
-                        onIncrement: () {
-                          HapticFeedback.lightImpact();
-                          trackerProv.addPersonalPrayerMinutes(5);
-                        },
-                        onDecrement: today.personalPrayerMinutes >= 5
-                            ? () {
-                                HapticFeedback.selectionClick();
-                                trackerProv.addPersonalPrayerMinutes(-5);
-                              }
-                            : null,
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 12),
-
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildCounterTile(
-                        p: p,
-                        title: 'صلاة يسوع / مطانيات',
-                        count: '${today.metanoiasCount}',
-                        unit: 'مرة',
-                        icon: Icons.grain_rounded,
-                        accentColor: p.gold,
-                        onIncrement: () {
-                          HapticFeedback.lightImpact();
-                          trackerProv.addMetanoias(5);
-                        },
-                        onDecrement: today.metanoiasCount >= 5
-                            ? () {
-                                HapticFeedback.selectionClick();
-                                trackerProv.addMetanoias(-5);
-                              }
-                            : null,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: p.surfaceElevated,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: p.border),
-                        ),
-                        child: Column(
-                          children: [
-                            _checkRow(
-                              p: p,
-                              label: 'التناول المقدس',
-                              checked: today.tookCommunion,
-                              color: p.accent,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                trackerProv.toggleCommunion();
-                              },
-                            ),
-                            Divider(color: p.border, height: 12),
-                            _checkRow(
-                              p: p,
-                              label: 'أعمال المحبة',
-                              checked: today.actsOfCharity,
-                              color: p.success,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                trackerProv.toggleCharity();
-                              },
-                            ),
-                            Divider(color: p.border, height: 12),
-                            _checkRow(
-                              p: p,
-                              label: 'الصوم / الضبط',
-                              checked: today.keptFasting,
-                              color: p.crimson,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                trackerProv.toggleFasting();
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 22),
-
-                // 4. Encrypted Daily Reflection & Gratitude Journal («كلمة لربنا / شكر النهاردة 🔒»)
+                // 4. Encrypted Daily Reflection & Gratitude Note
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(15),
                   decoration: BoxDecoration(
                     color: p.surfaceElevated,
                     borderRadius: BorderRadius.circular(18),
@@ -548,11 +941,11 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.edit_note_rounded, color: p.accent, size: 22),
+                          Icon(Icons.edit_note_rounded, color: p.accent, size: 21),
                           const SizedBox(width: 7),
                           Expanded(
                             child: Text(
-                              'كلمة لربنا وشكر النهاردة',
+                              'كلمة لربنا النهاردة',
                               style: GoogleFonts.cairo(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
@@ -587,11 +980,6 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'اكتب شكر النهاردة أو تأمل بسيط أو طلبة قلبك — محفوظة بتشفير AES-256 على موبايلك فقط.',
-                        style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkMuted),
-                      ),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 6,
@@ -601,6 +989,7 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
                               (prompt) => ActionChip(
                                 backgroundColor: p.surfaceSubtle,
                                 side: BorderSide(color: p.border),
+                                visualDensity: VisualDensity.compact,
                                 label: Text(
                                   prompt,
                                   style: GoogleFonts.cairo(
@@ -621,7 +1010,7 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
                             )
                             .toList(),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       TextField(
                         controller: _reflectionCtrl,
                         maxLines: 3,
@@ -631,7 +1020,7 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
                           height: 1.55,
                         ),
                         decoration: InputDecoration(
-                          hintText: 'اكتب كلمتك لربنا هنا...',
+                          hintText: 'شكر بسيط أو طلبة أو تأمل النهاردة...',
                           hintStyle: GoogleFonts.cairo(
                             fontSize: 12.5,
                             color: p.inkMuted,
@@ -671,11 +1060,14 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
                               );
                               setState(() => _noteJustSaved = true);
                               _savedBannerTimer?.cancel();
-                              _savedBannerTimer = Timer(const Duration(seconds: 3), () {
-                                if (mounted) {
-                                  setState(() => _noteJustSaved = false);
-                                }
-                              });
+                              _savedBannerTimer = Timer(
+                                const Duration(seconds: 3),
+                                () {
+                                  if (mounted) {
+                                    setState(() => _noteJustSaved = false);
+                                  }
+                                },
+                              );
                             },
                             style: ElevatedButton.styleFrom(
                               minimumSize: const Size(0, 40),
@@ -703,7 +1095,7 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
                 ),
 
                 if (pastNotes.isNotEmpty) ...[
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
                   Text(
                     'ذكرياتي الروحية السابقة',
                     style: GoogleFonts.cairo(
@@ -748,113 +1140,100 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
                       ),
                 ],
 
-                const SizedBox(height: 22),
+                const SizedBox(height: 18),
 
-                // 5. REAL Weekly Growth Chart (100% bound to user's actual logs)
-                Text(
-                  'سجل آخر ٧ أيام الفعلي',
-                  style: GoogleFonts.cairo(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: p.accent,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  hasAnyWeekData
-                      ? 'مجموع الأصحاحات وصلوات الأجبية المسجلة يومياً'
-                      : 'ابدأ بتسجيل أول أصحاح أو صلاة أجبية اليوم ليظهر تقدمك الحقيقي هنا',
-                  style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkMuted),
-                ),
-                const SizedBox(height: 12),
-
+                // 5. Calm 7-Day Spiritual Rhythm Strip (peaceful dots instead of stressful charts)
                 Container(
-                  height: 195,
-                  padding: const EdgeInsets.fromLTRB(14, 20, 14, 10),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: p.surfaceElevated,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: p.border),
                   ),
-                  child: BarChart(
-                    BarChartData(
-                      alignment: BarChartAlignment.spaceAround,
-                      maxY: maxActivity,
-                      barTouchData: BarTouchData(enabled: false),
-                      titlesData: FlTitlesData(
-                        show: true,
-                        bottomTitles: AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            getTitlesWidget: (val, meta) {
-                              final idx = val.toInt();
-                              if (idx < 0 || idx >= weekLogs.length) {
-                                return const SizedBox.shrink();
-                              }
-                              final parsed =
-                                  DateTime.tryParse(weekLogs[idx].date) ??
-                                      DateTime.now();
-                              final label = idx == 6
-                                  ? 'اليوم'
-                                  : _arabicWeekdays[parsed.weekday - 1];
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  label,
-                                  style: GoogleFonts.cairo(
-                                    color: idx == 6 ? p.accent : p.inkMuted,
-                                    fontWeight: idx == 6
-                                        ? FontWeight.w700
-                                        : FontWeight.w500,
-                                    fontSize: 10,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        leftTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false)),
-                        topTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false)),
-                        rightTitles: const AxisTitles(
-                            sideTitles: SideTitles(showTitles: false)),
-                      ),
-                      gridData: FlGridData(
-                        show: true,
-                        drawVerticalLine: false,
-                        horizontalInterval: 2,
-                        getDrawingHorizontalLine: (_) =>
-                            FlLine(color: p.border, strokeWidth: 0.7),
-                      ),
-                      borderData: FlBorderData(show: false),
-                      barGroups: List.generate(weekLogs.length, (i) {
-                        final log = weekLogs[i];
-                        final realVal =
-                            (log.bibleChaptersRead + log.agpeyaHoursCompleted)
-                                .toDouble();
-                        return BarChartGroupData(
-                          x: i,
-                          barRods: [
-                            BarChartRodData(
-                              toY: realVal,
-                              color: i == 6
-                                  ? p.accent
-                                  : p.accent.withValues(alpha: 0.45),
-                              width: 16,
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(6),
-                              ),
-                              backDrawRodData: BackgroundBarChartRodData(
-                                show: true,
-                                toY: maxActivity,
-                                color: p.surfaceMuted,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.calendar_today_rounded,
+                              size: 15, color: p.accent),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'أسبوعك مع ربنا',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.cairo(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: p.ink,
                               ),
                             ),
-                          ],
-                        );
-                      }),
-                    ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: List.generate(weekLogs.length, (i) {
+                          final log = weekLogs[i];
+                          final active = _hasAnyActivity(log);
+                          final isToday = i == weekLogs.length - 1;
+                          final parsed =
+                              DateTime.tryParse(log.date) ?? DateTime.now();
+                          final dayLabel = isToday
+                              ? 'اليوم'
+                              : _arabicWeekdays[parsed.weekday - 1];
+                          return Column(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: active
+                                      ? p.accent
+                                      : (isToday
+                                          ? p.goldSoft
+                                          : p.surfaceSubtle),
+                                  border: Border.all(
+                                    color: active || isToday
+                                        ? p.accent
+                                        : p.border,
+                                    width: isToday ? 1.5 : 1,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: active
+                                    ? Icon(
+                                        Icons.check_rounded,
+                                        size: 18,
+                                        color: p.onAccent,
+                                      )
+                                    : Text(
+                                        isToday ? '•' : '',
+                                        style: GoogleFonts.cairo(
+                                          color: p.accent,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                dayLabel,
+                                style: GoogleFonts.cairo(
+                                  fontSize: 10.5,
+                                  fontWeight: isToday
+                                      ? FontWeight.bold
+                                      : FontWeight.w600,
+                                  color: isToday ? p.accent : p.inkMuted,
+                                ),
+                              ),
+                            ],
+                          );
+                        }),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -865,38 +1244,59 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
     );
   }
 
-  Widget _checkRow({
+  Widget _bigPrayerTile({
     required AppPalette p,
     required String label,
-    required bool checked,
-    required Color color,
+    required String hint,
+    required bool done,
     required VoidCallback onTap,
   }) {
     return InkWell(
+      borderRadius: BorderRadius.circular(16),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        constraints: const BoxConstraints(minWidth: 146),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          color: done ? p.accentSoft : p.surfaceElevated,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: done ? p.accent : p.border,
+            width: done ? 1.5 : 1,
+          ),
+        ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              checked
+              done
                   ? Icons.check_circle_rounded
                   : Icons.radio_button_unchecked_rounded,
-              color: checked ? color : p.inkSubtle,
-              size: 19,
+              color: done ? p.accent : p.inkMuted,
+              size: 22,
             ),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.cairo(
-                  fontSize: 11.8,
-                  fontWeight: FontWeight.w700,
-                  color: p.ink,
+            const SizedBox(width: 9),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: GoogleFonts.cairo(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.bold,
+                    color: p.ink,
+                  ),
                 ),
-              ),
+                Text(
+                  done ? 'تمت ✓' : hint,
+                  style: GoogleFonts.cairo(
+                    fontSize: 10.5,
+                    color: done ? p.accent : p.inkMuted,
+                    fontWeight: done ? FontWeight.bold : FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -904,66 +1304,171 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView>
     );
   }
 
-  Widget _buildCounterTile({
+  Widget _simpleHabitCard({
+    required AppPalette p,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool done,
+    required VoidCallback onTap,
+    Widget? trailing,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: done ? p.accentSoft : p.surfaceElevated,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: done ? p.accent : p.border,
+            width: done ? 1.4 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              done
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              color: done ? p.accent : p.inkMuted,
+              size: 23,
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(icon, size: 15, color: p.accent),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          title,
+                          style: GoogleFonts.cairo(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.bold,
+                            color: p.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.cairo(
+                      fontSize: 11.2,
+                      color: done ? p.accent : p.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: 8),
+              trailing,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _miniStepBtn({
+    required AppPalette p,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: onTap,
+      child: Container(
+        width: 26,
+        height: 26,
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: p.border),
+        ),
+        child: Icon(icon, size: 16, color: p.accent),
+      ),
+    );
+  }
+
+  Widget _extraToggleChip({
+    required AppPalette p,
+    required String label,
+    required bool done,
+    required VoidCallback onTap,
+  }) {
+    return FilterChip(
+      selected: done,
+      showCheckmark: true,
+      checkmarkColor: p.onAccent,
+      selectedColor: p.accent,
+      backgroundColor: p.surfaceSubtle,
+      side: BorderSide(color: done ? p.accent : p.border),
+      label: Text(
+        label,
+        style: GoogleFonts.cairo(
+          fontSize: 11.5,
+          fontWeight: FontWeight.bold,
+          color: done ? p.onAccent : p.ink,
+        ),
+      ),
+      onSelected: (_) {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+    );
+  }
+
+  Widget _presetPill({
     required AppPalette p,
     required String title,
-    required String count,
-    required String unit,
-    required IconData icon,
-    required Color accentColor,
-    required VoidCallback onIncrement,
-    VoidCallback? onDecrement,
+    required VoidCallback onTap,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: p.surfaceElevated,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: p.border),
+    return ActionChip(
+      backgroundColor: p.goldSoft,
+      side: BorderSide(color: p.goldBorder),
+      label: Text(
+        title,
+        style: GoogleFonts.cairo(
+          fontSize: 11.5,
+          fontWeight: FontWeight.bold,
+          color: p.ink,
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: accentColor, size: 21),
-              const Spacer(),
-              if (onDecrement != null)
-                IconButton(
-                  icon: const Icon(Icons.remove_circle_outline_rounded, size: 22),
-                  color: p.inkMuted,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  onPressed: onDecrement,
-                ),
-              const SizedBox(width: 6),
-              IconButton(
-                icon: const Icon(Icons.add_circle_rounded, size: 25),
-                color: accentColor,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-                onPressed: onIncrement,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.cairo(fontSize: 11.8, color: p.inkMuted),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '$count $unit',
-            style: GoogleFonts.cairo(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: p.ink,
-            ),
-          ),
-        ],
+      onPressed: onTap,
+    );
+  }
+
+  Widget _ruleSwitchTile({
+    required AppPalette p,
+    required String label,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return SwitchListTile.adaptive(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      activeThumbColor: p.accent,
+      title: Text(
+        label,
+        style: GoogleFonts.cairo(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: p.ink,
+        ),
       ),
+      value: value,
+      onChanged: (v) {
+        HapticFeedback.selectionClick();
+        onChanged(v);
+      },
     );
   }
 }

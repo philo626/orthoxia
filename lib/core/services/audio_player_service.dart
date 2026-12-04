@@ -240,10 +240,12 @@ class AudioPlayerService {
           try {
             final resp = await http.get(
               Uri.parse(source),
-              headers: const {
+              headers: {
                 'User-Agent':
                     'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
                 'Accept': 'audio/mpeg, audio/wav, audio/*;q=0.9, */*;q=0.5',
+                if (source.contains('stgeorgesaman.com'))
+                  'Referer': 'https://stgeorgesaman.com/',
               },
             ).timeout(const Duration(seconds: 15));
             if (resp.statusCode == 200 &&

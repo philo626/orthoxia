@@ -19,15 +19,103 @@ class DailyEncouragementMessage {
   });
 }
 
+/// Customizable, zero-guilt personal daily spiritual rule («قانوني اليومي»).
+/// Defaults to just «باكر + النوم + قراءة الإنجيل» so any user can succeed peacefully,
+/// or customize down to just 1–2 prayers («بداية هادية») or expand to all 7 hours!
+class SpiritualRule {
+  final List<String> agpeyaHourIds;
+  final bool trackBible;
+  final bool trackHeartPrayer;
+  final bool trackFasting;
+  final bool trackCommunion;
+  final bool trackCharity;
+  final bool trackMetanoias;
+
+  const SpiritualRule({
+    this.agpeyaHourIds = const ['prime', 'compline'],
+    this.trackBible = true,
+    this.trackHeartPrayer = false,
+    this.trackFasting = false,
+    this.trackCommunion = false,
+    this.trackCharity = false,
+    this.trackMetanoias = false,
+  });
+
+  static const SpiritualRule gentleStart = SpiritualRule(
+    agpeyaHourIds: ['prime', 'compline'],
+    trackBible: false,
+  );
+
+  static const SpiritualRule balancedDaily = SpiritualRule(
+    agpeyaHourIds: ['prime', 'compline'],
+    trackBible: true,
+  );
+
+  static const SpiritualRule deepAgpeya = SpiritualRule(
+    agpeyaHourIds: ['prime', 'terce', 'sext', 'vespers', 'compline'],
+    trackBible: true,
+    trackHeartPrayer: true,
+  );
+
+  SpiritualRule copyWith({
+    List<String>? agpeyaHourIds,
+    bool? trackBible,
+    bool? trackHeartPrayer,
+    bool? trackFasting,
+    bool? trackCommunion,
+    bool? trackCharity,
+    bool? trackMetanoias,
+  }) {
+    return SpiritualRule(
+      agpeyaHourIds: agpeyaHourIds ?? this.agpeyaHourIds,
+      trackBible: trackBible ?? this.trackBible,
+      trackHeartPrayer: trackHeartPrayer ?? this.trackHeartPrayer,
+      trackFasting: trackFasting ?? this.trackFasting,
+      trackCommunion: trackCommunion ?? this.trackCommunion,
+      trackCharity: trackCharity ?? this.trackCharity,
+      trackMetanoias: trackMetanoias ?? this.trackMetanoias,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'agpeyaHourIds': agpeyaHourIds,
+        'trackBible': trackBible,
+        'trackHeartPrayer': trackHeartPrayer,
+        'trackFasting': trackFasting,
+        'trackCommunion': trackCommunion,
+        'trackCharity': trackCharity,
+        'trackMetanoias': trackMetanoias,
+      };
+
+  factory SpiritualRule.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const SpiritualRule();
+    final rawHours = (json['agpeyaHourIds'] as List?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        const ['prime', 'compline'];
+    return SpiritualRule(
+      agpeyaHourIds: rawHours,
+      trackBible: json['trackBible'] as bool? ?? true,
+      trackHeartPrayer: json['trackHeartPrayer'] as bool? ?? false,
+      trackFasting: json['trackFasting'] as bool? ?? false,
+      trackCommunion: json['trackCommunion'] as bool? ?? false,
+      trackCharity: json['trackCharity'] as bool? ?? false,
+      trackMetanoias: json['trackMetanoias'] as bool? ?? false,
+    );
+  }
+}
+
 class SpiritualTrackerProvider with ChangeNotifier {
   final StorageService _storage = StorageService();
 
   List<SpiritualLog> _logs = [];
   List<ConscienceQuestion> _conscienceQuestions = [];
+  SpiritualRule _rule = const SpiritualRule();
   bool _isConscienceLocked = false;
 
   List<SpiritualLog> get logs => _logs;
   List<ConscienceQuestion> get conscienceQuestions => _conscienceQuestions;
+  SpiritualRule get spiritualRule => _rule;
   bool get isConscienceLocked => _isConscienceLocked;
 
   SpiritualTrackerProvider() {
@@ -37,8 +125,71 @@ class SpiritualTrackerProvider with ChangeNotifier {
   void _loadData() {
     _logs = _storage.getSpiritualLogs();
     _conscienceQuestions = _storage.getConscienceQuestions();
+    _rule = SpiritualRule.fromJson(_storage.getSpiritualRuleJson());
     _syncWidget();
     notifyListeners();
+  }
+
+  Future<void> updateSpiritualRule(SpiritualRule next) async {
+    _rule = next;
+    await _storage.saveSpiritualRuleJson(_rule.toJson());
+    notifyListeners();
+  }
+
+  Future<void> toggleRuleAgpeyaHour(String hourId) async {
+    final current = List<String>.from(_rule.agpeyaHourIds);
+    if (current.contains(hourId)) {
+      current.remove(hourId);
+    } else {
+      current.add(hourId);
+    }
+    await updateSpiritualRule(_rule.copyWith(agpeyaHourIds: current));
+  }
+
+  /// Counts how many items in the user's OWN chosen daily rule are active.
+  int get todayRuleTotalCount {
+    int total = _rule.agpeyaHourIds.length;
+    if (_rule.trackBible) total++;
+    if (_rule.trackHeartPrayer) total++;
+    if (_rule.trackFasting) total++;
+    if (_rule.trackCommunion) total++;
+    if (_rule.trackCharity) total++;
+    if (_rule.trackMetanoias) total++;
+    return total == 0 ? 1 : total;
+  }
+
+  /// Counts how many items in the user's OWN chosen daily rule are completed today.
+  int get todayRuleCompletedCount {
+    final t = todayLog;
+    int done = 0;
+    for (final id in _rule.agpeyaHourIds) {
+      if (t.completedAgpeyaHourIds.contains(id)) done++;
+    }
+    if (_rule.trackBible && t.bibleChaptersRead > 0) done++;
+    if (_rule.trackHeartPrayer && t.personalPrayerMinutes > 0) done++;
+    if (_rule.trackFasting && t.keptFasting) done++;
+    if (_rule.trackCommunion && t.tookCommunion) done++;
+    if (_rule.trackCharity && t.actsOfCharity) done++;
+    if (_rule.trackMetanoias && t.metanoiasCount > 0) done++;
+    // If user cleared every rule item, any spiritual step today counts as 1/1!
+    if (_rule.agpeyaHourIds.isEmpty &&
+        !_rule.trackBible &&
+        !_rule.trackHeartPrayer &&
+        !_rule.trackFasting &&
+        !_rule.trackCommunion &&
+        !_rule.trackCharity &&
+        !_rule.trackMetanoias) {
+      final anyDone = t.agpeyaHoursCompleted > 0 ||
+          t.bibleChaptersRead > 0 ||
+          t.personalPrayerMinutes > 0 ||
+          t.tookCommunion ||
+          t.actsOfCharity ||
+          t.keptFasting ||
+          t.metanoiasCount > 0 ||
+          t.reflectionNote.trim().isNotEmpty;
+      return anyDone ? 1 : 0;
+    }
+    return done;
   }
 
   void _syncWidget() {
@@ -117,20 +268,36 @@ class SpiritualTrackerProvider with ChangeNotifier {
     return streak;
   }
 
-  /// Gentle 0.0..1.0 daily spiritual rhythm indicator (non-judgmental).
+  /// Gentle 0.0..1.0 daily spiritual rhythm indicator based strictly on the user's OWN chosen rule!
+  /// So if the user only chose «باكر + النوم», completing those 2 reaches 100% with zero guilt!
   double get todayProgressScore {
-    final t = todayLog;
-    double score = 0;
-    if (t.bibleChaptersRead > 0) score += 0.25;
-    if (t.agpeyaHoursCompleted > 0) {
-      score += (t.agpeyaHoursCompleted.clamp(0, 3) / 3.0) * 0.30;
-    }
-    if (t.personalPrayerMinutes > 0) score += 0.20;
-    if (t.reflectionNote.trim().isNotEmpty) score += 0.15;
-    if (t.tookCommunion || t.actsOfCharity || t.keptFasting || t.metanoiasCount > 0) {
-      score += 0.10;
-    }
-    return score.clamp(0.0, 1.0);
+    final total = todayRuleTotalCount;
+    final done = todayRuleCompletedCount;
+    return (done / total).clamp(0.0, 1.0);
+  }
+
+  /// 1-tap toggle for daily Bible reading (0 <-> 1 chapter; user can still tap + for more).
+  void toggleBibleToday() {
+    todayLog.bibleChaptersRead = todayLog.bibleChaptersRead > 0 ? 0 : 1;
+    _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
+    notifyListeners();
+  }
+
+  /// 1-tap toggle for quiet personal prayer (0 <-> 5 mins).
+  void toggleHeartPrayerToday() {
+    todayLog.personalPrayerMinutes = todayLog.personalPrayerMinutes > 0 ? 0 : 5;
+    _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
+    notifyListeners();
+  }
+
+  /// 1-tap toggle for Jesus Prayer / Metanoias (0 <-> 10).
+  void toggleMetanoiasToday() {
+    todayLog.metanoiasCount = todayLog.metanoiasCount > 0 ? 0 : 10;
+    _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
+    notifyListeners();
   }
 
   void incrementBibleChapters() {

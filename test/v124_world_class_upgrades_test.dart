@@ -14,17 +14,21 @@ import 'package:orthodox_app/views/spiritual_tracker/spiritual_tracker_view.dart
 void main() {
   group('v1.2.4 Upgrades — Logo Notifications, 65 Varied Verses, Personalized Prayer Alarms, Email OTP & Animated Christ Walkthrough', () {
     test('Notification icon drawable exists, 65 unique Bible verses vary per user & per day, and custom prayer times persist', () async {
-      // 1. Android monochrome notification status icon & manifest metadata exist
+      // 1. Android monochrome notification status icon, full-color PNG largeIcon & manifest metadata exist
       final iconFile = File('android/app/src/main/res/drawable/ic_stat_orthodoxia.xml');
       expect(iconFile.existsSync(), isTrue);
       expect(iconFile.readAsStringSync(), contains('<vector'));
+
+      final largeLogoFile = File('android/app/src/main/res/drawable-nodpi/notif_app_logo.png');
+      expect(largeLogoFile.existsSync(), isTrue);
+      expect(largeLogoFile.lengthSync(), greaterThan(5000));
 
       final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
       expect(manifest, contains('com.google.firebase.messaging.default_notification_icon'));
       expect(manifest, contains('@drawable/ic_stat_orthodoxia'));
 
-      // 2. 65 distinct verses with unique encouragements, varying per user salt AND per day
-      expect(NotificationService.dailyVerses.length, greaterThanOrEqualTo(65));
+      // 2. 100 distinct verses with unique encouragements, varying per user salt AND per day
+      expect(NotificationService.dailyVerses.length, greaterThanOrEqualTo(100));
       for (final v in NotificationService.dailyVerses) {
         expect(v.text.trim(), isNotEmpty);
         expect(v.reference.trim(), isNotEmpty);

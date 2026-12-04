@@ -33,6 +33,7 @@ class NotificationService {
 
   static const int _dailyVerseBaseId = 1100; // 1100..1129 (30 distinct rolling days)
   static const int _patronSaintBaseId = 3100; // 3100..3113 (14 distinct rolling days)
+  static const int _copticBriefingBaseId = 6100; // 6100..6113 (14 rolling days of Coptic Synaxarium & Fasting)
   static const int _familyPrayerNotificationId = 2001;
   static const int _copticBirthdayNotificationId = 5001;
   static const int _patronFeastNotificationId = 5002;
@@ -40,8 +41,10 @@ class NotificationService {
 
   static const Color _kNotifGold = Color(0xFFC99B3B);
   static const String _kSmallIcon = '@drawable/ic_stat_orthodoxia';
+  // Real raster 256x256 PNG inside res/drawable-nodpi/ so Android BitmapFactory
+  // ALWAYS renders the full-color Orthodoxia logo (unlike AdaptiveIcon @mipmap/ic_launcher XML!).
   static const DrawableResourceAndroidBitmap _kLargeAppLogo =
-      DrawableResourceAndroidBitmap('@mipmap/ic_launcher');
+      DrawableResourceAndroidBitmap('notif_app_logo');
 
   /// Optional callback fired when user taps an Agpeya prayer notification (`hourId` = prime/terce/...).
   static void Function(String hourId)? onPrayerNotificationTapped;
@@ -451,6 +454,181 @@ class NotificationService {
       reference: 'ميخا ٧: ٨',
       encouragement: 'لو وقعت أو قصّرت في قانونك، قوم تاني بهدوء — التوبة دايماً بابها مفتوح.',
     ),
+    DailyBibleVerse(
+      text: '«أَمَّا أَنَا فَلْيَغِيثَنِي الرَّبُّ، لأَنِّي مِسْكِينٌ وَفَقِيرٌ. الرَّبُّ يَهْتَمُّ بِي»',
+      reference: 'مزمور ٤٠: ١٧',
+      encouragement: 'أكبر راحة في الدنيا إنك تتأكد إن ربنا بنفسه مهتم بتفاصيلك النهاردة.',
+    ),
+    DailyBibleVerse(
+      text: '«قَرِيبٌ هُوَ الرَّبُّ لِكُلِّ الَّذِينَ يَدْعُونَهُ، الَّذِينَ يَدْعُونَهُ بِالْحَقِّ»',
+      reference: 'مزمور ١٤٥: ١٨',
+      encouragement: 'نداء واحد صادق من قلبك بيوصل للسما في لحظة.',
+    ),
+    DailyBibleVerse(
+      text: '«إِلَيْكَ يَا رَبُّ أَرْفَعُ نَفْسِي. يَا إِلهِي عَلَيْكَ تَوَكَّلْتُ فَلاَ تَدَعْنِي أَخْزَى»',
+      reference: 'مزمور ٢٥: ١-٢',
+      encouragement: 'عمر اللي يتكل على ربنا ما يندم ولا يخزى أبداً.',
+    ),
+    DailyBibleVerse(
+      text: '«لاَ تَخَفْ، آمِنْ فَقَطْ»',
+      reference: 'مرقس ٥: ٣٦',
+      encouragement: 'كلمتين بس من فم المسيح يطفوا أي خوف جواك النهاردة.',
+    ),
+    DailyBibleVerse(
+      text: '«فِي الْعَالَمِ سَيَكُونُ لَكُمْ ضِيقٌ، وَلكِنْ ثِقُوا: أَنَا قَدْ غَلَبْتُ الْعَالَمَ»',
+      reference: 'يوحنا ١٦: ٣٣',
+      encouragement: 'ثق إن اللي ماسك إيدك غلب العالم وكل ضيقاته بالفعل.',
+    ),
+    DailyBibleVerse(
+      text: '«أُحِبُّكَ يَا رَبُّ يَا قُوَّتِي. الرَّبُّ صَخْرَتِي وَحِصْنِي وَمُنْقِذِي»',
+      reference: 'مزمور ١٨: ١-٢',
+      encouragement: 'لما تتسند على الصخرة الحقيقية، مفيش ريح تهزّك.',
+    ),
+    DailyBibleVerse(
+      text: '«أُبَارِكُ الرَّبَّ فِي كُلِّ حِينٍ. دَائِماً تَسْبِيحُهُ فِي فَمِي»',
+      reference: 'مزمور ٣٤: ١',
+      encouragement: 'الشكر في وسط اليوم بيحوّل التعب لفرح وسلام داخلي.',
+    ),
+    DailyBibleVerse(
+      text: '«لأَنَّ عِنْدَكَ يَنْبُوعَ الْحَيَاةِ. بِنُورِكَ نَرَى نُوراً»',
+      reference: 'مزمور ٣٦: ٩',
+      encouragement: 'لو الطريق مش واضح قدامك، اطلب نور ربنا وهتشوف الخطوة الجاية بوضوح.',
+    ),
+    DailyBibleVerse(
+      text: '«يَعْطِي الْمُعْيِيَ قُدْرَةً، وَلِعَدِيمِ الْقُوَّةِ يُكَثِّرُ شِدَّةً»',
+      reference: 'إشعياء ٤٠: ٢٩',
+      encouragement: 'لو حاسس إنك تعبان ومش قادر تكمل، ربنا بيديك قوة جديدة مخصوص النهاردة.',
+    ),
+    DailyBibleVerse(
+      text: '«يَسُوعُ الْمَسِيحُ هُوَ هُوَ أَمْساً وَالْيَوْمَ وَإِلَى الأَبَدِ»',
+      reference: 'عبرانيين ١٣: ٨',
+      encouragement: 'المسيح اللي عمل معجزات زمان هو نفسه اللي واقف معاك النهاردة.',
+    ),
+    DailyBibleVerse(
+      text: '«أَشْكُرُكَ مِنْ أَجْلِ أَنِّي قَدِ امْتَزْتُ عَجَباً. عَجِيبَةٌ هِيَ أَعْمَالُكَ»',
+      reference: 'مزمور ١٣٩: ١٤',
+      encouragement: 'ربنا خلقك بحب وهدف جميل.. اشكره على نعمته في حياتك.',
+    ),
+    DailyBibleVerse(
+      text: '«أَنْقِذْنِي يَا رَبُّ... فَإِنَّ رَحْمَتَكَ قَدْ عَظُمَتْ إِلَى السَّمَاوَاتِ»',
+      reference: 'مزمور ٥٧: ١٠',
+      encouragement: 'رحمة ربنا أوسع من أي غلطة وأكبر من أي أزمة.',
+    ),
+    DailyBibleVerse(
+      text: '«مَا أَحْلَى مَسَاكِنَكَ يَا رَبَّ الْجُنُودِ»',
+      reference: 'مزمور ٨٤: ١',
+      encouragement: 'زيارة صغيرة للكنيسة أو وقفة صلاة هادية بتغسل تعب الأسبوع كله.',
+    ),
+    DailyBibleVerse(
+      text: '«اِفْرَحْ بِالرَّبِّ فَيُعْطِيَكَ سُؤْلَ قَلْبِكَ»',
+      reference: 'مزمور ٣٧: ٤',
+      encouragement: 'ربنا سامع أمنيات قلبك الحلوة وبيدبّرلك الخير في وقته.',
+    ),
+    DailyBibleVerse(
+      text: '«فَرَحُ الرَّبِّ هُوَ قُوَّتُكُمْ»',
+      reference: 'نحميا ٨: ١٠',
+      encouragement: 'ما تسيبش الكآبة تسرق يومك.. افرح إنك ابن للملك.',
+    ),
+    DailyBibleVerse(
+      text: '«اَلرَّبُّ حَافِظُكَ. الرَّبُّ ظِلٌّ لَكَ عَنْ يَدِكَ الْيُمْنَى»',
+      reference: 'مزمور ١٢١: ٥',
+      encouragement: 'حفظ ربنا محاوطك في شغلك ومواصلاتك وبيتك النهاردة.',
+    ),
+    DailyBibleVerse(
+      text: '«اُثْبُتُوا فِيَّ وَأَنَا فِيكُمْ... لأَنَّكُمْ بِدُونِي لاَ تَقْدِرُونَ أَنْ تَفْعَلُوا شَيْئاً»',
+      reference: 'يوحنا ١٥: ٤-٥',
+      encouragement: 'اتكل على المسيح في بداية كل عمل تعمله النهاردة وقول: «معاك يا رب».',
+    ),
+    DailyBibleVerse(
+      text: '«قُومِي اسْتَنِيرِي لأَنَّهُ قَدْ جَاءَ نُورُكِ، وَمَجْدُ الرَّبِّ أَشْرَقَ عَلَيْكِ»',
+      reference: 'إشعياء ٦٠: ١',
+      encouragement: 'ابدأ يومك بطاقة حلوة ورجاء؛ نور ربنا مشرق عليك.',
+    ),
+    DailyBibleVerse(
+      text: '«فَإِنَّ لِكُلِّ شَيْءٍ زَمَاناً، وَلِكُلِّ أَمْرٍ تَحْتَ السَّمَاوَاتِ وَقْتاً»',
+      reference: 'جامعة ٣: ١',
+      encouragement: 'ما تستعجلش على حاجة.. توقيت ربنا دايماً مظبوط بالثانية.',
+    ),
+    DailyBibleVerse(
+      text: '«طُوبَى لِلرُّحَمَاءِ، لأَنَّهُمْ يُرْحَمُونَ»',
+      reference: 'متى ٥: ٧',
+      encouragement: 'خليك رحيم ولطيف في كلامك النهاردة، وهتشوف رحمة ربنا بترجعلك أضعاف.',
+    ),
+    DailyBibleVerse(
+      text: '«لأَنَّهُ يَقُولُ: لاَ أُهْمِلُكَ وَلاَ أَتْرُكُكَ»',
+      reference: 'عبرانيين ١٣: ٥',
+      encouragement: 'ده عهد من الله شخصياً — مش هيسيبك لوحدك في أي موقف.',
+    ),
+    DailyBibleVerse(
+      text: '«عَلِّمْنِي يَا رَبُّ طَرِيقَكَ. أَسْلُكْ فِي حَقِّكَ»',
+      reference: 'مزمور ٨٦: ١١',
+      encouragement: 'صلاة قصيرة في بداية اليوم: «عرّفني يا رب الطريق اللي يرضيك».',
+    ),
+    DailyBibleVerse(
+      text: '«اِنْتَظِرِ الرَّبَّ. لِيَتَشَدَّدْ وَلْيَتَشَجَّعْ قَلْبُكَ، وَانْتَظِرِ الرَّبَّ»',
+      reference: 'مزمور ٢٧: ١٤',
+      encouragement: 'ربنا شغّال في الخفاء لحل الموضوع اللي شاغل بالك — اصبر بثقة.',
+    ),
+    DailyBibleVerse(
+      text: '«تَعَظَّمَ الرَّبُّ بِالْعَمَلِ مَعَنَا، وَصِرْنَا فَرِحِينَ»',
+      reference: 'مزمور ١٢٦: ٣',
+      encouragement: 'افتكر كام مرة ربنا أنقذك قبل كده، وهتطمّن على بكرة فوراً.',
+    ),
+    DailyBibleVerse(
+      text: '«خَيْرٌ لِلإِنْسَانِ أَنْ يَنْتَظِرَ وَيَتَوَقَّعَ بِسُكُوتٍ خَلاَصَ الرَّبِّ»',
+      reference: 'مراثي إرميا ٣: ٢٦',
+      encouragement: 'الهدوء الداخلي هو أعلى درجات الإيمان والثقة في الله.',
+    ),
+    DailyBibleVerse(
+      text: '«كَلِمَةٌ مَقُولَةٌ فِي مَحَلِّهَا هِيَ كَتُفَّاحٍ مِنْ ذَهَبٍ فِي مَصُوغٍ مِنْ فِضَّةٍ»',
+      reference: 'أمثال ٢٥: ١١',
+      encouragement: 'اختار كلمة حلوة تشجّع بيها حد النهاردة وتفرّح قلبه.',
+    ),
+    DailyBibleVerse(
+      text: '«اَلرَّبُّ رَحِيمٌ وَرَؤُوفٌ، طَوِيلُ الرُّوحِ وَكَثِيرُ الرَّحْمَةِ»',
+      reference: 'مزمور ١٠٣: ٨',
+      encouragement: 'تعامل مع ربنا كأب حنين بيحبك وبيستناك دايماً.',
+    ),
+    DailyBibleVerse(
+      text: '«اِحْفَظْنِي يَا اللهُ لأَنِّي عَلَيْكَ تَوَكَّلْتُ»',
+      reference: 'مزمور ١٦: ١',
+      encouragement: 'خليها صلاتك وأنت خارج من البيت النهاردة.',
+    ),
+    DailyBibleVerse(
+      text: '«هُوَذَا عَلَى كَفَّيَّ نَقَشْتُكِ»',
+      reference: 'إشعياء ٤٩: ١٦',
+      encouragement: 'اسمك منقوش على إيدين المسيح — مستحيل ينساك لحظة.',
+    ),
+    DailyBibleVerse(
+      text: '«فَإِنَّ عَيْنَيِ الرَّبِّ تَجُولاَنِ فِي كُلِّ الأَرْضِ لِيَتَشَدَّدَ مَعَ الَّذِينَ قُلُوبُهُمْ كَامِلَةٌ نَحْوَهُ»',
+      reference: '٢ أخبار ١٦: ٩',
+      encouragement: 'ربنا بيدوّر على القلب الصادق عشان يسنده ويباركه.',
+    ),
+    DailyBibleVerse(
+      text: '«وَتَعْرِفُونَ الْحَقَّ، وَالْحَقُّ يُحَرِّرُكُمْ»',
+      reference: 'يوحنا ٨: ٣٢',
+      encouragement: 'الحرية الحقيقية في القرب من المسيح وصدق القلب.',
+    ),
+    DailyBibleVerse(
+      text: '«طُوبَى لِلأَنْقِيَاءِ الْقَلْبِ، لأَنَّهُمْ يُعَايِنُونَ اللهَ»',
+      reference: 'متى ٥: ٨',
+      encouragement: 'صفّي قلبك من أي زعل أو خصام النهاردة وهتحس بحضور ربنا قريب جداً.',
+    ),
+    DailyBibleVerse(
+      text: '«كُونُوا لُطَفَاءَ بَعْضُكُمْ نَحْوَ بَعْضٍ، شَفُوقِينَ مُتَسَامِحِينَ كَمَا سَامَحَكُمُ اللهُ أَيْضاً فِي الْمَسِيحِ»',
+      reference: 'أفسس ٤: ٣٢',
+      encouragement: 'المسامحة بتريّح قلبك أنت قبل أي حد تاني.',
+    ),
+    DailyBibleVerse(
+      text: '«أَمَّا ثَمَرُ الرُّوحِ فَهُوَ: مَحَبَّةٌ فَرَحٌ سَلاَمٌ، طُولُ أَنَاةٍ لُطْفٌ صَلاَحٌ، إِيمَانٌ وَدَاعَةٌ تَعَفُّفٌ»',
+      reference: 'غلاطية ٥: ٢٢-٢٣',
+      encouragement: 'اختار ثمرة واحدة منهم تعيش بيها النهاردة في بيتك وشغلك.',
+    ),
+    DailyBibleVerse(
+      text: '«اَلرَّبُّ يُعْطِي عِزّاً لِشَعْبِهِ. الرَّبُّ يُبَارِكُ شَعْبَهُ بِالسَّلاَمِ»',
+      reference: 'مزمور ٢٩: ١١',
+      encouragement: 'بركة السلام تملأ يومك وبيتك وكل اللي بتحبهم النهاردة ✝️.',
+    ),
   ];
 
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
@@ -501,6 +679,7 @@ class NotificationService {
     required String channelName,
     required String channelDesc,
     required String body,
+    String? title,
     NotificationVisibility visibility = NotificationVisibility.public,
   }) {
     return AndroidNotificationDetails(
@@ -513,7 +692,11 @@ class NotificationService {
       importance: Importance.high,
       priority: Priority.high,
       visibility: visibility,
-      styleInformation: BigTextStyleInformation(body),
+      styleInformation: BigTextStyleInformation(
+        body,
+        contentTitle: title,
+        summaryText: 'أرثوذكسيا',
+      ),
     );
   }
 
@@ -588,6 +771,26 @@ class NotificationService {
               description: 'آية يومية متجددة ورسالة تشجيع مختلفة كل يوم',
               importance: Importance.high,
               enableVibration: true,
+              playSound: true,
+            ),
+          );
+          await androidImpl.createNotificationChannel(
+            const AndroidNotificationChannel(
+              'orthodoxia_coptic_morning',
+              'صباحك القبطي (السنكسار والصوم)',
+              description: 'التاريخ القبطي وتذكار السنكسار وحالة الصوم كل صباح',
+              importance: Importance.high,
+              enableVibration: true,
+              playSound: true,
+            ),
+          );
+          await androidImpl.createNotificationChannel(
+            const AndroidNotificationChannel(
+              'orthodoxia_patron_saint',
+              'رسالة شفيعك اليومي',
+              description: 'أقوال وتعاليم شفيعك المختار يومياً',
+              importance: Importance.defaultImportance,
+              enableVibration: false,
               playSound: true,
             ),
           );
@@ -737,8 +940,56 @@ class NotificationService {
     final enabledHours = (prefs.getStringList(agpeyaAlarmsPrefsKey) ?? []).toSet();
     await syncAgpeyaAlarms(enabledHours);
 
-    // 4. User's Next Coptic Birthday & Patron Saint's Next Coptic Feast Day!
+    // 4. Optional Morning Coptic Day Briefing (Synaxarium + Fasting status — 14 rolling days!)
+    for (int d = 0; d < 14; d++) {
+      await _plugin.cancel(_copticBriefingBaseId + d);
+    }
+    if (storage.isCopticMorningBriefingEnabled()) {
+      await CopticCalendarService.ensureLectionaryLoaded();
+      final mHour = storage.getCopticMorningHour();
+      final mMin = storage.getCopticMorningMinute();
+      for (int d = 0; d < 14; d++) {
+        final targetDate = now.add(Duration(days: d));
+        final at = tz.TZDateTime(
+          tz.local,
+          targetDate.year,
+          targetDate.month,
+          targetDate.day,
+          mHour,
+          mMin,
+        );
+        if (at.isAfter(now)) {
+          final brief = buildCopticMorningBriefing(targetDate);
+          await _scheduleOneShot(
+            id: _copticBriefingBaseId + d,
+            scheduled: at,
+            channelId: 'orthodoxia_coptic_morning',
+            channelName: 'صباحك القبطي (السنكسار والصوم)',
+            channelDesc: 'التاريخ القبطي وتذكار السنكسار وحالة الصوم كل صباح',
+            title: brief.title,
+            body: brief.body,
+            payload: 'synaxarium',
+          );
+        }
+      }
+    }
+
+    // 5. User's Next Coptic Birthday & Patron Saint's Next Coptic Feast Day!
     await _syncCopticBirthdayAndPatronFeast(storage, now);
+  }
+
+  /// Builds today's authentic Coptic Morning Briefing (Date + Fasting + Primary Synaxarium Saint).
+  static ({String title, String body}) buildCopticMorningBriefing([DateTime? date]) {
+    final target = date ?? DateTime.now();
+    final c = CopticCalendarService.fromGregorian(target);
+    final events = CopticCalendarService.getSynaxariumEventsForDate(c.month, c.day);
+    final firstTitle = events.isNotEmpty
+        ? '${events.first['title'] ?? ''}'.trim()
+        : 'تذكار قديسي اليوم المبارك';
+    final fastNote = CopticCalendarService.formatSeasonSubtitle(c);
+    final title = 'صباح الخير ☦️ ${c.day} ${c.monthName}';
+    final body = '$fastNote\nتذكار اليوم: $firstTitle';
+    return (title: title, body: body);
   }
 
   /// Parses an Arabic Coptic date like «١٥ هاتور» or «29 برمهات» into `(month, day)`.
@@ -920,6 +1171,7 @@ class NotificationService {
           channelId: channelId,
           channelName: channelName,
           channelDesc: channelDesc,
+          title: title,
           body: body,
         ),
         iOS: const DarwinNotificationDetails(),
@@ -963,6 +1215,7 @@ class NotificationService {
           channelId: channelId,
           channelName: channelName,
           channelDesc: channelDesc,
+          title: title,
           body: body,
         ),
         iOS: const DarwinNotificationDetails(),
@@ -1188,19 +1441,47 @@ class NotificationService {
         ? '${verse.text}\n✨ ${verse.encouragement}'
         : verse.text;
     try {
+      final title = 'آية يومك (${verse.reference}) ☦️';
       await _plugin.show(
         9999,
-        'آية يومك (${verse.reference}) ☦️',
+        title,
         body,
         NotificationDetails(
           android: _buildAndroidDetails(
             channelId: 'orthodoxia_daily_verse',
             channelName: 'آية اليوم والتشجيع اليومي',
             channelDesc: 'آية يومية متجددة ورسالة تشجيع مختلفة كل يوم',
+            title: title,
             body: body,
           ),
           iOS: const DarwinNotificationDetails(),
         ),
+      );
+    } catch (_) {}
+  }
+
+  /// Sends an immediate preview of today's Coptic Morning Briefing with the full-color app logo.
+  Future<void> sendTestCopticBriefingNow() async {
+    await init();
+    if (!_initialized) return;
+    await CopticCalendarService.ensureLectionaryLoaded();
+    final brief = buildCopticMorningBriefing();
+    try {
+      await _plugin.show(
+        9997,
+        brief.title,
+        brief.body,
+        NotificationDetails(
+          android: _buildAndroidDetails(
+            channelId: 'orthodoxia_coptic_morning',
+            channelName: 'صباحك القبطي (السنكسار والصوم)',
+            channelDesc: 'التاريخ القبطي وتذكار السنكسار وحالة الصوم كل صباح',
+            title: brief.title,
+            body: brief.body,
+          ),
+          iOS: const DarwinNotificationDetails(),
+        ),
+        payload: 'synaxarium',
       );
     } catch (_) {}
   }

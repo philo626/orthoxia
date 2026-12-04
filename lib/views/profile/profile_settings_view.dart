@@ -619,7 +619,7 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
                         ),
                       ),
                       subtitle: Text(
-                        'آية يومية متجددة الساعة ${_storage.getDailyVerseHour().toString().padLeft(2, '0')}:${_storage.getDailyVerseMinute().toString().padLeft(2, '0')}',
+                        '١٠٠ آية متجددة ومختلفة لكل شخص • الساعة ${_storage.getDailyVerseHour().toString().padLeft(2, '0')}:${_storage.getDailyVerseMinute().toString().padLeft(2, '0')}',
                         style: GoogleFonts.cairo(
                             fontSize: 11.5, color: p.inkMuted),
                       ),
@@ -634,34 +634,133 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
                         if (mounted) setState(() {});
                       },
                     ),
-                    if (_storage.isDailyVerseNotificationEnabled())
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                          child: TextButton.icon(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          if (_storage.isDailyVerseNotificationEnabled())
+                            TextButton.icon(
+                              onPressed: () async {
+                                final picked = await showTimePicker(
+                                  context: context,
+                                  initialTime: TimeOfDay(
+                                    hour: _storage.getDailyVerseHour(),
+                                    minute: _storage.getDailyVerseMinute(),
+                                  ),
+                                );
+                                if (picked != null) {
+                                  await _storage.setDailyVerseTime(
+                                      picked.hour, picked.minute);
+                                  await NotificationService()
+                                      .syncScheduledNotifications();
+                                  if (mounted) setState(() {});
+                                }
+                              },
+                              icon: Icon(Icons.access_time_rounded,
+                                  size: 16, color: p.accent),
+                              label: Text('تغيير الموعد',
+                                  style: GoogleFonts.cairo(
+                                      fontSize: 12, color: p.accent)),
+                            ),
+                          TextButton.icon(
                             onPressed: () async {
-                              final picked = await showTimePicker(
-                                context: context,
-                                initialTime: TimeOfDay(
-                                  hour: _storage.getDailyVerseHour(),
-                                  minute: _storage.getDailyVerseMinute(),
+                              await NotificationService().requestPermission();
+                              await NotificationService().sendTestDailyVerseNow();
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'بعتنالك إشعار تجريبي دلوقتي بشعار أرثوذكسيا ✨',
+                                    style: GoogleFonts.cairo(fontSize: 12),
+                                  ),
                                 ),
                               );
-                              if (picked != null) {
-                                await _storage.setDailyVerseTime(
-                                    picked.hour, picked.minute);
-                                await NotificationService()
-                                    .syncScheduledNotifications();
-                                if (mounted) setState(() {});
-                              }
                             },
-                            icon: Icon(Icons.access_time_rounded,
-                                size: 16, color: p.accent),
-                            label: Text('تغيير الموعد',
+                            icon: Icon(Icons.send_rounded,
+                                size: 15, color: p.gold),
+                            label: Text('جرّب الإشعار دلوقتي',
                                 style: GoogleFonts.cairo(
-                                    fontSize: 12, color: p.accent)),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: p.gold)),
                           ),
+                        ],
+                      ),
+                    ),
+                    Divider(color: p.border, height: 1),
+                    SwitchListTile(
+                      secondary:
+                          Icon(Icons.wb_sunny_outlined, color: p.accent),
+                      title: Text(
+                        'صباحك القبطي (السنكسار والصوم)',
+                        style: GoogleFonts.cairo(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: p.ink,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'التاريخ القبطي وتذكار السنكسار وحالة الصوم • الساعة ${_storage.getCopticMorningHour().toString().padLeft(2, '0')}:${_storage.getCopticMorningMinute().toString().padLeft(2, '0')}',
+                        style: GoogleFonts.cairo(
+                            fontSize: 11.5, color: p.inkMuted),
+                      ),
+                      activeThumbColor: p.accent,
+                      value: _storage.isCopticMorningBriefingEnabled(),
+                      onChanged: (val) async {
+                        if (val) {
+                          await NotificationService().requestPermission();
+                        }
+                        await _storage.setCopticMorningBriefingEnabled(val);
+                        await NotificationService().syncScheduledNotifications();
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                    if (_storage.isCopticMorningBriefingEnabled())
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                        child: Wrap(
+                          spacing: 8,
+                          children: [
+                            TextButton.icon(
+                              onPressed: () async {
+                                final picked = await showTimePicker(
+                                  context: context,
+                                  initialTime: TimeOfDay(
+                                    hour: _storage.getCopticMorningHour(),
+                                    minute: _storage.getCopticMorningMinute(),
+                                  ),
+                                );
+                                if (picked != null) {
+                                  await _storage.setCopticMorningTime(
+                                      picked.hour, picked.minute);
+                                  await NotificationService()
+                                      .syncScheduledNotifications();
+                                  if (mounted) setState(() {});
+                                }
+                              },
+                              icon: Icon(Icons.access_time_rounded,
+                                  size: 16, color: p.accent),
+                              label: Text('تغيير الموعد',
+                                  style: GoogleFonts.cairo(
+                                      fontSize: 12, color: p.accent)),
+                            ),
+                            TextButton.icon(
+                              onPressed: () async {
+                                await NotificationService().requestPermission();
+                                await NotificationService()
+                                    .sendTestCopticBriefingNow();
+                              },
+                              icon: Icon(Icons.send_rounded,
+                                  size: 15, color: p.gold),
+                              label: Text('جرّب صباحك القبطي',
+                                  style: GoogleFonts.cairo(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: p.gold)),
+                            ),
+                          ],
                         ),
                       ),
                     Divider(color: p.border, height: 1),

@@ -97,6 +97,14 @@ void main() async {
     CopticCalendarService.ensureLectionaryLoaded(),
     PatronSaintService.ensureLoaded(),
   ]);
+  // Silently refresh the rolling 30-day Daily Verse & 14-day Coptic Morning notifications on launch
+  // so scheduled alerts NEVER expire after 30 days!
+  final storageRef = StorageService();
+  if (storageRef.isDailyVerseNotificationEnabled() ||
+      storageRef.isCopticMorningBriefingEnabled() ||
+      storageRef.isFamilyPrayerReminderEnabled()) {
+    NotificationService().syncScheduledNotifications();
+  }
   // Initialize background FCM Push (works when phones are locked / app closed for both Priest & Members)
   await FcmPushService().initSafely();
   final linkedFather = StorageService().getConfessionFatherUid();

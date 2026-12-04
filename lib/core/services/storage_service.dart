@@ -253,6 +253,19 @@ class StorageService {
     await _prefs?.setInt('daily_verse_minute', minute);
   }
 
+  // Morning Coptic Day & Synaxarium / Fasting Briefing Notification
+  bool isCopticMorningBriefingEnabled() =>
+      _prefs?.getBool('coptic_morning_briefing_enabled_v1') ?? false;
+  Future<void> setCopticMorningBriefingEnabled(bool val) async =>
+      await _prefs?.setBool('coptic_morning_briefing_enabled_v1', val);
+
+  int getCopticMorningHour() => _prefs?.getInt('coptic_morning_hour_v1') ?? 7;
+  int getCopticMorningMinute() => _prefs?.getInt('coptic_morning_min_v1') ?? 30;
+  Future<void> setCopticMorningTime(int hour, int minute) async {
+    await _prefs?.setInt('coptic_morning_hour_v1', hour);
+    await _prefs?.setInt('coptic_morning_min_v1', minute);
+  }
+
   bool isFamilyPrayerReminderEnabled() =>
       _prefs?.getBool('family_prayer_notif_enabled') ?? false; // Strictly optional!
   Future<void> setFamilyPrayerReminderEnabled(bool val) async =>
@@ -305,11 +318,11 @@ class StorageService {
     await _prefs?.setString('agpeya_custom_times_v1', jsonEncode(map));
   }
 
-  /// Stable per-user offset (0..64) so every user gets their own varied daily Bible verse sequence.
+  /// Stable per-user offset (0..99) so every user gets their own varied daily Bible verse sequence.
   int getUserVerseSalt() {
     final existing = _prefs?.getInt('user_daily_verse_salt_v1');
     if (existing != null) return existing;
-    final seed = (DateTime.now().microsecondsSinceEpoch ^ getUserName().hashCode).abs() % 65;
+    final seed = (DateTime.now().microsecondsSinceEpoch ^ getUserName().hashCode).abs() % 100;
     _prefs?.setInt('user_daily_verse_salt_v1', seed);
     return seed;
   }

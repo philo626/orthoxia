@@ -55,20 +55,20 @@ void main() async {
   if (kReleaseMode) {
     ErrorWidget.builder = (FlutterErrorDetails details) {
       return Material(
-        color: const Color(0xFF15120E),
+        color: const Color(0xFF0A1020),
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.church_rounded, color: Color(0xFFD4AF37), size: 36),
+                const Icon(Icons.church_rounded, color: Color(0xFFEAC774), size: 36),
                 const SizedBox(height: 12),
                 Text(
                   'حدث خطأ مؤقت في عرض هذا الجزء',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.cairo(
-                    color: const Color(0xFFF5EFE3),
+                  style: GoogleFonts.ibmPlexSansArabic(
+                    color: const Color(0xFFF7F3EB),
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
                   ),
@@ -77,8 +77,8 @@ void main() async {
                 Text(
                   'يمكنك الرجوع للخلف والمحاولة مرة أخرى بهدوء.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.cairo(
-                    color: const Color(0xFFB9AD97),
+                  style: GoogleFonts.ibmPlexSansArabic(
+                    color: const Color(0xFFB4C0D8),
                     fontSize: 12.5,
                   ),
                 ),
@@ -215,7 +215,7 @@ class OrthodoxApp extends StatelessWidget {
                                 lbl.isNotEmpty ? 'جاري القراءة: $lbl' : 'جاري القراءة الصوتية',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.cairo(
+                                style: GoogleFonts.ibmPlexSansArabic(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
                                   color: palette.ink,
@@ -225,7 +225,10 @@ class OrthodoxApp extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                           ElevatedButton.icon(
-                            onPressed: () => speech.stop(),
+                            onPressed: () {
+                              HapticFeedback.lightImpact();
+                              speech.stop();
+                            },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: palette.crimson,
                               foregroundColor: Colors.white,
@@ -239,7 +242,7 @@ class OrthodoxApp extends StatelessWidget {
                             icon: const Icon(Icons.stop_rounded, size: 15),
                             label: Text(
                               'إيقاف',
-                              style: GoogleFonts.cairo(
+                              style: GoogleFonts.ibmPlexSansArabic(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                               ),

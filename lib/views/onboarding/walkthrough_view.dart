@@ -203,7 +203,7 @@ class _WalkthroughViewState extends State<WalkthroughView>
     final isLast = _currentPage == _chapters.length - 1;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF100C09),
+      backgroundColor: const Color(0xFF0A1020),
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -339,10 +339,10 @@ class _WalkthroughViewState extends State<WalkthroughView>
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF1D150E).withValues(alpha: 0.84),
+                              color: const Color(0xFF121D36).withValues(alpha: 0.86),
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: const Color(0xFFE6C275).withValues(alpha: 0.42),
+                                color: const Color(0xFFEAC774).withValues(alpha: 0.42),
                               ),
                             ),
                             child: Text(
@@ -388,7 +388,7 @@ class _WalkthroughViewState extends State<WalkthroughView>
                         onPressed: _finishWalkthrough,
                         child: Text(
                           widget.replayMode ? 'إغلاق' : 'تخطي',
-                          style: GoogleFonts.cairo(
+                          style: GoogleFonts.ibmPlexSansArabic(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: const Color(0xFFD5C4A6),
@@ -423,8 +423,8 @@ class _WalkthroughViewState extends State<WalkthroughView>
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        const Color(0xFF100C09).withValues(alpha: 0.0),
-                        const Color(0xFF100C09).withValues(alpha: 0.96),
+                        const Color(0xFF0A1020).withValues(alpha: 0.0),
+                        const Color(0xFF0A1020).withValues(alpha: 0.96),
                       ],
                     ),
                   ),
@@ -498,7 +498,7 @@ class _WalkthroughViewState extends State<WalkthroughView>
                               isLast
                                   ? (widget.replayMode ? 'حفظ والرجوع' : 'ابدأ رحلتك الآن')
                                   : 'التالي',
-                              style: GoogleFonts.cairo(
+                              style: GoogleFonts.ibmPlexSansArabic(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -531,14 +531,14 @@ class _WalkthroughViewState extends State<WalkthroughView>
       child: Container(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
         decoration: BoxDecoration(
-          color: const Color(0xFF1B140E).withValues(alpha: 0.90),
-          borderRadius: BorderRadius.circular(24),
+          color: const Color(0xFF131E38).withValues(alpha: 0.92),
+          borderRadius: BorderRadius.circular(26),
           border: Border.all(
-            color: const Color(0xFFE6C275).withValues(alpha: 0.32),
+            color: const Color(0xFFEAC774).withValues(alpha: 0.34),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.45),
+              color: Colors.black.withValues(alpha: 0.48),
               blurRadius: 24,
               offset: const Offset(0, 10),
             ),
@@ -560,7 +560,7 @@ class _WalkthroughViewState extends State<WalkthroughView>
                 ),
                 child: Text(
                   chapter.badge,
-                  style: GoogleFonts.cairo(
+                  style: GoogleFonts.ibmPlexSansArabic(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
                     color: const Color(0xFFF3D488),
@@ -581,7 +581,7 @@ class _WalkthroughViewState extends State<WalkthroughView>
             const SizedBox(height: 4),
             Text(
               chapter.subtitle,
-              style: GoogleFonts.cairo(
+              style: GoogleFonts.ibmPlexSansArabic(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: const Color(0xFFE5BF6B),
@@ -590,7 +590,7 @@ class _WalkthroughViewState extends State<WalkthroughView>
             const SizedBox(height: 10),
             Text(
               chapter.description,
-              style: GoogleFonts.cairo(
+              style: GoogleFonts.ibmPlexSansArabic(
                 fontSize: 13,
                 color: const Color(0xFFDCD0BC),
                 height: 1.7,
@@ -607,10 +607,10 @@ class _WalkthroughViewState extends State<WalkthroughView>
                       vertical: 9,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF261D15),
-                      borderRadius: BorderRadius.circular(13),
+                      color: const Color(0xFF1A2746),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: const Color(0xFFE6C275).withValues(alpha: 0.22),
+                        color: const Color(0xFFEAC774).withValues(alpha: 0.22),
                       ),
                     ),
                     child: Row(
@@ -620,7 +620,7 @@ class _WalkthroughViewState extends State<WalkthroughView>
                         Expanded(
                           child: Text(
                             h.text,
-                            style: GoogleFonts.cairo(
+                            style: GoogleFonts.ibmPlexSansArabic(
                               fontSize: 12.2,
                               fontWeight: FontWeight.w600,
                               color: const Color(0xFFF5ECDC),
@@ -638,18 +638,18 @@ class _WalkthroughViewState extends State<WalkthroughView>
               TextField(
                 controller: _firstNameCtrl,
                 onChanged: (_) => setState(() {}),
-                style: GoogleFonts.cairo(
+                style: GoogleFonts.ibmPlexSansArabic(
                   color: const Color(0xFFFDF5E6),
                   fontSize: 14,
                 ),
                 decoration: InputDecoration(
                   hintText: 'اكتب اسمك الأول (مثال: كيرلس، مريم، مينا...)',
-                  hintStyle: GoogleFonts.cairo(
+                  hintStyle: GoogleFonts.ibmPlexSansArabic(
                     color: const Color(0xFF9E8E76),
                     fontSize: 12.5,
                   ),
                   filled: true,
-                  fillColor: const Color(0xFF261D15),
+                  fillColor: const Color(0xFF1A2746),
                   prefixIcon: const Icon(
                     Icons.person_outline_rounded,
                     color: Color(0xFFE8C471),
@@ -715,9 +715,9 @@ class _SanctuaryJourneyBackdropPainter extends CustomPainter {
         ),
         radius: 1.05,
         colors: const [
-          Color(0xFF3E2B16),
-          Color(0xFF1B130C),
-          Color(0xFF0E0A07),
+          Color(0xFF213768),
+          Color(0xFF111C38),
+          Color(0xFF090F1E),
         ],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
     canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), bgPaint);

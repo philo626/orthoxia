@@ -9,6 +9,7 @@ import '../../core/services/reading_state_service.dart';
 import '../../core/services/speech_pronunciation_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/blessing_poster_studio_sheet.dart';
+import '../../core/widgets/sacred_celebration_overlay.dart';
 import '../../models/bible_model.dart';
 import '../../providers/bible_provider.dart';
 import '../books/online_tafsir_reader_view.dart';
@@ -546,21 +547,18 @@ class _BibleReaderViewState extends State<BibleReaderView> {
                     final completed = _progress.isChapterCompleted(book.abbrev, chapter);
                     return OutlinedButton.icon(
                       onPressed: () async {
-                        HapticFeedback.mediumImpact();
                         final nowDone = await _progress.toggleChapterCompleted(book.abbrev, chapter);
                         if (!context.mounted) return;
                         setState(() {});
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              nowDone
-                                  ? 'تم تسجيل قراءة ${book.name} إصحاح $chapter'
-                                  : 'تم إلغاء علامة القراءة',
-                              style: GoogleFonts.cairo(fontSize: 12.5),
-                            ),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
+                        if (nowDone) {
+                          SacredCelebrationOverlay.show(
+                            context,
+                            title: 'بارك الرب قراءتك ☦',
+                            subtitle: '${book.name} — إصحاح $chapter',
+                          );
+                        } else {
+                          HapticFeedback.selectionClick();
+                        }
                       },
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 34),

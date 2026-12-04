@@ -201,14 +201,43 @@ class _KatamerosViewState extends State<KatamerosView> {
                         ),
                         const SizedBox(width: 8),
                         Expanded(
-                          child: Text(
-                            'القطمارس',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.amiri(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: p.ink,
-                            ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Hero(
+                                tag: 'hero_katameros_icon',
+                                child: Container(
+                                  width: 30,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: p.gold.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: p.gold.withValues(alpha: 0.35),
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.menu_book_rounded,
+                                    color: p.gold,
+                                    size: 16,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  'القطمارس',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.amiri(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.ink,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(width: 8),

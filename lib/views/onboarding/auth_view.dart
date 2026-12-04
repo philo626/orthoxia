@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -12,11 +13,13 @@ import '../../core/services/security_guard_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/widgets/brand_marks.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/diocese_church_picker.dart';
 import '../../core/widgets/prayer_reminders_configurator.dart';
 import '../../core/widgets/saint_icon_avatar.dart';
+import '../../core/widgets/sapphire_home_widgets.dart';
 import '../../models/confession_models.dart';
 import '../../providers/theme_provider.dart';
 import '../confession/fathers_directory_view.dart';
@@ -40,6 +43,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  final ScrollController _authScrollCtrl = ScrollController();
 
   late String _selectedSaintId;
   String _selectedRole = 'member'; // 'member' = فرد من الشعب | 'priest' = أب كاهن
@@ -132,6 +136,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
     _sceneTimer?.cancel();
     _ambientCtrl.dispose();
     _entryCtrl.dispose();
+    _authScrollCtrl.dispose();
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _passCtrl.dispose();
@@ -273,21 +278,21 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
         ),
         content: Text(
           'الحساب ده متسجل قبل كده على «$savedLabel»، وحضرتك اخترت «$pickedLabel» في شاشة الدخول.\nتحب تدخل بوضعه الأساسي عشان متتلخبطش؟',
-          style: GoogleFonts.cairo(fontSize: 13, color: p.inkSecondary, height: 1.6),
+          style: GoogleFonts.ibmPlexSansArabic(fontSize: 13, color: p.inkSecondary, height: 1.6),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, 'keep_picked'),
             child: Text(
               'لا، أدخل كـ $pickedLabel',
-              style: GoogleFonts.cairo(color: p.inkMuted, fontSize: 12),
+              style: GoogleFonts.ibmPlexSansArabic(color: p.inkMuted, fontSize: 12),
             ),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, 'use_saved'),
             child: Text(
               'أدخل كـ $savedLabel',
-              style: GoogleFonts.cairo(fontWeight: FontWeight.bold),
+              style: GoogleFonts.ibmPlexSansArabic(fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -431,7 +436,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
               behavior: SnackBarBehavior.floating,
               content: Text(
                 'تم تحديث كلمة المرور بنجاح ✓ تقدر تسجّل دخولك الآن.',
-                style: GoogleFonts.cairo(fontSize: 12.5),
+                style: GoogleFonts.ibmPlexSansArabic(fontSize: 12.5),
               ),
             ),
           );
@@ -444,42 +449,85 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final p = context.palette;
     final themeProv = context.watch<ThemeProvider>();
+    final sky = SkyAtmosphere.forTime(DateTime.now());
 
     return Scaffold(
       backgroundColor: p.canvas,
       body: Stack(
         children: [
-          // Cinematic Sacred Top Backdrop with Animated Golden Motes
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: _step == 0 ? 370 : 210,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 420),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: _selectedRole == 'priest'
-                      ? const [
-                          Color(0xFF281912),
-                          Color(0xFF1C130E),
-                          Color(0xFF120D0A),
-                        ]
-                      : const [
-                          Color(0xFF1D1510),
-                          Color(0xFF15100C),
-                          Color(0xFF0E0B08),
-                        ],
-                ),
-              ),
-              child: AnimatedBuilder(
-                animation: _ambientCtrl,
-                builder: (_, _) => CustomPaint(
-                  painter: _GoldenIncenseMotesPainter(progress: _ambientCtrl.value),
-                ),
-              ),
+          // Full-Bleed Midnight Royal Sapphire Sanctuary Sky + Scroll Parallax Backdrop
+          Positioned.fill(
+            child: AnimatedBuilder(
+              animation: Listenable.merge([_ambientCtrl, _authScrollCtrl]),
+              builder: (_, _) {
+                final scrollOffset = _authScrollCtrl.hasClients
+                    ? _authScrollCtrl.offset
+                    : 0.0;
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Base ambient canvas gradient
+                    Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0.0, 0.45, 1.0],
+                          colors: p.isDark
+                              ? (_selectedRole == 'priest'
+                                  ? const [
+                                      Color(0xFF1F315D),
+                                      Color(0xFF111C38),
+                                      Color(0xFF0A1020),
+                                    ]
+                                  : sky.skyGlowColorsDark)
+                              : const [
+                                  Color(0xFF16274D),
+                                  Color(0xFF1B2E58),
+                                  Color(0xFFF7F5F0),
+                                ],
+                        ),
+                      ),
+                    ),
+                    // Top Royal Sanctuary Dome Glow shifting softly with scroll parallax
+                    Positioned(
+                      top: (-scrollOffset * 0.32).clamp(-140.0, 60.0),
+                      left: 0,
+                      right: 0,
+                      height: _step == 0 ? 410 : 230,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 420),
+                        decoration: BoxDecoration(
+                          gradient: RadialGradient(
+                            center: const Alignment(0, -0.35),
+                            radius: 1.05,
+                            colors: _selectedRole == 'priest'
+                                ? [
+                                    const Color(0xFF283D72)
+                                        .withValues(alpha: 0.92),
+                                    const Color(0xFF142142)
+                                        .withValues(alpha: 0.72),
+                                    Colors.transparent,
+                                  ]
+                                : [
+                                    const Color(0xFF1F3568)
+                                        .withValues(alpha: 0.88),
+                                    const Color(0xFF111E3D)
+                                        .withValues(alpha: 0.65),
+                                    Colors.transparent,
+                                  ],
+                          ),
+                        ),
+                        child: CustomPaint(
+                          painter: _GoldenIncenseMotesPainter(
+                            progress: _ambientCtrl.value,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
 
@@ -489,7 +537,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                 constraints: const BoxConstraints(maxWidth: 480),
                 child: Column(
                   children: [
-                    // Contemporary Translucent Top Bar
+                    // Contemporary Translucent Frosted Top Bar
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
                       child: Row(
@@ -497,31 +545,34 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                         children: [
                           if (_step == 1)
                             IconButton(
-                              onPressed: () => setState(() => _step = 0),
-                              icon: const Icon(Icons.arrow_forward_rounded, color: Color(0xFFF6ECDC)),
+                              onPressed: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _step = 0);
+                              },
+                              icon: const Icon(Icons.arrow_forward_rounded, color: Color(0xFFF7F3EB)),
                               tooltip: 'رجوع',
                             )
                           else
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(20),
+                                borderRadius: BorderRadius.circular(22),
                                 border: Border.all(
-                                  color: const Color(0xFFD8B46C).withValues(alpha: 0.35),
+                                  color: const Color(0xFFEAC774).withValues(alpha: 0.38),
                                 ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const CopticCross(size: 13, color: Color(0xFFE5C175)),
+                                  const CopticCross(size: 13, color: Color(0xFFEAC774)),
                                   const SizedBox(width: 6),
                                   Text(
                                     'أرثوذكسيا',
-                                    style: GoogleFonts.amiri(
-                                      fontSize: 15,
+                                    style: AppTypography.sacred(
+                                      fontSize: 16,
                                       fontWeight: FontWeight.bold,
-                                      color: const Color(0xFFF8F0E0),
+                                      color: const Color(0xFFF9F4E8),
                                     ),
                                   ),
                                 ],
@@ -535,11 +586,14 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                               );
                             },
                             style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFFEBD9B7),
-                              backgroundColor: Colors.white.withValues(alpha: 0.08),
-                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                              foregroundColor: const Color(0xFFEAC774),
+                              backgroundColor: Colors.white.withValues(alpha: 0.09),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(20),
+                                borderRadius: BorderRadius.circular(22),
+                                side: BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                ),
                               ),
                             ),
                             icon: Icon(
@@ -547,8 +601,8 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                               size: 16,
                             ),
                             label: Text(
-                              p.isDark ? 'نهاري' : 'ليلي',
-                              style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.w600),
+                              p.isDark ? 'نهاري' : 'ليالي السماء',
+                              style: AppTypography.ui(fontSize: 11.5, fontWeight: FontWeight.w600),
                             ),
                           ),
                         ],
@@ -561,7 +615,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                         switchInCurve: Curves.easeOutCubic,
                         switchOutCurve: Curves.easeInCubic,
                         child: _step == 0
-                            ? _buildCinematicAuthStep(p)
+                            ? _buildCinematicAuthStep(p, sky)
                             : _buildRoleAwarePersonalizeStep(p),
                       ),
                     ),
@@ -575,58 +629,108 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildCinematicAuthStep(AppPalette p) {
-    final fadeAnim = CurvedAnimation(parent: _entryCtrl, curve: Curves.easeOutCubic);
-
+  Widget _buildCinematicAuthStep(AppPalette p, SkyAtmosphere sky) {
     return SingleChildScrollView(
       key: const ValueKey('auth_step_0'),
+      controller: _authScrollCtrl,
+      physics: const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      ),
       padding: const EdgeInsets.fromLTRB(18, 2, 18, 28),
-      child: FadeTransition(
-        opacity: fadeAnim,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 1. ANIMATED LORD JESUS CHRIST HERO MEDALLION (MULTI-SCENE MOTION)
-            _buildAnimatedChristHero(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 1. ANIMATED LORD JESUS CHRIST HERO MEDALLION WITH PARALLAX
+          StaggeredReveal(
+            controller: _entryCtrl,
+            index: 0,
+            totalItems: 4,
+            child: AnimatedBuilder(
+              animation: _authScrollCtrl,
+              builder: (_, child) {
+                final off = _authScrollCtrl.hasClients
+                    ? _authScrollCtrl.offset
+                    : 0.0;
+                final parallaxY = (off * 0.22).clamp(-20.0, 34.0);
+                return Transform.translate(
+                  offset: Offset(0, parallaxY),
+                  child: child,
+                );
+              },
+              child: _buildAnimatedChristHero(sky),
+            ),
+          ),
 
-            const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
-            // 1B. CLEAR APP INTRODUCTION CARD («إيه هو أرثوذكسيا؟»)
-            _buildAppIntroCard(p),
+          // 1B. COMPACT FROSTED SANCTUARY INTRO STRIP
+          StaggeredReveal(
+            controller: _entryCtrl,
+            index: 1,
+            totalItems: 4,
+            child: _buildAppIntroCard(p),
+          ),
 
-            const SizedBox(height: 14),
+          const SizedBox(height: 14),
 
-            // 2. CONTEMPORARY FLOATING AUTH CARD
-            Container(
-              padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
+          // 2. FROSTED ROYAL SAPPHIRE AUTH CARD (Matches Concept #2 Hero DNA!)
+          StaggeredReveal(
+            controller: _entryCtrl,
+            index: 2,
+            totalItems: 4,
+            child: Container(
               decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: BorderRadius.circular(26),
+                borderRadius: BorderRadius.circular(28),
                 border: Border.all(
-                  color: _selectedRole == 'priest' ? p.goldBorder : p.border,
-                  width: _selectedRole == 'priest' ? 1.4 : 1,
+                  color: _selectedRole == 'priest'
+                      ? p.gold.withValues(alpha: 0.58)
+                      : (p.isDark
+                          ? const Color(0xFFEAC774).withValues(alpha: 0.28)
+                          : p.border),
+                  width: _selectedRole == 'priest' ? 1.4 : 1.05,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: p.isDark ? 0.45 : 0.14),
+                    color: Colors.black.withValues(alpha: p.isDark ? 0.50 : 0.14),
                     blurRadius: 28,
                     offset: const Offset(0, 12),
                   ),
                 ],
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'اختر نوع حسابك',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.cairo(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: p.inkMuted,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(27),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(18, 20, 18, 20),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: p.isDark
+                            ? [
+                                const Color(0xFF172442).withValues(alpha: 0.90),
+                                const Color(0xFF101930).withValues(alpha: 0.95),
+                              ]
+                            : [
+                                p.surface.withValues(alpha: 0.98),
+                                p.surface,
+                              ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'اختر نوع حسابك',
+                          textAlign: TextAlign.center,
+                          style: AppTypography.ui(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: p.inkSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
 
                   // Modern Visual Dual-Role Cards
                   Row(
@@ -706,7 +810,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                                           ),
                                           Text(
                                             'كل سنة وقدسك طيب! الواجهة دي معمولة مخصوص لخدمة قدسك: الخولاجي السري، مواعيد الاعتراف، أسماء المذبح، ودفتر الافتقاد.',
-                                            style: GoogleFonts.cairo(
+                                            style: GoogleFonts.ibmPlexSansArabic(
                                               fontSize: 11.5,
                                               color: p.inkSecondary,
                                               height: 1.5,
@@ -749,7 +853,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                                         Expanded(
                                           child: Text(
                                             'أؤكد إني أب كاهن مرسوم في الكنيسة القبطية الأرثوذكسية',
-                                            style: GoogleFonts.cairo(
+                                            style: GoogleFonts.ibmPlexSansArabic(
                                               fontSize: 11.5,
                                               fontWeight: FontWeight.bold,
                                               color: p.ink,
@@ -791,7 +895,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                                 : 'المتابعة بحساب Google',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.cairo(
+                            style: GoogleFonts.ibmPlexSansArabic(
                               fontSize: 13.5,
                               fontWeight: FontWeight.bold,
                               color: p.ink,
@@ -811,7 +915,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         child: Text(
                           'أو بالبريد الإلكتروني',
-                          style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkMuted),
+                          style: GoogleFonts.ibmPlexSansArabic(fontSize: 11.5, color: p.inkMuted),
                         ),
                       ),
                       Expanded(child: Divider(color: p.border)),
@@ -880,7 +984,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                               Expanded(
                                 child: Text(
                                   _errorMsg!,
-                                  style: GoogleFonts.cairo(
+                                  style: GoogleFonts.ibmPlexSansArabic(
                                     fontSize: 12.2,
                                     color: p.danger,
                                     height: 1.5,
@@ -905,7 +1009,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                                   side: BorderSide(color: p.goldBorder),
                                   label: Text(
                                     'إنشاء حساب جديد',
-                                    style: GoogleFonts.cairo(
+                                    style: GoogleFonts.ibmPlexSansArabic(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.bold,
                                       color: p.ink,
@@ -923,7 +1027,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                                   side: BorderSide(color: p.border),
                                   label: Text(
                                     'نسيت كلمة المرور؟',
-                                    style: GoogleFonts.cairo(
+                                    style: GoogleFonts.ibmPlexSansArabic(
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w600,
                                       color: p.accent,
@@ -943,7 +1047,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                                 side: BorderSide(color: p.goldBorder),
                                 label: Text(
                                   'تسجيل الدخول بهذا الإيميل',
-                                  style: GoogleFonts.cairo(
+                                  style: GoogleFonts.ibmPlexSansArabic(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.bold,
                                     color: p.ink,
@@ -965,7 +1069,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                     TextField(
                       controller: _nameCtrl,
                       textInputAction: TextInputAction.next,
-                      style: GoogleFonts.cairo(color: p.ink, fontSize: 14),
+                      style: GoogleFonts.ibmPlexSansArabic(color: p.ink, fontSize: 14),
                       decoration: InputDecoration(
                         hintText: _selectedRole == 'priest'
                             ? 'اسم قدسك الكامل (مثال: بولس جرجس)'
@@ -984,7 +1088,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                       autocorrect: false,
                       enableSuggestions: false,
                       textInputAction: TextInputAction.next,
-                      style: GoogleFonts.cairo(color: p.ink, fontSize: 14),
+                      style: GoogleFonts.ibmPlexSansArabic(color: p.ink, fontSize: 14),
                       decoration: const InputDecoration(
                         hintText: 'name@gmail.com',
                         prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
@@ -999,7 +1103,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                     obscureText: _obscure,
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _submitEmailAuth(),
-                    style: GoogleFonts.cairo(color: p.ink, fontSize: 14),
+                    style: GoogleFonts.ibmPlexSansArabic(color: p.ink, fontSize: 14),
                     decoration: InputDecoration(
                       hintText: _isLogin ? 'كلمة المرور' : 'كلمة المرور (٨ أحرف بحروف وأرقام)',
                       prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20),
@@ -1027,7 +1131,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                         ),
                         child: Text(
                           'نسيت كلمة المرور؟',
-                          style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.w600),
+                          style: GoogleFonts.ibmPlexSansArabic(fontSize: 12, fontWeight: FontWeight.w600),
                         ),
                       ),
                     )
@@ -1036,88 +1140,155 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
 
                   const SizedBox(height: 8),
 
-                  ElevatedButton(
-                    onPressed: _busy ? null : _submitEmailAuth,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _selectedRole == 'priest' ? p.gold : p.accent,
-                      foregroundColor: _selectedRole == 'priest' ? const Color(0xFF19130A) : p.onAccent,
-                      minimumSize: const Size(double.infinity, 50),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      gradient: const LinearGradient(
+                        begin: Alignment.centerRight,
+                        end: Alignment.centerLeft,
+                        colors: [
+                          Color(0xFFF1D489),
+                          Color(0xFFE3BC63),
+                          Color(0xFFD6A84C),
+                        ],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFFEAC774).withValues(alpha: 0.30),
+                          blurRadius: 16,
+                          offset: const Offset(0, 5),
+                        ),
+                      ],
                     ),
-                    child: _busy
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-                          )
-                        : Text(
-                            _isLogin
-                                ? (_selectedRole == 'priest' ? 'دخول بوابة الأب الكاهن' : 'تسجيل الدخول')
-                                : (_selectedRole == 'priest' ? 'إنشاء حساب أب كاهن' : 'إنشاء الحساب'),
-                            style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 14.5),
-                          ),
+                    child: ElevatedButton(
+                      onPressed: _busy ? null : _submitEmailAuth,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        foregroundColor: const Color(0xFF0A1224),
+                        minimumSize: const Size(double.infinity, 52),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(28),
+                        ),
+                      ),
+                      child: _busy
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Color(0xFF0A1224),
+                              ),
+                            )
+                          : Text(
+                              _isLogin
+                                  ? (_selectedRole == 'priest'
+                                      ? 'دخول بوابة الأب الكاهن'
+                                      : 'تسجيل الدخول')
+                                  : (_selectedRole == 'priest'
+                                      ? 'إنشاء حساب أب كاهن'
+                                      : 'إنشاء الحساب'),
+                              style: AppTypography.ui(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                                color: const Color(0xFF0A1224),
+                              ),
+                            ),
+                    ),
                   ),
                 ],
               ),
             ),
-
-            const SizedBox(height: 14),
-
-            // Secondary Guest / Preview Entry (guards priest mode too so no accidental mix-up!)
-            OutlinedButton.icon(
-              onPressed: _busy
-                  ? null
-                  : () {
-                      if (!_ensurePriestGuardAccepted()) return;
-                      _proceedToPersonalization(guest: true);
-                    },
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 46),
-                backgroundColor: p.surface,
-                side: BorderSide(color: p.border),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-              ),
-              icon: Icon(Icons.arrow_back_rounded, size: 17, color: p.inkSecondary),
-              label: Text(
-                _selectedRole == 'priest'
-                    ? 'معاينة بوابة قدس أبونا كزائر'
-                    : 'كمّل كزائر من غير تسجيل',
-                style: GoogleFonts.cairo(fontSize: 13, fontWeight: FontWeight.w600, color: p.ink),
+                ),
               ),
             ),
+          ),
 
-            const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
-            Center(
-              child: GestureDetector(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const PrivacyPolicyView()),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-                  child: Text(
-                    'بياناتك ومذكراتك محفوظة بخصوصية تامة • سياسة الخصوصية',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.cairo(
-                      fontSize: 11.5,
-                      color: p.inkMuted,
-                      decoration: TextDecoration.underline,
-                      decorationColor: p.inkMuted.withValues(alpha: 0.5),
+          // Secondary Guest / Preview Entry (guards priest mode too so no accidental mix-up!)
+          StaggeredReveal(
+            controller: _entryCtrl,
+            index: 3,
+            totalItems: 4,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _busy
+                      ? null
+                      : () {
+                          HapticFeedback.lightImpact();
+                          if (!_ensurePriestGuardAccepted()) return;
+                          _proceedToPersonalization(guest: true);
+                        },
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 48),
+                    backgroundColor: p.isDark
+                        ? const Color(0xFF131E36).withValues(alpha: 0.85)
+                        : p.surface,
+                    side: BorderSide(color: p.border),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.arrow_back_rounded,
+                    size: 17,
+                    color: p.gold,
+                  ),
+                  label: Text(
+                    _selectedRole == 'priest'
+                        ? 'معاينة بوابة قدس أبونا كزائر'
+                        : 'كمّل كزائر من غير تسجيل',
+                    style: AppTypography.ui(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: p.ink,
                     ),
                   ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                Center(
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const PrivacyPolicyView(),
+                        ),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 6,
+                        horizontal: 12,
+                      ),
+                      child: Text(
+                        'بياناتك ومذكراتك محفوظة بخصوصية تامة • سياسة الخصوصية',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.ui(
+                          fontSize: 11.5,
+                          color: p.inkMuted,
+                          decoration: TextDecoration.underline,
+                          decorationColor: p.inkMuted.withValues(alpha: 0.5),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   /// Luminous Animated Lord Jesus Christ Hero with Multi-Scene Motion,
   /// Ken Burns Glide, Rotating Sacred Halo Rays, and Divine Light Sweep.
-  Widget _buildAnimatedChristHero() {
+  Widget _buildAnimatedChristHero(SkyAtmosphere sky) {
     final scene = _christScenes[_christSceneIndex];
     return AnimatedBuilder(
       animation: _ambientCtrl,
@@ -1262,11 +1433,20 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
             ),
             const SizedBox(height: 6),
             Text(
+              sky.greeting,
+              style: AppTypography.ui(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFFEAC774),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
               'أرثوذكسيا',
-              style: GoogleFonts.amiri(
-                fontSize: 33,
+              style: AppTypography.sacred(
+                fontSize: 34,
                 fontWeight: FontWeight.bold,
-                color: const Color(0xFFFBF3E4),
+                color: const Color(0xFFFAF6EE),
                 height: 1.05,
               ),
             ),
@@ -1326,7 +1506,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
               Expanded(
                 child: Text(
                   'رفيقك الروحي اليومي — شغّال بدون نت ومجاني بالكامل',
-                  style: GoogleFonts.cairo(
+                  style: GoogleFonts.ibmPlexSansArabic(
                     fontSize: 12.5,
                     fontWeight: FontWeight.bold,
                     color: p.ink,
@@ -1338,7 +1518,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
           const SizedBox(height: 8),
           Text(
             'أرثوذكسيا بيجمعلك كل اللي تحتاجه في حياتك الروحية في مكان واحد هادي وبسيط:',
-            style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary, height: 1.5),
+            style: GoogleFonts.ibmPlexSansArabic(fontSize: 11.5, color: p.inkSecondary, height: 1.5),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -1368,12 +1548,16 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
         children: [
           Icon(icon, size: 13.5, color: p.gold),
           const SizedBox(width: 5),
-          Text(
-            label,
-            style: GoogleFonts.cairo(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: p.ink,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.ibmPlexSansArabic(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: p.ink,
+              ),
             ),
           ),
         ],
@@ -1429,7 +1613,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.cairo(
+              style: GoogleFonts.ibmPlexSansArabic(
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
                 color: active ? p.ink : p.inkSecondary,
@@ -1441,7 +1625,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: GoogleFonts.cairo(
+              style: GoogleFonts.ibmPlexSansArabic(
                 fontSize: 10,
                 color: p.inkMuted,
               ),
@@ -1497,7 +1681,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
               isPriest
                   ? 'اختيارات بسيطة عشان نجهز واجهة قدسك ونطلّع كود أولاد اعترافك علطول.'
                   : 'خطوة سريعة عشان نجهزلك التحية اليومية وأقوال شفيعك الشخصي.',
-              style: GoogleFonts.cairo(fontSize: 12.5, color: p.inkSecondary, height: 1.55),
+              style: GoogleFonts.ibmPlexSansArabic(fontSize: 12.5, color: p.inkSecondary, height: 1.55),
             ),
             const SizedBox(height: 18),
 
@@ -1517,7 +1701,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                         label: Center(
                           child: Text(
                             prefix,
-                            style: GoogleFonts.cairo(
+                            style: GoogleFonts.ibmPlexSansArabic(
                               fontWeight: FontWeight.bold,
                               color: sel ? const Color(0xFF19130A) : p.ink,
                             ),
@@ -1532,7 +1716,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
               const SizedBox(height: 12),
               TextField(
                 controller: _nameCtrl,
-                style: GoogleFonts.cairo(color: p.ink, fontSize: 14),
+                style: GoogleFonts.ibmPlexSansArabic(color: p.ink, fontSize: 14),
                 decoration: const InputDecoration(
                   hintText: 'اسم قدسك (مثال: بولس جرجس)',
                   prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
@@ -1549,7 +1733,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
             ] else ...[
               Text(
                 'كيف نحب أن نناديك؟',
-                style: GoogleFonts.cairo(
+                style: GoogleFonts.ibmPlexSansArabic(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
                   color: p.ink,
@@ -1559,7 +1743,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
               TextField(
                 controller: _nameCtrl,
                 onChanged: (_) => setState(() {}),
-                style: GoogleFonts.cairo(color: p.ink, fontSize: 14.5),
+                style: GoogleFonts.ibmPlexSansArabic(color: p.ink, fontSize: 14.5),
                 decoration: const InputDecoration(
                   hintText: 'مثال: كيرلس، مريم، مينا...',
                   prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
@@ -1574,7 +1758,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                   Expanded(
                     child: Text(
                       'مواعيد تنبيه الصلاة باسمك (اختياري)',
-                      style: GoogleFonts.cairo(
+                      style: GoogleFonts.ibmPlexSansArabic(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                         color: p.ink,
@@ -1594,7 +1778,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                   Expanded(
                     child: Text(
                       'اختر شفيعك الشخصي',
-                      style: GoogleFonts.cairo(
+                      style: GoogleFonts.ibmPlexSansArabic(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
                         color: p.ink,
@@ -1603,7 +1787,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                   ),
                   Text(
                     'يمكن تغييره لاحقاً',
-                    style: GoogleFonts.cairo(fontSize: 11, color: p.inkMuted),
+                    style: GoogleFonts.ibmPlexSansArabic(fontSize: 11, color: p.inkMuted),
                   ),
                 ],
               ),
@@ -1668,7 +1852,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.cairo(
+                              style: GoogleFonts.ibmPlexSansArabic(
                                 fontSize: 11,
                                 fontWeight: selected ? FontWeight.bold : FontWeight.w600,
                                 color: selected ? p.accent : p.ink,
@@ -1714,7 +1898,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                               _storage.getConfessionFatherName().isNotEmpty
                                   ? 'أب اعترافي: ${_storage.getConfessionFatherName()}'
                                   : 'ربط بأب اعترافك (بكود أبونا أو الدليل)',
-                              style: GoogleFonts.cairo(
+                              style: GoogleFonts.ibmPlexSansArabic(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.bold,
                                 color: p.ink,
@@ -1724,7 +1908,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                               _storage.getConfessionFatherChurch().isNotEmpty
                                   ? _storage.getConfessionFatherChurch()
                                   : 'اختياري — تقدر تربط بكود قدسه أو تختار بعدين',
-                              style: GoogleFonts.cairo(fontSize: 11, color: p.inkSecondary),
+                              style: GoogleFonts.ibmPlexSansArabic(fontSize: 11, color: p.inkSecondary),
                             ),
                           ],
                         ),
@@ -1753,7 +1937,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
                     )
                   : Text(
                       isPriest ? 'الدخول لبوابة الأب الكاهن' : 'البدء الآن',
-                      style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 15),
+                      style: GoogleFonts.ibmPlexSansArabic(fontWeight: FontWeight.bold, fontSize: 15),
                     ),
             ),
           ],
@@ -1789,7 +1973,7 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
         child: Text(
           label,
           textAlign: TextAlign.center,
-          style: GoogleFonts.cairo(
+          style: GoogleFonts.ibmPlexSansArabic(
             fontSize: 12.5,
             fontWeight: active ? FontWeight.bold : FontWeight.w600,
             color: active ? p.ink : p.inkMuted,

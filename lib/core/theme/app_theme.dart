@@ -23,11 +23,12 @@ class AppTheme {
 
   static ThemeData _buildTheme(AppPalette p, Brightness brightness) {
     final isDark = brightness == Brightness.dark;
+    final uiFontFamily = GoogleFonts.ibmPlexSansArabic().fontFamily;
     final baseTextTheme = isDark
         ? ThemeData.dark().textTheme
         : ThemeData.light().textTheme;
     final styledTextTheme = baseTextTheme.apply(
-      fontFamily: GoogleFonts.cairo().fontFamily,
+      fontFamily: uiFontFamily,
       bodyColor: p.ink,
       displayColor: p.ink,
     );
@@ -36,7 +37,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       extensions: [p],
-      fontFamily: GoogleFonts.cairo().fontFamily,
+      fontFamily: uiFontFamily,
       textTheme: styledTextTheme,
       scaffoldBackgroundColor: p.canvas,
       canvasColor: p.canvas,
@@ -108,8 +109,8 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: p.surfaceSubtle,
-        hintStyle: GoogleFonts.cairo(color: p.inkMuted, fontSize: 13.5),
-        labelStyle: GoogleFonts.cairo(color: p.inkSecondary, fontSize: 13.5),
+        hintStyle: GoogleFonts.ibmPlexSansArabic(color: p.inkMuted, fontSize: 13.5),
+        labelStyle: GoogleFonts.ibmPlexSansArabic(color: p.inkSecondary, fontSize: 13.5),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -137,9 +138,9 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: GoogleFonts.cairo(
+          textStyle: GoogleFonts.ibmPlexSansArabic(
             fontSize: 15,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -151,7 +152,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
-          textStyle: GoogleFonts.cairo(
+          textStyle: GoogleFonts.ibmPlexSansArabic(
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
@@ -164,7 +165,7 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: p.isDark ? p.surfaceMuted : p.ink,
-        contentTextStyle: GoogleFonts.cairo(color: Colors.white, fontSize: 13),
+        contentTextStyle: GoogleFonts.ibmPlexSansArabic(color: Colors.white, fontSize: 13),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),

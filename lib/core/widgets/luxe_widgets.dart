@@ -186,7 +186,7 @@ class GoldIconTile extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: GoogleFonts.cairo(
+            style: GoogleFonts.ibmPlexSansArabic(
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
               color: p.ink,
@@ -261,7 +261,7 @@ class ThumbListCard extends StatelessWidget {
                       subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.cairo(
+                      style: GoogleFonts.ibmPlexSansArabic(
                         fontSize: 11.5,
                         color: p.inkSecondary,
                         height: 1.45,
@@ -314,18 +314,18 @@ class TitledPage extends StatelessWidget {
   }
 }
 
-/// Smooth subtle fade + slide transition used across the app.
+/// Smooth subtle fade + slide transition used across the app (also ideal for Hero flights!).
 Route<T> luxeRoute<T>(Widget page) {
   return PageRouteBuilder<T>(
-    transitionDuration: const Duration(milliseconds: 360),
-    reverseTransitionDuration: const Duration(milliseconds: 260),
+    transitionDuration: const Duration(milliseconds: 420),
+    reverseTransitionDuration: const Duration(milliseconds: 300),
     pageBuilder: (_, _, _) => page,
     transitionsBuilder: (_, a, _, child) {
       final curved = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
       return FadeTransition(
         opacity: curved,
         child: SlideTransition(
-          position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(curved),
+          position: Tween(begin: const Offset(0, 0.025), end: Offset.zero).animate(curved),
           child: child,
         ),
       );

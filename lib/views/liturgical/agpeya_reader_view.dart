@@ -7,6 +7,7 @@ import '../../core/services/speech_pronunciation_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/coptic_cross.dart';
+import '../../core/widgets/sacred_celebration_overlay.dart';
 import '../../core/widgets/sacred_section_banner.dart';
 import '../../models/agpeya_model.dart';
 import '../../providers/church_mode_provider.dart';
@@ -116,15 +117,10 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
       _hourLoggedToday = true;
       _savedResumeIdx = null;
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
-        content: Text(
-          'الرب يتقبل صلاتك — تم تسجيل ${_currentHour.nameAr} في قانونك الروحي ☦',
-          style: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.w600),
-        ),
-      ),
+    SacredCelebrationOverlay.show(
+      context,
+      title: 'الرب يتقبل صلاتك ☦',
+      subtitle: 'تم تسجيل ${_currentHour.nameAr} في قانونك الروحي',
     );
   }
 

@@ -84,20 +84,20 @@ class _SplashViewState extends State<SplashView> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final p = context.palette;
     return Scaffold(
-      backgroundColor: const Color(0xFF120E0B),
+      backgroundColor: const Color(0xFF0A1020),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // Deep warm sanctuary radial glow
+          // Deep Midnight Royal Sapphire radial sanctuary glow
           Container(
             decoration: const BoxDecoration(
               gradient: RadialGradient(
                 center: Alignment(0, -0.22),
-                radius: 0.95,
+                radius: 0.98,
                 colors: [
-                  Color(0xFF332316),
-                  Color(0xFF1A130D),
-                  Color(0xFF0E0B08),
+                  Color(0xFF1D315E),
+                  Color(0xFF111C38),
+                  Color(0xFF090F1E),
                 ],
               ),
             ),
@@ -202,9 +202,9 @@ class _SplashViewState extends State<SplashView> with TickerProviderStateMixin {
                     const SizedBox(height: 6),
                     Text(
                       '«أَنَا هُوَ نُورُ الْعَالَمِ» • الكنيسة في قلب يومك',
-                      style: GoogleFonts.cairo(
+                      style: GoogleFonts.ibmPlexSansArabic(
                         fontSize: 12.5,
-                        color: const Color(0xFFD9C7A7),
+                        color: const Color(0xFFB8C5DF),
                         letterSpacing: 0.2,
                       ),
                     ),

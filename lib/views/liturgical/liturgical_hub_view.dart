@@ -184,7 +184,7 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 36),
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 112),
           children: [
             // SECTION 1: ORSOZOXI-ORGANIZED HOLY KHOLAGY IN MODERN LUXURY STYLE
             _sectionHeading(p, 'الخولاجي المقدس (خطوة بخطوة)'),

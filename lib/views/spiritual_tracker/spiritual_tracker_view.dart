@@ -7,6 +7,7 @@ import '../../core/services/security_guard_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/sacred_celebration_overlay.dart';
 import '../../models/spiritual_tracker_model.dart';
 import '../../providers/spiritual_tracker_provider.dart';
 import '../liturgical/agpeya_view.dart';
@@ -338,13 +339,36 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
           appBar: AppBar(
             backgroundColor: p.background,
             elevation: 0,
-            title: Text(
-              'نوتتي الروحية',
-              style: GoogleFonts.amiri(
-                fontWeight: FontWeight.w700,
-                fontSize: 23,
-                color: p.ink,
-              ),
+            title: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Hero(
+                  tag: 'hero_tracker_icon',
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: p.gold.withValues(alpha: 0.14),
+                      border: Border.all(color: p.gold.withValues(alpha: 0.35)),
+                    ),
+                    child: Icon(Icons.edit_note_rounded, size: 17, color: p.gold),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'نوتتي الروحية',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.amiri(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 23,
+                      color: p.ink,
+                    ),
+                  ),
+                ),
+              ],
             ),
             actions: [
               TextButton.icon(
@@ -375,8 +399,8 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                       begin: Alignment.topRight,
                       end: Alignment.bottomLeft,
                       colors: p.isDark
-                          ? [const Color(0xFF281D13), const Color(0xFF19130D)]
-                          : [const Color(0xFFFFFBF2), const Color(0xFFF6ECDA)],
+                          ? [const Color(0xFF1A2B52), const Color(0xFF101B36)]
+                          : [const Color(0xFFFDFBF6), const Color(0xFFEEF1F8)],
                     ),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
@@ -570,8 +594,19 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                         hint: h.hint,
                         done: done,
                         onTap: () {
-                          HapticFeedback.lightImpact();
+                          final wasDone = done;
                           trackerProv.toggleAgpeyaHour(h.id);
+                          if (!wasDone) {
+                            SacredCelebrationOverlay.show(
+                              context,
+                              title: trackerProv.todayProgressScore >= 1.0
+                                  ? 'أتممت قانونك اليوم ☦'
+                                  : 'الرب يتقبل صلاتك ☦',
+                              subtitle: 'صلاة ${h.label}',
+                            );
+                          } else {
+                            HapticFeedback.selectionClick();
+                          }
                         },
                       );
                     }).toList(),
@@ -590,8 +625,17 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                         : 'اضغط ضغطة واحدة لما تقرأ حتى لو آيات بسيطة',
                     done: today.bibleChaptersRead > 0,
                     onTap: () {
-                      HapticFeedback.lightImpact();
+                      final wasDone = today.bibleChaptersRead > 0;
                       trackerProv.toggleBibleToday();
+                      if (!wasDone) {
+                        SacredCelebrationOverlay.show(
+                          context,
+                          title: 'بارك الرب قراءتك ☦',
+                          subtitle: 'سراج لرجلي كلامك ونور لسبيلي',
+                        );
+                      } else {
+                        HapticFeedback.selectionClick();
+                      }
                     },
                     trailing: today.bibleChaptersRead > 0
                         ? Row(

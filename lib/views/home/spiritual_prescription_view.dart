@@ -297,13 +297,36 @@ class _SpiritualPrescriptionViewState extends State<SpiritualPrescriptionView> {
         backgroundColor: p.background,
         elevation: 0,
         centerTitle: true,
-        title: Text(
-          'خلوة هادئة لقلبك',
-          style: GoogleFonts.amiri(
-            fontWeight: FontWeight.w700,
-            fontSize: 22,
-            color: p.ink,
-          ),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Hero(
+              tag: 'hero_retreat_icon',
+              child: Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: p.gold.withValues(alpha: 0.14),
+                  border: Border.all(color: p.gold.withValues(alpha: 0.35)),
+                ),
+                child: Icon(Icons.schedule_rounded, size: 16, color: p.gold),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                'خلوة هادئة لقلبك',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.amiri(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 22,
+                  color: p.ink,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
       body: ListView(

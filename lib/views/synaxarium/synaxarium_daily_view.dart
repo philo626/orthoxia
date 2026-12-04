@@ -152,7 +152,23 @@ class _SynaxariumDailyViewState extends State<SynaxariumDailyView> {
                     children: [
                       Row(
                         children: [
-                          CopticCross(size: 22, color: p.accent),
+                          Hero(
+                            tag: 'hero_synaxarium_icon',
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: p.gold.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(
+                                  color: p.gold.withValues(alpha: 0.32),
+                                ),
+                              ),
+                              child: Center(
+                                child: CopticCross(size: 20, color: p.accent),
+                              ),
+                            ),
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(

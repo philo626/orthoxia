@@ -486,13 +486,16 @@ class _MyPatronSaintViewState extends State<MyPatronSaintView> {
                 ),
                 child: Column(
                   children: [
-                    SaintIconAvatar(
-                      imageUrl: saintImageUrl,
-                      size: 164,
-                      shape: SaintAvatarShape.museumCard,
-                      saintName: saint.name,
-                      saintTitle: saint.title,
-                      enableFullViewer: true,
+                    Hero(
+                      tag: 'hero_patron_saint',
+                      child: SaintIconAvatar(
+                        imageUrl: saintImageUrl,
+                        size: 164,
+                        shape: SaintAvatarShape.museumCard,
+                        saintName: saint.name,
+                        saintTitle: saint.title,
+                        enableFullViewer: true,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     Container(

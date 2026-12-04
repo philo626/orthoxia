@@ -1,22 +1,24 @@
 import 'dart:convert';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/app_release_helper.dart';
 import '../../core/services/coptic_calendar_service.dart';
 import '../../core/services/coptic_fast_service.dart';
-import '../../core/services/home_widget_sync_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/patron_saint_service.dart';
 import '../../core/services/reading_state_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/widgets/blessing_poster_studio_sheet.dart';
 import '../../core/widgets/luxe_widgets.dart';
-import '../../core/widgets/sacred_section_banner.dart';
+import '../../core/widgets/sacred_celebration_overlay.dart';
 import '../../core/widgets/saint_icon_avatar.dart';
+import '../../core/widgets/sapphire_home_widgets.dart';
+import '../../models/agpeya_model.dart';
 import '../../models/katameros_model.dart';
 import '../../providers/bible_provider.dart';
 import '../../providers/spiritual_tracker_provider.dart';
@@ -30,6 +32,7 @@ import '../confession/my_father_schedule_view.dart';
 import '../conscience/conscience_exam_view.dart';
 import '../coptic_academy/coptic_academy_view.dart';
 import '../icons/christ_icons_gallery_view.dart';
+import '../liturgical/agpeya_reader_view.dart';
 import '../liturgical/fractions_library_view.dart';
 import '../liturgical/katameros_view.dart';
 import '../liturgical/raising_of_incense_view.dart';
@@ -55,6 +58,12 @@ import '../treasures/sermons_library_view.dart';
 import '../treasures/service_notebook_view.dart';
 import 'spiritual_prescription_view.dart';
 
+/// Concept #2 («ليالي السماء» — Midnight Royal Sapphire & Soft Gold) Home Screen:
+/// - Dynamic Morning / Midday / Evening / Night sky atmosphere & greeting
+/// - Scroll-driven Parallax Hero Sanctuary Card with Animated Progress Ring
+/// - Staggered card entrance animations & Hero transitions to destination screens
+/// - Offline Lottie celebration when completing prayers / spiritual habits
+/// - Crisp Haptic Feedback + IBM Plex Sans Arabic (UI) & Amiri (Verses/Spiritual)
 class HomeDashboardView extends StatefulWidget {
   final void Function(int tabIndex, {int? subTab}) onNavigateTab;
 
@@ -64,16 +73,44 @@ class HomeDashboardView extends StatefulWidget {
   State<HomeDashboardView> createState() => _HomeDashboardViewState();
 }
 
-class _HomeDashboardViewState extends State<HomeDashboardView> {
+class _HomeDashboardViewState extends State<HomeDashboardView>
+    with SingleTickerProviderStateMixin {
+  final ScrollController _scrollController = ScrollController();
+  late final AnimationController _staggerCtrl;
+
   KatamerosDay? _katameros;
+  List<AgpeyaHour> _agpeyaHours = [];
   AppUpdateNotice? _updateNotice;
   bool _showReviewCard = false;
+
+  static const Map<String, String> _agpeyaLabels = {
+    'prime': 'صلاة باكر',
+    'terce': 'صلاة الثالثة',
+    'sext': 'صلاة السادسة',
+    'none': 'صلاة التاسعة',
+    'vespers': 'صلاة الغروب',
+    'compline': 'صلاة النوم',
+    'midnight': 'صلاة نصف الليل',
+  };
 
   @override
   void initState() {
     super.initState();
+    _staggerCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 860),
+    )..forward();
     _loadData();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAskNotificationPermission());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _maybeAskNotificationPermission(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _staggerCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
@@ -83,8 +120,18 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         PatronSaintService.ensureLoaded(),
         ReadingStateService().ensureLoaded(),
       ]);
-      final katamerosRaw = await rootBundle.loadString('assets/data/katameros.json');
+      final katamerosRaw =
+          await rootBundle.loadString('assets/data/katameros.json');
       _katameros = KatamerosDay.fromJson(jsonDecode(katamerosRaw));
+
+      try {
+        final agpeyaRaw =
+            await rootBundle.loadString('assets/data/agpeya.json');
+        _agpeyaHours = (jsonDecode(agpeyaRaw) as List)
+            .map((e) => AgpeyaHour.fromJson(e))
+            .toList();
+      } catch (_) {}
+
       final releaseHelper = AppReleaseHelper();
       _updateNotice = await releaseHelper.checkForSoftUpdate();
       _showReviewCard = await releaseHelper.recordActiveDayAndCheckReview();
@@ -96,63 +143,29 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     }
   }
 
-  ({String hourTitle, String subtitle, String imageAsset}) _currentLiturgicalMoment() {
-    final h = DateTime.now().hour;
-    if (h >= 5 && h < 9) {
-      return (
-        hourTitle: 'صلاة باكر',
-        subtitle: 'ابدأ يومك بهدوء ومزامير الصبح',
-        imageAsset: 'assets/images/christ_good_shepherd.jpg',
-      );
-    } else if (h >= 9 && h < 12) {
-      return (
-        hourTitle: 'صلاة التالتة',
-        subtitle: 'وقفة صلاة سريعة في وسط الشغل',
-        imageAsset: 'assets/images/christ_pantocrator.jpg',
-      );
-    } else if (h >= 12 && h < 15) {
-      return (
-        hourTitle: 'صلاة السادسة',
-        subtitle: 'دقيقة سلام في نص اليوم',
-        imageAsset: 'assets/images/christ_pantocrator.jpg',
-      );
-    } else if (h >= 15 && h < 17) {
-      return (
-        hourTitle: 'صلاة التاسعة',
-        subtitle: 'خلوة هادية آخر النهار',
-        imageAsset: 'assets/images/christ_good_shepherd.jpg',
-      );
-    } else if (h >= 17 && h < 20) {
-      return (
-        hourTitle: 'صلاة الغروب',
-        subtitle: 'بداية يوم قبطي جديد بسلام',
-        imageAsset: 'assets/images/christ_resurrection.jpg',
-      );
-    } else if (h >= 20 && h < 23) {
-      return (
-        hourTitle: 'صلاة النوم',
-        subtitle: 'سلّم يومك في إيد ربنا قبل ما تنام',
-        imageAsset: 'assets/images/christ_resurrection.jpg',
-      );
+  String _firstNameOrEmpty() {
+    final storage = StorageService();
+    if (!storage.hasCustomUserName()) return '';
+    final raw = storage.getUserName().trim();
+    if (raw.isEmpty || raw == 'ضيف أرثوذكسيا' || raw == 'صديق أرثوذكسيا') {
+      return '';
     }
-    return (
-      hourTitle: 'صلاة نص الليل',
-      subtitle: 'سهرة هادية وتسبيح حلو مع الكنيسة',
-      imageAsset: 'assets/images/christ_resurrection.jpg',
-    );
+    return raw.split(RegExp(r'\s+')).first;
   }
 
-  String _timeGreeting() {
-    final storage = StorageService();
-    final hasName = storage.hasCustomUserName();
-    final firstName = hasName ? storage.getUserName().split(' ').first : '';
-    final h = DateTime.now().hour;
-    final prefix = (h >= 5 && h < 12)
-        ? 'صباح الخير والبركة'
-        : (h >= 12 && h < 17)
-            ? 'سلام ونعمة'
-            : 'مساء السلام والبركة';
-    return firstName.isNotEmpty ? '$prefix يا $firstName' : prefix;
+  void _openRecommendedAgpeyaHour(String hourId) {
+    HapticFeedback.mediumImpact();
+    final matched = _agpeyaHours.where((h) => h.id == hourId).toList();
+    if (matched.isNotEmpty) {
+      Navigator.push(
+        context,
+        luxeRoute(
+          AgpeyaReaderView(hour: matched.first, allHours: _agpeyaHours),
+        ),
+      );
+      return;
+    }
+    widget.onNavigateTab(1, subTab: 1);
   }
 
   Future<void> _maybeAskNotificationPermission() async {
@@ -172,7 +185,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
           backgroundColor: p.surface,
           title: Text(
             'تذكير هادي لصلاتك ويومك',
-            style: GoogleFonts.amiri(
+            style: AppTypography.sacred(
               fontWeight: FontWeight.bold,
               fontSize: 22,
               color: p.ink,
@@ -184,7 +197,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             children: [
               Text(
                 'اختار التنبيهات الهادية اللي تفكّرك بربنا من غير إزعاج:',
-                style: GoogleFonts.cairo(fontSize: 13, color: p.inkSecondary),
+                style: AppTypography.ui(fontSize: 13, color: p.inkSecondary),
               ),
               const SizedBox(height: 10),
               CheckboxListTile(
@@ -192,14 +205,21 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                 activeColor: p.accent,
                 checkColor: p.onAccent,
                 value: wantDailyVerse,
-                onChanged: (v) => setDlg(() => wantDailyVerse = v ?? false),
+                onChanged: (v) {
+                  HapticFeedback.selectionClick();
+                  setDlg(() => wantDailyVerse = v ?? false);
+                },
                 title: Text(
                   'آية النهاردة وقول شفيعك',
-                  style: GoogleFonts.cairo(fontSize: 13.5, fontWeight: FontWeight.w600, color: p.ink),
+                  style: AppTypography.ui(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: p.ink,
+                  ),
                 ),
                 subtitle: Text(
                   'الصبح الساعة ٨:٠٠ ص',
-                  style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkMuted),
+                  style: AppTypography.ui(fontSize: 11.5, color: p.inkMuted),
                 ),
               ),
               CheckboxListTile(
@@ -207,14 +227,21 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                 activeColor: p.accent,
                 checkColor: p.onAccent,
                 value: wantFamilyPrayer,
-                onChanged: (v) => setDlg(() => wantFamilyPrayer = v ?? false),
+                onChanged: (v) {
+                  HapticFeedback.selectionClick();
+                  setDlg(() => wantFamilyPrayer = v ?? false);
+                },
                 title: Text(
                   'تذكير صلاة البيت بالليل',
-                  style: GoogleFonts.cairo(fontSize: 13.5, fontWeight: FontWeight.w600, color: p.ink),
+                  style: AppTypography.ui(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: p.ink,
+                  ),
                 ),
                 subtitle: Text(
                   'بالليل الساعة ٩:٠٠ م (اختياري)',
-                  style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkMuted),
+                  style: AppTypography.ui(fontSize: 11.5, color: p.inkMuted),
                 ),
               ),
             ],
@@ -222,10 +249,11 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text('بعدين', style: GoogleFonts.cairo(color: p.inkMuted)),
+              child: Text('بعدين', style: AppTypography.ui(color: p.inkMuted)),
             ),
             ElevatedButton(
               onPressed: () async {
+                HapticFeedback.mediumImpact();
                 Navigator.pop(ctx);
                 if (wantDailyVerse || wantFamilyPrayer) {
                   await NotificationService().requestPermission();
@@ -242,7 +270,226 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     );
   }
 
+  /// Sleek 1-Tap Quick Daily Rule Bottom Sheet triggered by tapping the Progress Ring!
+  void _showQuickRuleCheckInSheet(BuildContext context) {
+    final p = context.palette;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Consumer<SpiritualTrackerProvider>(
+        builder: (_, prov, _) {
+          final rule = prov.spiritualRule;
+          final today = prov.todayLog;
+          final done = prov.todayRuleCompletedCount;
+          final total = prov.todayRuleTotalCount;
+
+          return ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
+                decoration: BoxDecoration(
+                  color: p.surface.withValues(alpha: p.isDark ? 0.94 : 0.98),
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(28)),
+                  border: Border(
+                    top: BorderSide(color: p.goldBorder, width: 1.1),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 42,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: p.border,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'قانوني النهاردة',
+                                  style: AppTypography.sacred(
+                                    fontSize: 23,
+                                    fontWeight: FontWeight.bold,
+                                    color: p.ink,
+                                  ),
+                                ),
+                                Text(
+                                  'علّم بضغطة واحدة — أنجزت ${toArabicDigits('$done من $total')}',
+                                  style: AppTypography.ui(
+                                    fontSize: 12.5,
+                                    color: p.inkSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              Navigator.pop(ctx);
+                              Navigator.push(
+                                context,
+                                luxeRoute(const SpiritualTrackerView()),
+                              );
+                            },
+                            icon: Icon(Icons.edit_note_rounded,
+                                size: 18, color: p.gold),
+                            label: Text(
+                              'النوتة كاملة',
+                              style: AppTypography.ui(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: p.gold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final hourId in rule.agpeyaHourIds)
+                            _quickToggleTile(
+                              p: p,
+                              label: _agpeyaLabels[hourId] ?? hourId,
+                              done:
+                                  today.completedAgpeyaHourIds.contains(hourId),
+                              onTap: () {
+                                final wasDone = today.completedAgpeyaHourIds
+                                    .contains(hourId);
+                                prov.toggleAgpeyaHour(hourId);
+                                if (!wasDone) {
+                                  final completedAll =
+                                      prov.todayProgressScore >= 1.0;
+                                  SacredCelebrationOverlay.show(
+                                    context,
+                                    title: completedAll
+                                        ? 'أتممت قانونك اليوم ☦'
+                                        : 'الرب يتقبل صلاتك ☦',
+                                    subtitle: _agpeyaLabels[hourId],
+                                  );
+                                } else {
+                                  HapticFeedback.selectionClick();
+                                }
+                              },
+                            ),
+                          if (rule.trackBible)
+                            _quickToggleTile(
+                              p: p,
+                              label: 'قراءة الإنجيل',
+                              done: today.bibleChaptersRead > 0,
+                              onTap: () {
+                                final wasDone = today.bibleChaptersRead > 0;
+                                prov.toggleBibleToday();
+                                if (!wasDone) {
+                                  SacredCelebrationOverlay.show(
+                                    context,
+                                    title: 'بارك الرب قراءتك ☦',
+                                    subtitle: 'كلمة الله سراج لرجلك',
+                                  );
+                                } else {
+                                  HapticFeedback.selectionClick();
+                                }
+                              },
+                            ),
+                          if (rule.trackHeartPrayer)
+                            _quickToggleTile(
+                              p: p,
+                              label: 'خلوة وصلاة خاصة',
+                              done: today.personalPrayerMinutes > 0,
+                              onTap: () {
+                                final wasDone = today.personalPrayerMinutes > 0;
+                                prov.toggleHeartPrayerToday();
+                                if (!wasDone) {
+                                  SacredCelebrationOverlay.show(
+                                    context,
+                                    title: 'الرب يتقبل صلاتك ☦',
+                                  );
+                                } else {
+                                  HapticFeedback.selectionClick();
+                                }
+                              },
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _quickToggleTile({
+    required AppPalette p,
+    required String label,
+    required bool done,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: done
+              ? p.gold.withValues(alpha: p.isDark ? 0.22 : 0.16)
+              : p.surfaceSubtle,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: done ? p.gold : p.border,
+            width: done ? 1.3 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              done
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: 18,
+              color: done ? p.gold : p.inkMuted,
+            ),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: AppTypography.ui(
+                fontSize: 13,
+                fontWeight: done ? FontWeight.w700 : FontWeight.w500,
+                color: done ? p.ink : p.inkSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _openPersonalGuarded(BuildContext context, String label, Widget page) {
+    HapticFeedback.lightImpact();
     if (StorageService().isGuestMode()) {
       final p = context.palette;
       showDialog(
@@ -251,7 +498,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
           backgroundColor: p.surface,
           title: Text(
             'قسم خاص ($label)',
-            style: GoogleFonts.amiri(
+            style: AppTypography.sacred(
               fontWeight: FontWeight.bold,
               color: p.ink,
               fontSize: 21,
@@ -259,12 +506,16 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
           ),
           content: Text(
             'أنت داخل كزائر دلوقتي. عشان تحفظ نوتة الاعتراف ونوتتك الروحية بخصوصية وأمان على موبايلك، سجّل دخول الأول.',
-            style: GoogleFonts.cairo(color: p.inkSecondary, fontSize: 13, height: 1.55),
+            style: AppTypography.ui(
+              color: p.inkSecondary,
+              fontSize: 13,
+              height: 1.55,
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: Text('بعدين', style: GoogleFonts.cairo(color: p.inkMuted)),
+              child: Text('بعدين', style: AppTypography.ui(color: p.inkMuted)),
             ),
             ElevatedButton(
               onPressed: () {
@@ -282,6 +533,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   }
 
   void _showFastingInfoSheet(BuildContext context, CopticFastStatus fast) {
+    HapticFeedback.selectionClick();
     final p = context.palette;
     showModalBottomSheet(
       context: context,
@@ -299,7 +551,10 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
               child: Container(
                 width: 40,
                 height: 4,
-                decoration: BoxDecoration(color: p.border, borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(
+                  color: p.border,
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -307,16 +562,26 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
               fast.title.isNotEmpty
                   ? fast.title
                   : (fast.isFastingToday
-                      ? (fast.fishAllowed ? 'النهاردة صوم مسموح فيه بالسمك' : 'النهاردة صوم نباتي')
+                      ? (fast.fishAllowed
+                          ? 'النهاردة صوم مسموح فيه بالسمك'
+                          : 'النهاردة صوم نباتي')
                       : 'النهاردة فطار'),
-              style: GoogleFonts.amiri(fontSize: 22, fontWeight: FontWeight.bold, color: p.ink),
+              style: AppTypography.sacred(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: p.ink,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               fast.abstinenceGuide.isNotEmpty
                   ? '${fast.abstinenceGuide}\n${fast.spiritualMessage}'
                   : 'حسب تقويم الكنيسة القبطية الأرثوذكسية.',
-              style: GoogleFonts.cairo(fontSize: 13.5, color: p.inkSecondary, height: 1.6),
+              style: AppTypography.ui(
+                fontSize: 13.5,
+                color: p.inkSecondary,
+                height: 1.6,
+              ),
             ),
           ],
         ),
@@ -324,27 +589,18 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     );
   }
 
-  /// Organized categorized directory sheet keeping ALL 20+ extra treasures & tools
-  /// neatly grouped in 1 calm place so the Home screen stays peaceful & breathable!
   void _showAllTreasuresSheet(BuildContext context) {
+    HapticFeedback.lightImpact();
     final p = context.palette;
 
     final groups = <({
       String title,
-      List<({String title, String sub, IconData icon, VoidCallback onTap})> items
+      List<({String title, String sub, IconData icon, VoidCallback onTap})>
+          items
     })>[
       (
         title: 'الصلوات والطقوس',
         items: [
-          (
-            title: 'القداسات والأجبية',
-            sub: 'الباسيلي • الغريغوري • الكيرلسي • السبع صلوات',
-            icon: Icons.church_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              widget.onNavigateTab(1, subTab: 0);
-            },
-          ),
           (
             title: 'التسبحة والبصخة',
             sub: 'الإبصلمودية الكيهكية والسنوية وأسبوع الآلام',
@@ -382,35 +638,47 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             },
           ),
           (
+            title: 'اتعلّم المرد معايا (٣٠٥ مرد ولحن)',
+            sub: 'اتدرّب على مردات القداس والألحان بالقبطي والنطق',
+            icon: Icons.school_rounded,
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(context, luxeRoute(const LearnResponseView()));
+            },
+          ),
+          (
             title: 'شرح الطقس القبطي',
             sub: 'معاني رموز وأدوات المذبح والكنيسة',
             icon: Icons.menu_book_rounded,
             onTap: () {
               Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const LiturgicalEncyclopediaView()));
+              Navigator.push(
+                context,
+                luxeRoute(const LiturgicalEncyclopediaView()),
+              );
             },
           ),
         ],
       ),
       (
-        title: 'المكتبة والمدائح والعظات',
+        title: 'المكتبة والمدائح والتاريخ',
         items: [
           (
-            title: 'الكتاب المقدس والتفسير',
-            sub: '٧٣ سفر بالتفسير الفوري لكل آية',
-            icon: Icons.auto_stories_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              widget.onNavigateTab(2, subTab: 0);
-            },
-          ),
-          (
             title: 'المدائح والتماجيد (٣٨٥)',
-            sub: 'مدائح العذراء وأبو سيفين والقديسين بفلترة الحروف بنظام أورذوكسي',
+            sub: 'مدائح العذراء والقديسين بفلترة الحروف',
             icon: Icons.library_music_rounded,
             onTap: () {
               Navigator.pop(context);
               Navigator.push(context, luxeRoute(const MadayehLibraryView()));
+            },
+          ),
+          (
+            title: 'الكنيسة عبر الزمن (٣٦٠° وأرشيف)',
+            sub: 'شاهد الكنيسة المعلقة والأديرة بين الماضي واليوم',
+            icon: Icons.vrpano_rounded,
+            onTap: () {
+              Navigator.pop(context);
+              Navigator.push(context, luxeRoute(const ChurchTimeTravelView()));
             },
           ),
           (
@@ -432,15 +700,6 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             },
           ),
           (
-            title: 'الكنيسة عبر الزمن (٣٦٠° وأرشيف)',
-            sub: 'اسحب الشريط الزمني وشاهد المعلقة ومارجرجس والأنبا أنطونيوس وأبو سرجة في عصرين',
-            icon: Icons.vrpano_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const ChurchTimeTravelView()));
-            },
-          ),
-          (
             title: 'تاريخ الكنيسة والمجامع',
             sub: 'من مارمرقس الرسول عبر العصور',
             icon: Icons.account_balance_rounded,
@@ -455,8 +714,21 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         title: 'حياتي الروحية والخدمة',
         items: [
           (
+            title: 'نوتة الاعتراف',
+            sub: 'خاصة ومشفّرة على موبايلك بخصوصية تامة',
+            icon: Icons.lock_outline_rounded,
+            onTap: () {
+              Navigator.pop(context);
+              _openPersonalGuarded(
+                context,
+                'نوتة الاعتراف',
+                const ConscienceExamView(),
+              );
+            },
+          ),
+          (
             title: 'محتاجين / عندنا — شبكة موارد الكنائس',
-            sub: 'تشارك المعدات والكتب وخدام الإشارة بين الكنائس بدون أرقام شخصية',
+            sub: 'تشارك المعدات والكتب وخدام الإشارة بدون أرقام شخصية',
             icon: Icons.handshake_rounded,
             onTap: () {
               Navigator.pop(context);
@@ -469,7 +741,10 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             icon: Icons.cake_rounded,
             onTap: () {
               Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const CopticBirthdaySaintsView()));
+              Navigator.push(
+                context,
+                luxeRoute(const CopticBirthdaySaintsView()),
+              );
             },
           ),
           (
@@ -505,13 +780,16 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             icon: Icons.checklist_rounded,
             onTap: () {
               Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const CommunionReadinessView()));
+              Navigator.push(
+                context,
+                luxeRoute(const CommunionReadinessView()),
+              );
             },
           ),
           (
             title: 'اتعلّم القبطي',
             sub: '٣٢ حرف قبطي بالبطاقات والتدريبات',
-            icon: Icons.school_rounded,
+            icon: Icons.translate_rounded,
             onTap: () {
               Navigator.pop(context);
               Navigator.push(context, luxeRoute(const CopticAcademyView()));
@@ -534,7 +812,12 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
               Navigator.pop(context);
               Navigator.push(
                 context,
-                luxeRoute(const TitledPage(title: 'المسابقات القبطية', child: TriviaGameView())),
+                luxeRoute(
+                  const TitledPage(
+                    title: 'المسابقات القبطية',
+                    child: TriviaGameView(),
+                  ),
+                ),
               );
             },
           ),
@@ -544,7 +827,10 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             icon: Icons.collections_outlined,
             onTap: () {
               Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const ChristIconsGalleryView()));
+              Navigator.push(
+                context,
+                luxeRoute(const ChristIconsGalleryView()),
+              );
             },
           ),
         ],
@@ -556,7 +842,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
       isScrollControlled: true,
       backgroundColor: p.surface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) => DraggableScrollableSheet(
         expand: false,
@@ -569,7 +855,10 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             Container(
               width: 42,
               height: 4,
-              decoration: BoxDecoration(color: p.border, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(
+                color: p.border,
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
@@ -578,7 +867,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                   Expanded(
                     child: Text(
                       'كل كنوز الكنيسة والخدمة',
-                      style: GoogleFonts.amiri(
+                      style: AppTypography.sacred(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
                         color: p.ink,
@@ -602,7 +891,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                       padding: const EdgeInsets.only(top: 10, bottom: 8),
                       child: Text(
                         g.title,
-                        style: GoogleFonts.cairo(
+                        style: AppTypography.ui(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
                           color: p.gold,
@@ -612,29 +901,40 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                     Container(
                       decoration: BoxDecoration(
                         color: p.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: p.border),
                       ),
                       child: Column(
                         children: [
                           for (int i = 0; i < g.items.length; i++) ...[
-                            if (i > 0) Divider(height: 1, color: p.border, indent: 54),
+                            if (i > 0)
+                              Divider(height: 1, color: p.border, indent: 54),
                             ListTile(
-                              onTap: g.items[i].onTap,
+                              onTap: () {
+                                HapticFeedback.lightImpact();
+                                g.items[i].onTap();
+                              },
                               leading: Container(
-                                width: 36,
-                                height: 36,
+                                width: 38,
+                                height: 38,
                                 decoration: BoxDecoration(
                                   color: p.goldSoft,
-                                  borderRadius: BorderRadius.circular(11),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: p.goldBorder.withValues(alpha: 0.6),
+                                  ),
                                 ),
-                                child: Icon(g.items[i].icon, size: 19, color: p.gold),
+                                child: Icon(
+                                  g.items[i].icon,
+                                  size: 19,
+                                  color: p.gold,
+                                ),
                               ),
                               title: Text(
                                 g.items[i].title,
-                                style: GoogleFonts.cairo(
+                                style: AppTypography.ui(
                                   fontSize: 13.5,
-                                  fontWeight: FontWeight.bold,
+                                  fontWeight: FontWeight.w700,
                                   color: p.ink,
                                 ),
                               ),
@@ -642,9 +942,16 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                                 g.items[i].sub,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
+                                style: AppTypography.ui(
+                                  fontSize: 11.5,
+                                  color: p.inkSecondary,
+                                ),
                               ),
-                              trailing: Icon(Icons.chevron_left_rounded, size: 18, color: p.inkMuted),
+                              trailing: Icon(
+                                Icons.chevron_left_rounded,
+                                size: 18,
+                                color: p.inkMuted,
+                              ),
                             ),
                           ],
                         ],
@@ -665,1052 +972,954 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     final p = context.palette;
     final themeProv = context.watch<ThemeProvider>();
     final trackerProv = context.watch<SpiritualTrackerProvider>();
-    final copticCivil = CopticCalendarService.todayCivil();
-    final copticToday = CopticCalendarService.todayLiturgical();
-    final isAfterVespers = CopticCalendarService.isAfterVespers();
-    final fast = CopticFastService.getTodayFastStatus();
-    final moment = _currentLiturgicalMoment();
-    final dailyCompanion = HomeWidgetSyncService.todayMoment();
 
-    final saint = PatronSaintService.getSaintById(StorageService().getPatronSaintId());
+    final now = DateTime.now();
+    final atmosphere =
+        SkyAtmosphere.forTime(now, firstName: _firstNameOrEmpty());
+    final copticCivil = CopticCalendarService.todayCivil(now);
+    final copticToday = CopticCalendarService.todayLiturgical(now);
+    final isAfterVespers = CopticCalendarService.isAfterVespers(now);
+    final fast = CopticFastService.getTodayFastStatus(now);
+    final todayVerse = NotificationService.getTodayVerse(
+      now,
+      StorageService().getUserVerseSalt(),
+    );
+
+    final saint =
+        PatronSaintService.getSaintById(StorageService().getPatronSaintId());
     final saintImgUrl = PatronSaintService.getImageUrlForSaint(saint);
     final dailyQuote = PatronSaintService.getDailyQuote(saint.id);
 
-    final todayLog = trackerProv.todayLog;
-    final streak = trackerProv.activeStreakDays;
-    final progressRatio = HomeWidgetSyncService.weeklyProgressRatio(streak);
-    final milestoneText = HomeWidgetSyncService.milestoneLabelAr(streak);
-    final streakLabel = HomeWidgetSyncService.streakTitleAr(streak);
+    final doneCount = trackerProv.todayRuleCompletedCount;
+    final totalCount = trackerProv.todayRuleTotalCount;
 
     final st = StorageService();
     final isPriest = st.isPriestRole();
-    final fatherName = st.getConfessionFatherName();
-    final fatherChurch = st.getConfessionFatherChurch();
     final hasFather = st.getConfessionFatherUid().isNotEmpty;
 
     return Scaffold(
       backgroundColor: p.canvas,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(0, 10, 0, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // 1. CALM WARM MASTHEAD
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _timeGreeting(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.amiri(
-                                  fontSize: 25,
-                                  fontWeight: FontWeight.bold,
-                                  color: p.ink,
-                                  height: 1.15,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Text(
-                                    '${copticCivil.formatted} • ${copticCivil.seasonName}',
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 11.5,
-                                      color: p.inkSecondary,
-                                    ),
-                                  ),
-                                  if (isAfterVespers &&
-                                      copticToday.day != copticCivil.day)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 7, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: p.surfaceElevated,
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(
-                                            color: p.border, width: 0.8),
-                                      ),
-                                      child: Text(
-                                        'عشية ${copticToday.day} ${copticToday.monthName}',
-                                        style: GoogleFonts.cairo(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w600,
-                                          color: p.inkMuted,
-                                        ),
-                                      ),
-                                    ),
-                                  GestureDetector(
-                                    onTap: () => _showFastingInfoSheet(context, fast),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: p.goldSoft,
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(color: p.goldBorder, width: 0.8),
-                                      ),
-                                      child: Text(
-                                        !fast.isFastingToday
-                                            ? 'فطار'
-                                            : (fast.fishAllowed ? 'صوم بسمك' : 'صوم نباتي'),
-                                        style: GoogleFonts.cairo(
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.bold,
-                                          color: p.gold,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        LuxeCircleButton(
-                          icon: Icons.search_rounded,
-                          size: 38,
-                          tooltip: 'دوّر في التطبيق',
-                          onTap: () => Navigator.push(context, luxeRoute(const GlobalSearchView())),
-                        ),
-                        const SizedBox(width: 6),
-                        LuxeCircleButton(
-                          icon: p.isDark ? Icons.wb_sunny_outlined : Icons.dark_mode_outlined,
-                          size: 38,
-                          tooltip: p.isDark ? 'الوضع النهاري' : 'الوضع الليلي',
-                          onTap: () {
-                            themeProv.setThemeMode(
-                              p.isDark ? AppThemeMode.lightParchment : AppThemeMode.darkGold,
-                            );
-                          },
-                        ),
-                        const SizedBox(width: 6),
-                        Tooltip(
-                          message: 'حسابي والإعدادات',
-                          child: GestureDetector(
-                            onTap: () async {
-                              HapticFeedback.selectionClick();
-                              await Navigator.push(context, luxeRoute(const ProfileSettingsView()));
-                              if (mounted) setState(() {});
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(color: p.gold, width: 1.4),
-                              ),
-                              child: SaintIconAvatar(
-                                imageUrl: saintImgUrl,
-                                size: 35,
-                                shape: SaintAvatarShape.circle,
-                                showBorder: false,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // 0. Dynamic Sky Atmosphere Gradient + Parallax Starlight Motes
+          AnimatedBuilder(
+            animation: _scrollController,
+            builder: (_, _) {
+              final offset =
+                  _scrollController.hasClients ? _scrollController.offset : 0.0;
+              return Container(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment(0, -0.78 - (offset * 0.0005).clamp(-0.2, 0.25)),
+                    radius: 1.25,
+                    colors: p.isDark
+                        ? atmosphere.skyGlowColorsDark
+                        : atmosphere.skyGlowColorsLight,
                   ),
+                ),
+                child: CustomPaint(
+                  painter: SapphireStarlightPainter(
+                    scrollOffset: offset,
+                    isDark: p.isDark,
+                  ),
+                ),
+              );
+            },
+          ),
 
-                  // Optional Soft Update Banner (when newer Play Store release is published in app_config/android)
-                  if (_updateNotice != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: p.goldSoft,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: p.gold),
+          // Main Scrollable Sanctuary Content
+          SafeArea(
+            bottom: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: SingleChildScrollView(
+                  controller: _scrollController,
+                  physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 118),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 1. TOP HEADER — Dynamic Greeting + Date + Fasting Pill + Glass Action Circles
+                      StaggeredReveal(
+                        controller: _staggerCtrl,
+                        index: 0,
+                        child: _buildHeader(
+                          p: p,
+                          themeProv: themeProv,
+                          atmosphere: atmosphere,
+                          copticCivil: copticCivil,
+                          copticToday: copticToday,
+                          isAfterVespers: isAfterVespers,
+                          fast: fast,
+                          saintImgUrl: saintImgUrl,
                         ),
+                      ),
+
+                      if (_updateNotice != null) ...[
+                        const SizedBox(height: 12),
+                        _buildSoftUpdateBanner(p),
+                      ],
+
+                      const SizedBox(height: 18),
+
+                      // 2. CALM ROYAL SANCTUARY HERO CARD (Parallax + Amiri Verse + Animated Ring + Gold CTA)
+                      StaggeredReveal(
+                        controller: _staggerCtrl,
+                        index: 1,
+                        child: _buildHeroSanctuaryCard(
+                          p: p,
+                          atmosphere: atmosphere,
+                          verseText: todayVerse.text,
+                          verseRef: todayVerse.reference,
+                          doneCount: doneCount,
+                          totalCount: totalCount,
+                        ),
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // 3. WIDE FEATURED CARD — «الخولاجي المقدس والقداسات»
+                      StaggeredReveal(
+                        controller: _staggerCtrl,
+                        index: 2,
+                        child: _buildWideLiturgiesCard(p),
+                      ),
+
+                      const SizedBox(height: 14),
+
+                      // 4. TWO SIDE-BY-SIDE CARDS — «القطمارس اليومي» & «السنكسار اليومي» (Hero Transitions!)
+                      StaggeredReveal(
+                        controller: _staggerCtrl,
+                        index: 3,
                         child: Row(
                           children: [
-                            Icon(Icons.system_update_rounded, color: p.gold, size: 22),
-                            const SizedBox(width: 10),
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'إصدار جديد من أرثوذكسيا${_updateNotice!.latestVersionName.isNotEmpty ? ' (${_updateNotice!.latestVersionName})' : ''}',
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: p.ink,
-                                    ),
-                                  ),
-                                  Text(
-                                    _updateNotice!.whatsNewAr,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.cairo(fontSize: 11, color: p.inkSecondary),
-                                  ),
-                                ],
+                              child: _buildTwinReadingCard(
+                                p: p,
+                                heroTag: 'hero_katameros_icon',
+                                icon: Icons.menu_book_rounded,
+                                title: 'القطمارس اليومي',
+                                subtitle: 'قراءات القداس',
+                                onTap: () {
+                                  if (_katameros != null) {
+                                    Navigator.push(
+                                      context,
+                                      luxeRoute(
+                                        KatamerosView(katameros: _katameros!),
+                                      ),
+                                    );
+                                  }
+                                },
                               ),
-                            ),
-                            TextButton(
-                              onPressed: () =>
-                                  AppReleaseHelper().openStoreListing(_updateNotice!.storeUrl),
-                              child: Text(
-                                'تحديث',
-                                style: GoogleFonts.cairo(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: p.accent,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              icon: Icon(Icons.close_rounded, size: 17, color: p.inkMuted),
-                              onPressed: () {
-                                final code = _updateNotice!.latestVersionCode;
-                                setState(() => _updateNotice = null);
-                                AppReleaseHelper().dismissUpdateNotice(code);
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                  // 2. ZONE 1 — ATMOSPHERIC «نوتتي الروحية • وسط الدوشة اطلب سلامه» HERO CARD
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(26),
-                        border: Border.all(
-                          color: const Color(0xFFF0C665).withValues(alpha: 0.35),
-                          width: 1.1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: p.isDark ? 0.48 : 0.18),
-                            blurRadius: 22,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(25),
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              child: SafeAssetImage(
-                                moment.imageAsset,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                            Positioned.fill(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    stops: const [0.0, 0.42, 1.0],
-                                    colors: [
-                                      const Color(0xFF14110D).withValues(alpha: 0.68),
-                                      const Color(0xFF1B1610).withValues(alpha: 0.62),
-                                      const Color(0xFF120F0C).withValues(alpha: 0.94),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  // Top comfort headline + share poster
-                                  Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              dailyCompanion.headline,
-                                              style: GoogleFonts.cairo(
-                                                fontSize: 19,
-                                                fontWeight: FontWeight.w800,
-                                                color: const Color(0xFFFAF4E8),
-                                                height: 1.25,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 3),
-                                            Text(
-                                              dailyCompanion.arrowPrayer,
-                                              style: GoogleFonts.cairo(
-                                                fontSize: 12.5,
-                                                color: const Color(0xFFE7D8BC),
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      IconButton(
-                                        tooltip: 'شارك الآية كصورة',
-                                        onPressed: () {
-                                          BlessingPosterStudioSheet.show(
-                                            context,
-                                            title: dailyCompanion.headline,
-                                            bodyText: dailyCompanion.verse,
-                                            reference: dailyCompanion.verseRef,
-                                          );
-                                        },
-                                        icon: const Icon(
-                                          Icons.ios_share_rounded,
-                                          size: 19,
-                                          color: Color(0xFFF0C665),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-
-                                  const SizedBox(height: 18),
-
-                                  // Center Streak & Arrow Prayer
-                                  Center(
-                                    child: Text(
-                                      'خطوة بخطوة مع ربنا • وصلت لـ',
-                                      style: GoogleFonts.cairo(
-                                        fontSize: 11.5,
-                                        color: const Color(0xFFD9CBB2),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        streakLabel,
-                                        style: GoogleFonts.cairo(
-                                          fontSize: 28,
-                                          fontWeight: FontWeight.w900,
-                                          color: const Color(0xFFF3CA6A),
-                                          height: 1.15,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      const Icon(
-                                        Icons.local_fire_department_rounded,
-                                        color: Color(0xFFF3CA6A),
-                                        size: 28,
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    dailyCompanion.verse,
-                                    textAlign: TextAlign.center,
-                                    style: GoogleFonts.amiri(
-                                      fontSize: 16.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: const Color(0xFFF7F1E5),
-                                      height: 1.5,
-                                    ),
-                                  ),
-                                  Text(
-                                    '— ${dailyCompanion.verseRef} —',
-                                    textAlign: TextAlign.center,
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 11,
-                                      color: const Color(0xFFCBBBA0),
-                                    ),
-                                  ),
-
-                                  const SizedBox(height: 12),
-
-                                  // Weekly Golden Progress Bar
-                                  Text(
-                                    milestoneText,
-                                    textAlign: TextAlign.center,
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 11.5,
-                                      color: const Color(0xFFE7D9BE),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(10),
-                                    child: LinearProgressIndicator(
-                                      value: progressRatio,
-                                      minHeight: 7,
-                                      backgroundColor: Colors.white.withValues(alpha: 0.16),
-                                      valueColor: const AlwaysStoppedAnimation<Color>(
-                                        Color(0xFFF2C968),
-                                      ),
-                                    ),
-                                  ),
-
-                                  const SizedBox(height: 14),
-
-                                  // 1-Tap Daily Spiritual Note Check-ins (Zero Friction!)
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    alignment: WrapAlignment.center,
-                                    children: [
-                                      _quickCheckPill(
-                                        label: todayLog.agpeyaHoursCompleted > 0
-                                            ? 'صليت (${todayLog.agpeyaHoursCompleted}) ✓'
-                                            : 'صليت دلوقتي',
-                                        done: todayLog.agpeyaHoursCompleted > 0,
-                                        onTap: () {
-                                          HapticFeedback.lightImpact();
-                                          trackerProv.incrementAgpeyaHours();
-                                        },
-                                      ),
-                                      _quickCheckPill(
-                                        label: todayLog.bibleChaptersRead > 0
-                                            ? 'قرأت (${todayLog.bibleChaptersRead}) ✓'
-                                            : 'قرأت إصحاح',
-                                        done: todayLog.bibleChaptersRead > 0,
-                                        onTap: () {
-                                          HapticFeedback.lightImpact();
-                                          trackerProv.incrementBibleChapters();
-                                        },
-                                      ),
-                                      _quickCheckPill(
-                                        label: todayLog.tookCommunion ? 'قداس وتناول ✓' : 'قداس النهاردة',
-                                        done: todayLog.tookCommunion,
-                                        onTap: () {
-                                          HapticFeedback.lightImpact();
-                                          trackerProv.toggleCommunion();
-                                        },
-                                      ),
-                                    ],
-                                  ),
-
-                                  const SizedBox(height: 14),
-
-                                  // 2 Clear Action Buttons: Start Current Prayer Hour | Open Full Spiritual Note
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        flex: 3,
-                                        child: ElevatedButton.icon(
-                                          onPressed: () => widget.onNavigateTab(1, subTab: 1),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: const Color(0xFFF0C665),
-                                            foregroundColor: const Color(0xFF1A140A),
-                                            minimumSize: const Size(0, 44),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(13),
-                                            ),
-                                          ),
-                                          icon: const Icon(Icons.auto_stories_rounded, size: 17),
-                                          label: Text(
-                                            'صلّي ${moment.hourTitle}',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: GoogleFonts.cairo(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        flex: 2,
-                                        child: OutlinedButton(
-                                          onPressed: () => Navigator.push(
-                                            context,
-                                            luxeRoute(const SpiritualTrackerView()),
-                                          ),
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor: const Color(0xFFF5EFE4),
-                                            side: BorderSide(
-                                              color: const Color(0xFFF0C665).withValues(alpha: 0.55),
-                                            ),
-                                            minimumSize: const Size(0, 44),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(13),
-                                            ),
-                                          ),
-                                          child: Text(
-                                            'نوتتي الروحية',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: GoogleFonts.cairo(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // Daily Personalized Spiritual Encouragement Strip
-                  Builder(
-                    builder: (context) {
-                      final dailyEnc = trackerProv.getDailyEncouragement();
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(18),
-                          onTap: () => Navigator.push(
-                            context,
-                            luxeRoute(const SpiritualTrackerView()),
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: p.surfaceElevated,
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: p.goldBorder),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 34,
-                                  height: 34,
-                                  decoration: BoxDecoration(
-                                    color: p.goldSoft,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: p.goldBorder),
-                                  ),
-                                  child: Icon(
-                                    Icons.wb_sunny_outlined,
-                                    size: 18,
-                                    color: p.accent,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'تشجيع يومك • ${dailyEnc.title}',
-                                        style: GoogleFonts.cairo(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                          color: p.accent,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        dailyEnc.body,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.cairo(
-                                          fontSize: 11.8,
-                                          color: p.ink,
-                                          height: 1.5,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.chevron_left_rounded,
-                                  size: 18,
-                                  color: p.inkMuted,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-
-                  // Automatic Upcoming Feast / Fast Countdown Strip (within 14 days)
-                  _buildUpcomingFeastStrip(p),
-
-                  // Optional Abouna Offline Exercise Strip (if active)
-                  _buildAbounaExerciseStrip(p),
-
-                  // Optional Bible Resume Strip (if active)
-                  _buildBibleResumeStrip(p),
-
-                  // 3. ZONE 2 — «قراءات النهاردة» (2 Clean Cards)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                    child: Text(
-                      'قراءات النهاردة',
-                      style: GoogleFonts.amiri(
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
-                        color: p.ink,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: SacredThumbItemCard(
-                            imageAsset: 'assets/images/thumb_katameros.jpg',
-                            title: 'قراءات القداس',
-                            subtitle: 'القطمارس النهاردة',
-                            onTap: () {
-                              if (_katameros != null) {
-                                Navigator.push(
-                                  context,
-                                  luxeRoute(KatamerosView(katameros: _katameros!)),
-                                );
-                              }
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: SacredThumbItemCard(
-                            imageAsset: 'assets/images/thumb_synaxarium.jpg',
-                            title: 'سنكسار النهاردة',
-                            subtitle: CopticCalendarService.isAfterVespers()
-                                ? 'تذكار بكرة (عشية)'
-                                : copticToday.formatted,
-                            onTap: () => Navigator.push(
-                              context,
-                              luxeRoute(const SynaxariumDailyView()),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  // 4. ZONE 3 — «كنيستي وأبونا» (1 Clean Grouped Sanctuary Card!)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                    child: Text(
-                      'كنيستي وأبونا',
-                      style: GoogleFonts.amiri(
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
-                        color: p.ink,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: p.goldBorder),
-                      ),
-                      child: Column(
-                        children: [
-                          _sanctuaryMenuRow(
-                            p: p,
-                            icon: Icons.menu_book_rounded,
-                            title: 'القداسات الإلهية (الخولاجي الكامل)',
-                            subtitle: 'الباسيلي والغريغوري والكيرلسي — اختر عرضك: عربي • قبطي • English • خط كبير • إشارة',
-                            onTap: () => widget.onNavigateTab(1, subTab: 0),
-                          ),
-                          Divider(height: 1, color: p.border, indent: 58),
-                          _sanctuaryMenuRow(
-                            p: p,
-                            icon: Icons.handshake_rounded,
-                            title: 'محتاجين / عندنا • شبكة موارد الكنائس',
-                            subtitle: 'بروجيكتور، صوتيات، كتب مدارس أحد أو خادم إشارة — بدون أرقام شخصية',
-                            onTap: () => Navigator.push(
-                              context,
-                              luxeRoute(const ChurchResourcesView()),
-                            ),
-                          ),
-                          Divider(height: 1, color: p.border, indent: 58),
-                          _sanctuaryMenuRow(
-                            p: p,
-                            icon: Icons.vrpano_rounded,
-                            title: 'الكنيسة عبر الزمن • ١٢ كنيسة بجولة ٣٦٠°',
-                            subtitle: 'استكشف ٣٦٠° داخل المعلقة والبطرسية والمرقسية وأديرة الأنبا أنطونيوس وبولا والمحرق والمزيد',
-                            onTap: () => Navigator.push(
-                              context,
-                              luxeRoute(const ChurchTimeTravelView()),
-                            ),
-                          ),
-                          Divider(height: 1, color: p.border, indent: 58),
-                          _sanctuaryMenuRow(
-                            p: p,
-                            icon: Icons.event_available_rounded,
-                            title: isPriest
-                                ? 'لوحة أبونا • خدمتي النهاردة'
-                                : (hasFather ? 'مواعيد أبونا • $fatherName' : 'مواعيد أبونا'),
-                            subtitle: isPriest
-                                ? 'إدارة مواعيد الاعتراف والقداس والافتقاد'
-                                : (hasFather && fatherChurch.isNotEmpty
-                                    ? '$fatherChurch • سجّل حضورك بخصوصية'
-                                    : 'اربط حسابك بكود أب اعترافك بخصوصية تامة'),
-                            onTap: () async {
-                              if (isPriest) {
-                                Navigator.of(context).pushAndRemoveUntil(
-                                  luxeRoute(const PriestNavigationShell()),
-                                  (_) => false,
-                                );
-                                return;
-                              }
-                              await Navigator.push(
-                                context,
-                                luxeRoute(
-                                  hasFather
-                                      ? const MyFatherScheduleView()
-                                      : const FathersDirectoryView(),
-                                ),
-                              );
-                              if (mounted) setState(() {});
-                            },
-                          ),
-                          Divider(height: 1, color: p.border, indent: 58),
-                          _sanctuaryMenuRow(
-                            p: p,
-                            icon: Icons.school_rounded,
-                            title: 'اتعلّم المرد معايا (٣٠٥ مرد ولحن)',
-                            subtitle: 'اتدرّب على مردات القداس والألحان بالقبطي والنطق + «جرّب لوحدك»',
-                            onTap: () => Navigator.push(
-                              context,
-                              luxeRoute(const LearnResponseView()),
-                            ),
-                          ),
-                          Divider(height: 1, color: p.border, indent: 58),
-                          _sanctuaryMenuRow(
-                            p: p,
-                            icon: Icons.cake_rounded,
-                            title: 'اتولدت إمتى؟ • قديسين يوم ميلادك',
-                            subtitle: 'اكتب تاريخ ميلادك واعرف يومك القبطي وقديسين السنكسار في نفس التاريخ',
-                            onTap: () async {
-                              await Navigator.push(
-                                context,
-                                luxeRoute(const CopticBirthdaySaintsView()),
-                              );
-                              if (mounted) setState(() {});
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  // 5. ZONE 4 — 4 CALM CORE SHORTCUTS + «كل باقي كنوز الكنيسة»
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                    child: Text(
-                      'معاك طول اليوم',
-                      style: GoogleFonts.amiri(
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
-                        color: p.ink,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: GridView.count(
-                      crossAxisCount: 2,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                      childAspectRatio: 1.95,
-                      children: [
-                        SacredThumbItemCard(
-                          imageAsset: 'assets/images/christ_good_shepherd.jpg',
-                          title: 'خلوة ٥ دقايق',
-                          subtitle: 'كلام يريح قلبك دلوقتي',
-                          onTap: () => Navigator.push(
-                            context,
-                            luxeRoute(const SpiritualPrescriptionView()),
-                          ),
-                        ),
-                        SacredThumbItemCard(
-                          imageAsset: 'assets/images/banner_confession.jpg',
-                          title: 'نوتة الاعتراف',
-                          subtitle: 'خاصة ومشفّرة على موبايلك',
-                          onTap: () => _openPersonalGuarded(
-                            context,
-                            'نوتة الاعتراف',
-                            const ConscienceExamView(),
-                          ),
-                        ),
-                        SacredThumbItemCard(
-                          imageAsset: 'assets/images/banner_pascha.jpg',
-                          title: 'البصخة والتسبحة',
-                          subtitle: '٩ أيام أسبوع الآلام كاملة',
-                          onTap: () => widget.onNavigateTab(1, subTab: 2),
-                        ),
-                        SacredThumbItemCard(
-                          imageAsset: 'assets/images/bible_cover.jpg',
-                          title: 'الكتاب والتفسير',
-                          subtitle: '٧٣ سفر بالتفسير الفوري',
-                          onTap: () => widget.onNavigateTab(2, subTab: 0),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  // Personal Patron Saint Compact Card
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: PressScale(
-                      scale: 0.985,
-                      onTap: () async {
-                        await Navigator.push(context, luxeRoute(const MyPatronSaintView()));
-                        if (mounted) setState(() {});
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(13),
-                        decoration: BoxDecoration(
-                          color: p.surface,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: p.border),
-                        ),
-                        child: Row(
-                          children: [
-                            SaintIconAvatar(
-                              imageUrl: saintImgUrl,
-                              size: 54,
-                              shape: SaintAvatarShape.arch,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'شفيعي • ${saint.shortName}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: p.gold,
-                                    ),
-                                  ),
-                                  Text(
-                                    '«${dailyQuote.quote}»',
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.amiri(
-                                      fontSize: 15.5,
-                                      height: 1.45,
-                                      color: p.ink,
-                                    ),
-                                  ),
-                                ],
+                              child: _buildTwinReadingCard(
+                                p: p,
+                                heroTag: 'hero_synaxarium_icon',
+                                icon: Icons.history_edu_rounded,
+                                title: 'السنكسار اليومي',
+                                subtitle: isAfterVespers
+                                    ? 'تذكار بكرة (عشية)'
+                                    : toArabicDigits(copticToday.formatted),
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    luxeRoute(const SynaxariumDailyView()),
+                                  );
+                                },
                               ),
                             ),
-                            Icon(Icons.chevron_left_rounded, size: 18, color: p.inkMuted),
                           ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // 5. FOUR CIRCULAR QUICK-ACCESS GLASS TILES (Concept #2 Signature Row)
+                      StaggeredReveal(
+                        controller: _staggerCtrl,
+                        index: 4,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: _buildCircularQuickTile(
+                                p: p,
+                                icon: Icons.auto_stories_rounded,
+                                label: 'الأجبية',
+                                onTap: () =>
+                                    widget.onNavigateTab(1, subTab: 1),
+                              ),
+                            ),
+                            Expanded(
+                              child: _buildCircularQuickTile(
+                                p: p,
+                                heroTag: 'hero_tracker_icon',
+                                icon: Icons.edit_note_rounded,
+                                label: 'نوتتي الروحية',
+                                onTap: () => Navigator.push(
+                                  context,
+                                  luxeRoute(const SpiritualTrackerView()),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: _buildCircularQuickTile(
+                                p: p,
+                                icon: Icons.event_available_rounded,
+                                label: isPriest ? 'لوحة أبونا' : 'مواعيد أبونا',
+                                onTap: () async {
+                                  if (isPriest) {
+                                    Navigator.of(context).pushAndRemoveUntil(
+                                      luxeRoute(const PriestNavigationShell()),
+                                      (_) => false,
+                                    );
+                                    return;
+                                  }
+                                  await Navigator.push(
+                                    context,
+                                    luxeRoute(
+                                      hasFather
+                                          ? const MyFatherScheduleView()
+                                          : const FathersDirectoryView(),
+                                    ),
+                                  );
+                                  if (mounted) setState(() {});
+                                },
+                              ),
+                            ),
+                            Expanded(
+                              child: _buildCircularQuickTile(
+                                p: p,
+                                heroTag: 'hero_retreat_icon',
+                                icon: Icons.schedule_rounded,
+                                label: 'خلوة ٥ دقايق',
+                                onTap: () => Navigator.push(
+                                  context,
+                                  luxeRoute(const SpiritualPrescriptionView()),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // 6. CONTEXTUAL STRIPS (Only shown when relevant) + PATRON SAINT + ALL TREASURES
+                      StaggeredReveal(
+                        controller: _staggerCtrl,
+                        index: 5,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildUpcomingFeastStrip(p),
+                            _buildAbounaExerciseStrip(p),
+                            _buildBibleResumeStrip(p),
+                            _buildPatronSaintCard(
+                              p: p,
+                              saintName: saint.shortName,
+                              saintImgUrl: saintImgUrl,
+                              quote: dailyQuote.quote,
+                            ),
+                            if (_showReviewCard) ...[
+                              const SizedBox(height: 12),
+                              _buildReviewCard(p),
+                            ],
+                            const SizedBox(height: 14),
+                            _buildAllTreasuresButton(p),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader({
+    required AppPalette p,
+    required ThemeProvider themeProv,
+    required SkyAtmosphere atmosphere,
+    required CopticDate copticCivil,
+    required CopticDate copticToday,
+    required bool isAfterVespers,
+    required CopticFastStatus fast,
+    required String saintImgUrl,
+  }) {
+    final fastLabel = !fast.isFastingToday
+        ? 'فطار'
+        : (fast.fishAllowed ? 'صوم بسمك' : 'صوم نباتي');
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                atmosphere.greeting,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.ui(
+                  fontSize: 22.5,
+                  fontWeight: FontWeight.w700,
+                  color: p.ink,
+                  height: 1.25,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '${toArabicDigits(copticCivil.formatted)} • ${copticCivil.seasonName}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.ui(
+                  fontSize: 12.5,
+                  color: p.inkSecondary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  GestureDetector(
+                    onTap: () => _showFastingInfoSheet(context, fast),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            p.gold,
+                            p.gold.withValues(alpha: 0.85),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: p.gold.withValues(alpha: 0.24),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Text(
+                        fastLabel,
+                        style: AppTypography.ui(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: p.onAccent,
                         ),
                       ),
                     ),
                   ),
-
-                  const SizedBox(height: 14),
-
-                  // Gentle Play Store Review Card (shown AT MOST ONCE after 4+ distinct days of use)
-                  if (_showReviewCard) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: p.surface,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: p.goldBorder),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(Icons.star_rounded, color: p.gold, size: 22),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'لو «أرثوذكسيا» بتساعدك في صلاتك اليومية',
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: p.ink,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'تقييمك السريع على Google Play بيساعد أسر وشباب أكتر يلاقوا التطبيق ويستفيدوا منه ☦',
-                              style: GoogleFonts.cairo(
-                                fontSize: 11.5,
-                                color: p.inkSecondary,
-                                height: 1.5,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: ElevatedButton.icon(
-                                    onPressed: () {
-                                      setState(() => _showReviewCard = false);
-                                      AppReleaseHelper().markReviewHandled();
-                                      AppReleaseHelper().openStoreListing();
-                                    },
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: p.accent,
-                                      foregroundColor: p.onAccent,
-                                      padding: const EdgeInsets.symmetric(vertical: 9),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                    icon: const Icon(Icons.star_rate_rounded, size: 18),
-                                    label: Text(
-                                      'تقييم على المتجر',
-                                      style: GoogleFonts.cairo(
-                                          fontSize: 12, fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                TextButton(
-                                  onPressed: () {
-                                    setState(() => _showReviewCard = false);
-                                    AppReleaseHelper().markReviewHandled();
-                                  },
-                                  child: Text(
-                                    'لاحقاً',
-                                    style: GoogleFonts.cairo(
-                                        fontSize: 12, color: p.inkMuted),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                  if (isAfterVespers && copticToday.day != copticCivil.day)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.surface.withValues(alpha: 0.82),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: p.border, width: 0.9),
+                      ),
+                      child: Text(
+                        'عشية ${toArabicDigits('${copticToday.day}')} ${copticToday.monthName}',
+                        style: AppTypography.ui(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: p.inkSecondary,
                         ),
                       ),
                     ),
-                  ],
-
-                  // 1 Clean Button to Explore All Remaining Organized Church Treasures
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    child: OutlinedButton.icon(
-                      onPressed: () => _showAllTreasuresSheet(context),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: p.ink,
-                        side: BorderSide(color: p.goldBorder),
-                        backgroundColor: p.surface,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _glassCircleIcon(
+              p: p,
+              icon: Icons.search_rounded,
+              tooltip: 'دوّر في التطبيق',
+              onTap: () => Navigator.push(
+                context,
+                luxeRoute(const GlobalSearchView()),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _glassCircleIcon(
+              p: p,
+              icon: p.isDark
+                  ? Icons.wb_sunny_outlined
+                  : Icons.dark_mode_outlined,
+              tooltip: p.isDark ? 'الوضع النهاري' : 'وضع ليالي السماء',
+              onTap: () {
+                themeProv.setThemeMode(
+                  p.isDark ? AppThemeMode.lightParchment : AppThemeMode.darkGold,
+                );
+              },
+            ),
+            const SizedBox(width: 8),
+            Tooltip(
+              message: 'حسابي والإعدادات',
+              child: PressScale(
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    luxeRoute(const ProfileSettingsView()),
+                  );
+                  if (mounted) setState(() {});
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: p.gold.withValues(alpha: 0.85),
+                      width: 1.4,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: p.gold.withValues(alpha: 0.16),
+                        blurRadius: 10,
                       ),
-                      icon: Icon(Icons.grid_view_rounded, color: p.gold, size: 19),
-                      label: Text(
-                        'باقي كنوز الكنيسة والخدمة (المدائح، صلاة يسوع، العظات، المسابقات...)',
-                        style: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.bold),
+                    ],
+                  ),
+                  child: SaintIconAvatar(
+                    imageUrl: saintImgUrl,
+                    size: 35,
+                    shape: SaintAvatarShape.circle,
+                    showBorder: false,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _glassCircleIcon({
+    required AppPalette p,
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: PressScale(
+        onTap: onTap,
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: p.isDark
+                ? const Color(0xFF18243E).withValues(alpha: 0.82)
+                : p.surface,
+            border: Border.all(
+              color: p.isDark
+                  ? Colors.white.withValues(alpha: 0.14)
+                  : p.border,
+              width: 1,
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: 19,
+            color: p.isDark ? p.gold : p.ink,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeroSanctuaryCard({
+    required AppPalette p,
+    required SkyAtmosphere atmosphere,
+    required String verseText,
+    required String verseRef,
+    required int doneCount,
+    required int totalCount,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: const Color(0xFFEAC774).withValues(alpha: p.isDark ? 0.42 : 0.55),
+          width: 1.15,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF050A18).withValues(alpha: p.isDark ? 0.52 : 0.18),
+            blurRadius: 28,
+            offset: const Offset(0, 14),
+          ),
+          BoxShadow(
+            color: const Color(0xFFEAC774).withValues(alpha: p.isDark ? 0.10 : 0.08),
+            blurRadius: 22,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(27),
+        child: Stack(
+          children: [
+            // Deep Midnight Royal Sapphire Gradient Canvas
+            Positioned.fill(
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xFF1B2E58),
+                      Color(0xFF142244),
+                      Color(0xFF0E1730),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            // Parallax Sacred Backdrop Image (subtle depth on scroll!)
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _scrollController,
+                builder: (_, child) {
+                  final scrollOffset = _scrollController.hasClients
+                      ? _scrollController.offset
+                      : 0.0;
+                  final dy = (scrollOffset * 0.28).clamp(-36.0, 48.0);
+                  return Transform.translate(
+                    offset: Offset(0, dy),
+                    child: Transform.scale(
+                      scale: 1.16,
+                      child: child,
+                    ),
+                  );
+                },
+                child: Opacity(
+                  opacity: 0.14,
+                  child: SafeAssetImage(
+                    atmosphere.heroImageAsset,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+            ),
+
+            // Top Luminous Champagne-Gold Horizon Glow (Concept #2 signature sheen!)
+            Positioned(
+              top: -38,
+              left: 0,
+              right: 0,
+              height: 92,
+              child: IgnorePointer(
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: Alignment.topCenter,
+                      radius: 0.9,
+                      colors: [
+                        const Color(0xFFF6DF9E).withValues(alpha: 0.42),
+                        const Color(0xFFEAC774).withValues(alpha: 0.12),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // Subtle Share Verse Button in top-left corner
+            Positioned(
+              top: 10,
+              left: 10,
+              child: IconButton(
+                tooltip: 'شارك الآية كصورة',
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  BlessingPosterStudioSheet.show(
+                    context,
+                    title: 'آية النهاردة',
+                    bodyText: verseText,
+                    reference: verseRef,
+                  );
+                },
+                icon: Icon(
+                  Icons.ios_share_rounded,
+                  size: 18,
+                  color: const Color(0xFFEAC774).withValues(alpha: 0.85),
+                ),
+              ),
+            ),
+
+            // Calm Centered Hero Sanctuary Content
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 28, 22, 22),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    verseText,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.sacred(
+                      fontSize: 23,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFFFAF6EE),
+                      height: 1.55,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    toArabicDigits(verseRef),
+                    textAlign: TextAlign.center,
+                    style: AppTypography.ui(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: const Color(0xFFAEC0E0),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Animated Progress Ring (tap for 1-tap rule check-in + Lottie celebration!)
+                  Center(
+                    child: Tooltip(
+                      message: 'اضغط لتحديث قانونك اليومي',
+                      child: AnimatedProgressRing(
+                        completed: doneCount,
+                        total: totalCount,
+                        size: 86,
+                        onTap: () => _showQuickRuleCheckInSheet(context),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Signature Champagne-Gold Pill CTA Button
+                  PressScale(
+                    scale: 0.97,
+                    onTap: () =>
+                        _openRecommendedAgpeyaHour(atmosphere.agpeyaHourId),
+                    child: Container(
+                      height: 52,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(30),
+                        gradient: const LinearGradient(
+                          begin: Alignment.centerRight,
+                          end: Alignment.centerLeft,
+                          colors: [
+                            Color(0xFFF1D489),
+                            Color(0xFFE3BC63),
+                            Color(0xFFD6A84C),
+                          ],
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFEAC774).withValues(alpha: 0.34),
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: Text(
+                          atmosphere.ctaLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.ui(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF0A1224),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _quickCheckPill({
-    required String label,
-    required bool done,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
+  Widget _buildWideLiturgiesCard(AppPalette p) {
+    return PressScale(
+      scale: 0.98,
+      onTap: () => widget.onNavigateTab(1, subTab: 0),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
         decoration: BoxDecoration(
-          color: done
-              ? const Color(0xFFF0C665).withValues(alpha: 0.24)
-              : Colors.white.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(20),
+          color: p.isDark
+              ? const Color(0xFF141E35).withValues(alpha: 0.92)
+              : p.surface,
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(
-            color: done
-                ? const Color(0xFFF0C665)
-                : Colors.white.withValues(alpha: 0.22),
+            color: p.gold.withValues(alpha: p.isDark ? 0.50 : 0.45),
+            width: 1.1,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: p.shadow,
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
         ),
-        child: Text(
-          label,
-          style: GoogleFonts.cairo(
-            fontSize: 11.5,
-            fontWeight: FontWeight.bold,
-            color: done ? const Color(0xFFF5D47D) : const Color(0xFFF5EFE4),
-          ),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: p.gold.withValues(alpha: p.isDark ? 0.12 : 0.10),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: p.gold.withValues(alpha: 0.32),
+                ),
+              ),
+              child: Icon(
+                Icons.church_outlined,
+                color: p.gold,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'الخولاجي المقدس والقداسات',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.ui(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: p.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'رفع البخور • الباسيلي • الغريغوري • الكيرلسي',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.ui(
+                      fontSize: 12,
+                      color: p.inkSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_left_rounded,
+              color: p.gold.withValues(alpha: 0.8),
+              size: 22,
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _sanctuaryMenuRow({
+  Widget _buildTwinReadingCard({
     required AppPalette p,
+    required String heroTag,
     required IconData icon,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(18),
+    return PressScale(
+      scale: 0.97,
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 20, 14, 18),
+        decoration: BoxDecoration(
+          color: p.isDark
+              ? const Color(0xFF141E35).withValues(alpha: 0.90)
+              : p.surface,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: p.isDark
+                ? Colors.white.withValues(alpha: 0.11)
+                : p.border,
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: p.shadow,
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Hero(
+              tag: heroTag,
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: p.gold.withValues(alpha: p.isDark ? 0.12 : 0.10),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(
+                    color: p.gold.withValues(alpha: 0.28),
+                  ),
+                ),
+                child: Icon(icon, color: p.gold, size: 25),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppTypography.ui(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: p.ink,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppTypography.ui(
+                fontSize: 11,
+                color: p.inkMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCircularQuickTile({
+    required AppPalette p,
+    String? heroTag,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    final circleBadge = Container(
+      width: 58,
+      height: 58,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: p.isDark
+            ? const Color(0xFF17223B).withValues(alpha: 0.90)
+            : p.surface,
+        border: Border.all(
+          color: p.isDark
+              ? Colors.white.withValues(alpha: 0.13)
+              : p.border,
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: p.shadow,
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Icon(icon, color: p.gold, size: 24),
+    );
+
+    return PressScale(
+      scale: 0.94,
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          heroTag != null
+              ? Hero(tag: heroTag, child: circleBadge)
+              : circleBadge,
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppTypography.ui(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: p.inkSecondary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPatronSaintCard({
+    required AppPalette p,
+    required String saintName,
+    required String saintImgUrl,
+    required String quote,
+  }) {
+    return PressScale(
+      scale: 0.985,
+      onTap: () async {
+        await Navigator.push(context, luxeRoute(const MyPatronSaintView()));
+        if (mounted) setState(() {});
+      },
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: p.isDark
+              ? const Color(0xFF131D34).withValues(alpha: 0.88)
+              : p.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: p.border),
+        ),
         child: Row(
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: p.goldSoft,
-                borderRadius: BorderRadius.circular(12),
+            Hero(
+              tag: 'hero_patron_saint',
+              child: SaintIconAvatar(
+                imageUrl: saintImgUrl,
+                size: 52,
+                shape: SaintAvatarShape.arch,
               ),
-              child: Icon(icon, size: 20, color: p.gold),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1718,20 +1927,25 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    title,
+                    'شفيعي • $saintName',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.cairo(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.bold,
-                      color: p.ink,
+                    style: AppTypography.ui(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: p.gold,
                     ),
                   ),
+                  const SizedBox(height: 2),
                   Text(
-                    subtitle,
-                    maxLines: 1,
+                    '«$quote»',
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary),
+                    style: AppTypography.sacred(
+                      fontSize: 16,
+                      height: 1.45,
+                      color: p.ink,
+                    ),
                   ),
                 ],
               ),
@@ -1739,6 +1953,182 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             Icon(Icons.chevron_left_rounded, size: 19, color: p.inkMuted),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildAllTreasuresButton(AppPalette p) {
+    return PressScale(
+      scale: 0.98,
+      onTap: () => _showAllTreasuresSheet(context),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: p.isDark
+              ? const Color(0xFF141E35).withValues(alpha: 0.80)
+              : p.surface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: p.goldBorder.withValues(alpha: 0.7)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.grid_view_rounded, color: p.gold, size: 19),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'باقي كنوز الكنيسة والخدمة (المدائح، صلاة يسوع، ٣٦٠°، العظات...)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.ui(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: p.ink,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSoftUpdateBanner(AppPalette p) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+      decoration: BoxDecoration(
+        color: p.goldSoft,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: p.gold.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.system_update_rounded, color: p.gold, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'إصدار جديد من أرثوذكسيا${_updateNotice!.latestVersionName.isNotEmpty ? ' (${_updateNotice!.latestVersionName})' : ''}',
+                  style: AppTypography.ui(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: p.ink,
+                  ),
+                ),
+                Text(
+                  _updateNotice!.whatsNewAr,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.ui(fontSize: 11, color: p.inkSecondary),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              AppReleaseHelper().openStoreListing(_updateNotice!.storeUrl);
+            },
+            child: Text(
+              'تحديث',
+              style: AppTypography.ui(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: p.accent,
+              ),
+            ),
+          ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.close_rounded, size: 17, color: p.inkMuted),
+            onPressed: () {
+              final code = _updateNotice!.latestVersionCode;
+              setState(() => _updateNotice = null);
+              AppReleaseHelper().dismissUpdateNotice(code);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReviewCard(AppPalette p) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: p.goldBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.star_rounded, color: p.gold, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'لو «أرثوذكسيا» بتساعدك في صلاتك اليومية',
+                  style: AppTypography.ui(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'تقييمك السريع على Google Play بيساعد أسر وشباب أكتر يلاقوا التطبيق بسهولة.',
+            style: AppTypography.ui(fontSize: 11.5, color: p.inkSecondary),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    HapticFeedback.mediumImpact();
+                    setState(() => _showReviewCard = false);
+                    AppReleaseHelper().markReviewHandled();
+                    AppReleaseHelper().openStoreListing(
+                      'https://play.google.com/store/apps/details?id=com.philo626.copticcompanion',
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 40),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.star_rate_rounded, size: 18),
+                  label: Text(
+                    'تقييم على المتجر',
+                    style: AppTypography.ui(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: () {
+                  setState(() => _showReviewCard = false);
+                  AppReleaseHelper().markReviewHandled();
+                },
+                child: Text(
+                  'لاحقاً',
+                  style: AppTypography.ui(fontSize: 12, color: p.inkMuted),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1756,12 +2146,12 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     final doneToday = doneDays.contains(todayIso);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
           color: doneToday ? p.sage.withValues(alpha: 0.14) : p.goldSoft,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(color: doneToday ? p.sage : p.goldBorder),
         ),
         child: Row(
@@ -1778,9 +2168,9 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                 children: [
                   Text(
                     doneDays.isNotEmpty
-                        ? 'تدريبك من أبونا • واظبت ${doneDays.length} يوم'
+                        ? 'تدريبك من أبونا • واظبت ${toArabicDigits('${doneDays.length}')} يوم'
                         : 'تدريبك الروحي من قدس أبونا',
-                    style: GoogleFonts.cairo(
+                    style: AppTypography.ui(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                       color: doneToday ? p.sage : p.gold,
@@ -1790,7 +2180,11 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                     exercise,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.w600, color: p.ink),
+                    style: AppTypography.ui(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: p.ink,
+                    ),
                   ),
                 ],
               ),
@@ -1798,19 +2192,30 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             const SizedBox(width: 8),
             GestureDetector(
               onTap: () async {
-                HapticFeedback.lightImpact();
+                final wasDone = doneToday;
                 await st.toggleSpiritualExerciseDoneToday(todayIso);
-                if (mounted) setState(() {});
+                if (!mounted) return;
+                setState(() {});
+                if (!wasDone) {
+                  SacredCelebrationOverlay.show(
+                    context,
+                    title: 'بارك الله جهادك ☦',
+                    subtitle: 'تم تسجيل تدريبك الروحي اليوم',
+                  );
+                } else {
+                  HapticFeedback.selectionClick();
+                }
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                 decoration: BoxDecoration(
                   color: doneToday ? p.sage : p.accent,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   doneToday ? 'تم ✓' : 'عملته',
-                  style: GoogleFonts.cairo(
+                  style: AppTypography.ui(
                     fontSize: 11.5,
                     fontWeight: FontWeight.bold,
                     color: doneToday ? Colors.white : p.onAccent,
@@ -1858,25 +2263,26 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         ? 'النهاردة ☦'
         : (daysUntil == 1
             ? 'بكرا'
-            : (daysUntil == 2 ? 'باقي يومين' : 'باقي $daysUntil أيام'));
+            : (daysUntil == 2
+                ? 'باقي يومين'
+                : 'باقي ${toArabicDigits('$daysUntil')} أيام'));
     final accentColor = isFast ? p.crimson : p.gold;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+      padding: const EdgeInsets.only(bottom: 12),
       child: PressScale(
         scale: 0.985,
         onTap: () {
-          HapticFeedback.selectionClick();
           Navigator.push(
             context,
             luxeRoute(const TasbehaPaschaView(initialTab: 2)),
           );
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           decoration: BoxDecoration(
             color: isFast ? p.crimsonSoft : p.goldSoft,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: accentColor.withValues(alpha: 0.45),
               width: 1.1,
@@ -1903,8 +2309,10 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      daysUntil == 0 ? 'مناسبة النهاردة في الكنيسة' : 'المناسبة القبطية القادمة',
-                      style: GoogleFonts.cairo(
+                      daysUntil == 0
+                          ? 'مناسبة النهاردة في الكنيسة'
+                          : 'المناسبة القبطية القادمة',
+                      style: AppTypography.ui(
                         fontSize: 10.5,
                         fontWeight: FontWeight.bold,
                         color: accentColor,
@@ -1914,7 +2322,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.cairo(
+                      style: AppTypography.ui(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: p.ink,
@@ -1925,17 +2333,18 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: accentColor,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   badgeText,
-                  style: GoogleFonts.cairo(
+                  style: AppTypography.ui(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: isFast ? Colors.white : const Color(0xFF1A140A),
+                    color: isFast ? Colors.white : const Color(0xFF0A1224),
                   ),
                 ),
               ),
@@ -1955,16 +2364,19 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         final lastAbbrev = '${last['abbrev'] ?? ''}';
         final lastName = '${last['name'] ?? ''}';
         final lastChapter = (last['chapter'] as num?)?.toInt() ?? 1;
-        if (lastAbbrev.isEmpty || lastName.isEmpty) return const SizedBox.shrink();
+        if (lastAbbrev.isEmpty || lastName.isEmpty) {
+          return const SizedBox.shrink();
+        }
 
         return Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          padding: const EdgeInsets.only(bottom: 12),
           child: PressScale(
             scale: 0.985,
             onTap: () async {
               final bibleProv = context.read<BibleProvider>();
               await bibleProv.loadBible();
-              final matched = bibleProv.allBooks.where((b) => b.abbrev == lastAbbrev);
+              final matched =
+                  bibleProv.allBooks.where((b) => b.abbrev == lastAbbrev);
               if (matched.isNotEmpty) {
                 bibleProv.setCurrentBookAndChapter(matched.first, lastChapter);
                 if (!context.mounted) return;
@@ -1972,10 +2384,11 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
               }
             },
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               decoration: BoxDecoration(
                 color: p.surface,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: p.goldBorder),
               ),
               child: Row(
@@ -1984,12 +2397,12 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'كمّل قراية: $lastName — أصحاح $lastChapter',
+                      'كمّل قراية: $lastName — أصحاح ${toArabicDigits('$lastChapter')}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.cairo(
+                      style: AppTypography.ui(
                         fontSize: 12.5,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
                         color: p.ink,
                       ),
                     ),

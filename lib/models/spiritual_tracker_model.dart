@@ -9,6 +9,7 @@ class SpiritualLog {
   int metanoiasCount;
   List<String> completedAgpeyaHourIds;
   String reflectionNote;
+  String heartMood; // '' | 'peace' | 'grateful' | 'anxious' | 'tired' | 'longing'
 
   SpiritualLog({
     required this.date,
@@ -21,7 +22,19 @@ class SpiritualLog {
     this.metanoiasCount = 0,
     List<String>? completedAgpeyaHourIds,
     this.reflectionNote = '',
+    this.heartMood = '',
   }) : completedAgpeyaHourIds = completedAgpeyaHourIds ?? [];
+
+  bool get hasAnyActivity =>
+      agpeyaHoursCompleted > 0 ||
+      bibleChaptersRead > 0 ||
+      personalPrayerMinutes > 0 ||
+      tookCommunion ||
+      actsOfCharity ||
+      keptFasting ||
+      metanoiasCount > 0 ||
+      reflectionNote.trim().isNotEmpty ||
+      heartMood.trim().isNotEmpty;
 
   factory SpiritualLog.fromJson(Map<String, dynamic> json) {
     final rawHours = json['completedAgpeyaHourIds'];
@@ -39,6 +52,7 @@ class SpiritualLog {
       metanoiasCount: json['metanoiasCount'] ?? 0,
       completedAgpeyaHourIds: hoursList,
       reflectionNote: json['reflectionNote'] ?? '',
+      heartMood: json['heartMood'] ?? '',
     );
   }
 
@@ -53,6 +67,46 @@ class SpiritualLog {
         'metanoiasCount': metanoiasCount,
         'completedAgpeyaHourIds': completedAgpeyaHourIds,
         'reflectionNote': reflectionNote,
+        'heartMood': heartMood,
+      };
+}
+
+/// Private locally-encrypted prayer intention & answered-prayer thanksgiving entry.
+class PersonalPrayerRequest {
+  final String id;
+  final String text;
+  final String createdDate; // YYYY-MM-DD
+  bool isAnswered;
+  String? answeredDate;
+  String thanksgivingNote;
+
+  PersonalPrayerRequest({
+    required this.id,
+    required this.text,
+    required this.createdDate,
+    this.isAnswered = false,
+    this.answeredDate,
+    this.thanksgivingNote = '',
+  });
+
+  factory PersonalPrayerRequest.fromJson(Map<String, dynamic> json) {
+    return PersonalPrayerRequest(
+      id: '${json['id'] ?? ''}',
+      text: '${json['text'] ?? ''}',
+      createdDate: '${json['createdDate'] ?? ''}',
+      isAnswered: json['isAnswered'] == true,
+      answeredDate: json['answeredDate']?.toString(),
+      thanksgivingNote: '${json['thanksgivingNote'] ?? ''}',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'text': text,
+        'createdDate': createdDate,
+        'isAnswered': isAnswered,
+        'answeredDate': answeredDate,
+        'thanksgivingNote': thanksgivingNote,
       };
 }
 

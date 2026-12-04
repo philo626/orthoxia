@@ -452,6 +452,31 @@ class StorageService {
     await _prefs?.setString('spiritual_logs_encrypted', _encryption.encryptAes256(jsonStr));
   }
 
+  // Personal Prayer Requests & Answered Prayers Vault (100% locally AES-256 encrypted, ZERO cloud)
+  List<PersonalPrayerRequest> getPersonalPrayerRequests() {
+    final raw = _prefs?.getString('spiritual_prayer_requests_encrypted') ?? '';
+    if (raw.isEmpty) return [];
+    try {
+      final decrypted = _encryption.decryptAes256(raw);
+      final list = jsonDecode(decrypted) as List;
+      return list
+          .map((item) =>
+              PersonalPrayerRequest.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> savePersonalPrayerRequests(
+      List<PersonalPrayerRequest> items) async {
+    final jsonStr = jsonEncode(items.map((e) => e.toJson()).toList());
+    await _prefs?.setString(
+      'spiritual_prayer_requests_encrypted',
+      _encryption.encryptAes256(jsonStr),
+    );
+  }
+
   // Conscience Exam Questions & Confession Notes (100% locally AES-256 encrypted, ZERO cloud)
   List<ConscienceQuestion> getConscienceQuestions() {
     final raw = _prefs?.getString('conscience_exam_notes') ?? '';

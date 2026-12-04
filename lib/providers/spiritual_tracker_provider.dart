@@ -57,6 +57,13 @@ class SpiritualRule {
     trackHeartPrayer: true,
   );
 
+  static const SpiritualRule fastingSeason = SpiritualRule(
+    agpeyaHourIds: ['prime', 'compline'],
+    trackBible: true,
+    trackFasting: true,
+    trackMetanoias: true,
+  );
+
   SpiritualRule copyWith({
     List<String>? agpeyaHourIds,
     bool? trackBible,
@@ -105,15 +112,47 @@ class SpiritualRule {
   }
 }
 
+class SpiritualMonthlySummary {
+  final int activeDays;
+  final int totalAgpeyaPrayers;
+  final int totalBibleChapters;
+  final int totalPrayerMinutes;
+  final int communionDays;
+  final int fastingDays;
+  final int charityDays;
+  final int reflectionsCount;
+  final int answeredPrayersCount;
+  final String dominantMood;
+
+  const SpiritualMonthlySummary({
+    required this.activeDays,
+    required this.totalAgpeyaPrayers,
+    required this.totalBibleChapters,
+    required this.totalPrayerMinutes,
+    required this.communionDays,
+    required this.fastingDays,
+    required this.charityDays,
+    required this.reflectionsCount,
+    required this.answeredPrayersCount,
+    required this.dominantMood,
+  });
+}
+
 class SpiritualTrackerProvider with ChangeNotifier {
   final StorageService _storage = StorageService();
 
   List<SpiritualLog> _logs = [];
+  List<PersonalPrayerRequest> _prayerRequests = [];
   List<ConscienceQuestion> _conscienceQuestions = [];
   SpiritualRule _rule = const SpiritualRule();
   bool _isConscienceLocked = false;
 
   List<SpiritualLog> get logs => _logs;
+  List<PersonalPrayerRequest> get prayerRequests => _prayerRequests;
+  List<PersonalPrayerRequest> get activePrayerRequests =>
+      _prayerRequests.where((p) => !p.isAnswered).toList();
+  List<PersonalPrayerRequest> get answeredPrayerRequests =>
+      _prayerRequests.where((p) => p.isAnswered).toList();
   List<ConscienceQuestion> get conscienceQuestions => _conscienceQuestions;
   SpiritualRule get spiritualRule => _rule;
   bool get isConscienceLocked => _isConscienceLocked;
@@ -124,10 +163,54 @@ class SpiritualTrackerProvider with ChangeNotifier {
 
   void _loadData() {
     _logs = _storage.getSpiritualLogs();
+    _prayerRequests = _storage.getPersonalPrayerRequests();
     _conscienceQuestions = _storage.getConscienceQuestions();
     _rule = SpiritualRule.fromJson(_storage.getSpiritualRuleJson());
     _syncWidget();
     notifyListeners();
+  }
+
+  String get todayIso => DateFormat('yyyy-MM-dd').format(DateTime.now());
+
+  SpiritualLog logForDate(String isoDate) {
+    final index = _logs.indexWhere((l) => l.date == isoDate);
+    if (index != -1) {
+      return _logs[index];
+    }
+    final newLog = SpiritualLog(date: isoDate);
+    _logs.add(newLog);
+    _storage.saveSpiritualLogs(_logs);
+    return newLog;
+  }
+
+  /// Counts how many items in the user's OWN chosen daily rule are completed for a specific log.
+  int ruleCompletedCountForLog(SpiritualLog t) {
+    int done = 0;
+    for (final id in _rule.agpeyaHourIds) {
+      if (t.completedAgpeyaHourIds.contains(id)) done++;
+    }
+    if (_rule.trackBible && t.bibleChaptersRead > 0) done++;
+    if (_rule.trackHeartPrayer && t.personalPrayerMinutes > 0) done++;
+    if (_rule.trackFasting && t.keptFasting) done++;
+    if (_rule.trackCommunion && t.tookCommunion) done++;
+    if (_rule.trackCharity && t.actsOfCharity) done++;
+    if (_rule.trackMetanoias && t.metanoiasCount > 0) done++;
+    if (_rule.agpeyaHourIds.isEmpty &&
+        !_rule.trackBible &&
+        !_rule.trackHeartPrayer &&
+        !_rule.trackFasting &&
+        !_rule.trackCommunion &&
+        !_rule.trackCharity &&
+        !_rule.trackMetanoias) {
+      return t.hasAnyActivity ? 1 : 0;
+    }
+    return done;
+  }
+
+  double progressScoreForLog(SpiritualLog t) {
+    final total = todayRuleTotalCount;
+    final done = ruleCompletedCountForLog(t);
+    return (done / total).clamp(0.0, 1.0);
   }
 
   Future<void> updateSpiritualRule(SpiritualRule next) async {
@@ -230,6 +313,220 @@ class SpiritualTrackerProvider with ChangeNotifier {
       final key = DateFormat('yyyy-MM-dd').format(day);
       return map[key] ?? SpiritualLog(date: key);
     });
+  }
+
+  /// Returns REAL daily logs for the last 28 calendar days (oldest -> today).
+  List<SpiritualLog> get last28DaysLogs {
+    final now = DateTime.now();
+    final map = {for (final l in _logs) l.date: l};
+    return List.generate(28, (idx) {
+      final day = now.subtract(Duration(days: 27 - idx));
+      final key = DateFormat('yyyy-MM-dd').format(day);
+      return map[key] ?? SpiritualLog(date: key);
+    });
+  }
+
+  /// Gentle, honest 30-day mirror summary for pre-confession reflection (100% local).
+  SpiritualMonthlySummary getLast30DaysSummary() {
+    final now = DateTime.now();
+    final map = {for (final l in _logs) l.date: l};
+    int activeDays = 0;
+    int totalAgpeya = 0;
+    int totalBible = 0;
+    int totalMinutes = 0;
+    int communion = 0;
+    int fasting = 0;
+    int charity = 0;
+    int reflections = 0;
+    final moodCounts = <String, int>{};
+
+    for (int i = 0; i < 30; i++) {
+      final key = DateFormat('yyyy-MM-dd').format(now.subtract(Duration(days: i)));
+      final log = map[key];
+      if (log == null) continue;
+      if (log.hasAnyActivity) activeDays++;
+      totalAgpeya += log.agpeyaHoursCompleted;
+      totalBible += log.bibleChaptersRead;
+      totalMinutes += log.personalPrayerMinutes;
+      if (log.tookCommunion) communion++;
+      if (log.keptFasting) fasting++;
+      if (log.actsOfCharity) charity++;
+      if (log.reflectionNote.trim().isNotEmpty) reflections++;
+      if (log.heartMood.trim().isNotEmpty) {
+        moodCounts[log.heartMood] = (moodCounts[log.heartMood] ?? 0) + 1;
+      }
+    }
+
+    String dominantMood = '';
+    int maxMood = 0;
+    moodCounts.forEach((k, v) {
+      if (v > maxMood) {
+        maxMood = v;
+        dominantMood = k;
+      }
+    });
+
+    return SpiritualMonthlySummary(
+      activeDays: activeDays,
+      totalAgpeyaPrayers: totalAgpeya,
+      totalBibleChapters: totalBible,
+      totalPrayerMinutes: totalMinutes,
+      communionDays: communion,
+      fastingDays: fasting,
+      charityDays: charity,
+      reflectionsCount: reflections,
+      answeredPrayersCount: answeredPrayerRequests.length,
+      dominantMood: dominantMood,
+    );
+  }
+
+  /// Date-aware toggles so users can peacefully update today OR yesterday/last 7 days!
+  void toggleAgpeyaHourForDate(String isoDate, String hourId) {
+    final log = logForDate(isoDate);
+    final list = log.completedAgpeyaHourIds;
+    if (list.contains(hourId)) {
+      list.remove(hourId);
+    } else {
+      list.add(hourId);
+    }
+    log.agpeyaHoursCompleted = list.length.clamp(0, 7);
+    _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
+    notifyListeners();
+  }
+
+  void toggleBibleForDate(String isoDate) {
+    final log = logForDate(isoDate);
+    log.bibleChaptersRead = log.bibleChaptersRead > 0 ? 0 : 1;
+    _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
+    notifyListeners();
+  }
+
+  void incrementBibleChaptersForDate(String isoDate) {
+    final log = logForDate(isoDate);
+    log.bibleChaptersRead += 1;
+    _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
+    notifyListeners();
+  }
+
+  void decrementBibleChaptersForDate(String isoDate) {
+    final log = logForDate(isoDate);
+    if (log.bibleChaptersRead > 0) {
+      log.bibleChaptersRead -= 1;
+      _storage.saveSpiritualLogs(_logs);
+      _syncWidget();
+      notifyListeners();
+    }
+  }
+
+  void toggleHeartPrayerForDate(String isoDate) {
+    final log = logForDate(isoDate);
+    log.personalPrayerMinutes = log.personalPrayerMinutes > 0 ? 0 : 5;
+    _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
+    notifyListeners();
+  }
+
+  void addPersonalPrayerMinutesForDate(String isoDate, int minutes) {
+    final log = logForDate(isoDate);
+    final next = log.personalPrayerMinutes + minutes;
+    log.personalPrayerMinutes = next < 0 ? 0 : next;
+    _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
+    notifyListeners();
+  }
+
+  void toggleMetanoiasForDate(String isoDate) {
+    final log = logForDate(isoDate);
+    log.metanoiasCount = log.metanoiasCount > 0 ? 0 : 10;
+    _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
+    notifyListeners();
+  }
+
+  void toggleCommunionForDate(String isoDate) {
+    final log = logForDate(isoDate);
+    log.tookCommunion = !log.tookCommunion;
+    _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
+    notifyListeners();
+  }
+
+  void toggleCharityForDate(String isoDate) {
+    final log = logForDate(isoDate);
+    log.actsOfCharity = !log.actsOfCharity;
+    _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
+    notifyListeners();
+  }
+
+  void toggleFastingForDate(String isoDate) {
+    final log = logForDate(isoDate);
+    log.keptFasting = !log.keptFasting;
+    _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
+    notifyListeners();
+  }
+
+  void setHeartMoodForDate(String isoDate, String moodId) {
+    final log = logForDate(isoDate);
+    log.heartMood = log.heartMood == moodId ? '' : moodId;
+    _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
+    notifyListeners();
+  }
+
+  void updateReflectionNoteForDate(String isoDate, String note) {
+    final log = logForDate(isoDate);
+    log.reflectionNote = note.trim();
+    _storage.saveSpiritualLogs(_logs);
+    _syncWidget();
+    notifyListeners();
+  }
+
+  // Personal Prayer Requests & Answered Prayers Vault (encrypted locally!)
+  Future<void> addPrayerRequest(String text) async {
+    final clean = text.trim();
+    if (clean.isEmpty) return;
+    _prayerRequests.insert(
+      0,
+      PersonalPrayerRequest(
+        id: 'pr_${DateTime.now().microsecondsSinceEpoch}',
+        text: clean,
+        createdDate: todayIso,
+      ),
+    );
+    await _storage.savePersonalPrayerRequests(_prayerRequests);
+    notifyListeners();
+  }
+
+  Future<void> markPrayerAnswered(String id, {String thanksgivingNote = ''}) async {
+    final idx = _prayerRequests.indexWhere((p) => p.id == id);
+    if (idx == -1) return;
+    _prayerRequests[idx].isAnswered = true;
+    _prayerRequests[idx].answeredDate = todayIso;
+    if (thanksgivingNote.trim().isNotEmpty) {
+      _prayerRequests[idx].thanksgivingNote = thanksgivingNote.trim();
+    }
+    await _storage.savePersonalPrayerRequests(_prayerRequests);
+    notifyListeners();
+  }
+
+  Future<void> reopenPrayerRequest(String id) async {
+    final idx = _prayerRequests.indexWhere((p) => p.id == id);
+    if (idx == -1) return;
+    _prayerRequests[idx].isAnswered = false;
+    _prayerRequests[idx].answeredDate = null;
+    await _storage.savePersonalPrayerRequests(_prayerRequests);
+    notifyListeners();
+  }
+
+  Future<void> deletePrayerRequest(String id) async {
+    _prayerRequests.removeWhere((p) => p.id == id);
+    await _storage.savePersonalPrayerRequests(_prayerRequests);
+    notifyListeners();
   }
 
   /// Recent saved personal reflections (most recent first, excluding empty notes).

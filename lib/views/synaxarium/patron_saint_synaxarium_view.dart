@@ -287,10 +287,12 @@ class _PatronSaintSynaxariumViewState extends State<PatronSaintSynaxariumView>
                               saint.copticHiten,
                               textAlign: TextAlign.center,
                               textDirection: TextDirection.ltr,
-                              style: GoogleFonts.cairo(
-                                fontSize: 14,
+                              style: const TextStyle(
+                                fontFamily: 'Coptic',
+                                fontSize: 15,
                                 fontWeight: FontWeight.bold,
                                 color: AppColors.primaryGoldLight,
+                                height: 1.55,
                               ),
                             ),
                             const SizedBox(height: 4),

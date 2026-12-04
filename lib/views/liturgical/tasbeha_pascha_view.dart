@@ -469,20 +469,22 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                           ],
                         ),
                         const SizedBox(height: 8),
-                        Text(ar, style: bodyStyle),
-                        if (ab.isNotEmpty) ...[
-                          const SizedBox(height: 6),
+                        if (_showArabic || (!_showCoptic && !_showArabized))
+                          Text(ar, style: bodyStyle),
+                        if (_showArabized && ab.isNotEmpty) ...[
+                          const SizedBox(height: 8),
                           Text(
                             ab,
-                            style: GoogleFonts.cairo(
-                              fontSize: 12.5 * fontScale,
-                              color: p.gold,
-                              fontWeight: FontWeight.w500,
+                            style: GoogleFonts.ibmPlexSansArabic(
+                              fontSize: 13 * fontScale,
+                              color: p.crimson,
+                              fontWeight: FontWeight.w600,
+                              height: 1.6,
                             ),
                           ),
                         ],
-                        if (cop.isNotEmpty) ...[
-                          const SizedBox(height: 6),
+                        if (_showCoptic && cop.isNotEmpty) ...[
+                          const SizedBox(height: 8),
                           Text(
                             cop,
                             textDirection: TextDirection.ltr,
@@ -591,11 +593,12 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
         ),
 
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 95),
-            children: [
-              // Section Header Card
-              Container(
+          child: () {
+            final alignedBlocks =
+                _parseAlignedTasbehaBlocks(arabic, coptic, arabized);
+
+            Widget buildHeaderCard() {
+              return Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: p.surfaceElevated,
@@ -625,7 +628,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                       const SizedBox(height: 4),
                       Text(
                         subtitle,
-                        style: GoogleFonts.cairo(
+                        style: GoogleFonts.ibmPlexSansArabic(
                           fontSize: 12,
                           color: p.accent,
                           fontWeight: FontWeight.w600,
@@ -645,7 +648,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                         const Spacer(),
                         Text(
                           'القسم ${safeIdx + 1} من ${activeList.length}',
-                          style: GoogleFonts.cairo(
+                          style: GoogleFonts.ibmPlexSansArabic(
                             fontSize: 11.5,
                             color: p.inkMuted,
                           ),
@@ -654,106 +657,22 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                     ),
                   ],
                 ),
-              ),
+              );
+            }
 
-              const SizedBox(height: 12),
-
-              // Coptic & Arabized Stanza Box (respects ع | ق | م toggles)
-              if ((_showCoptic && coptic.isNotEmpty) ||
-                  (_showArabized && arabized.isNotEmpty)) ...[
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: p.accentSoft,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: p.accent.withValues(alpha: 0.3)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (_showCoptic && coptic.isNotEmpty) ...[
-                        Text(
-                          'النص القبطي:',
-                          style: GoogleFonts.cairo(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: p.accent,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          coptic,
-                          textDirection: TextDirection.ltr,
-                          textAlign: TextAlign.left,
-                          style: TextStyle(
-                            fontFamily: 'Coptic',
-                            fontSize: 15 * fontScale,
-                            color: p.ink,
-                            height: 1.6,
-                          ),
-                        ),
-                      ],
-                      if (_showArabized && arabized.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          'النطق القبطي المعرب:',
-                          style: GoogleFonts.cairo(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: p.crimson,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          arabized,
-                          style: GoogleFonts.cairo(
-                            fontSize: 13 * fontScale,
-                            fontWeight: FontWeight.w600,
-                            color: p.crimson,
-                            height: 1.6,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
-
-              // Full Verbatim Arabic Text
-              if (_showArabic)
-                GestureDetector(
-                  onLongPress: () => _copyText(arabic),
-                  child: Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: p.surfaceElevated,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: p.border),
-                    ),
-                    child: Text(
-                      arabic,
-                      style: GoogleFonts.amiri(
-                        fontSize: 20 * fontScale,
-                        height: 1.9,
-                        color: p.ink,
-                      ),
-                    ),
-                  ),
-                ),
-
-              const SizedBox(height: 16),
-
-              // Prev / Next Tasbeha Section Navigation
-              Row(
+            Widget buildPrevNextRow() {
+              return Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   if (safeIdx > 0)
                     OutlinedButton.icon(
                       onPressed: () => setActiveIdx(safeIdx - 1),
-                      icon: Icon(Icons.arrow_back_rounded, size: 16, color: p.accent),
-                      label: Text('القسم السابق', style: GoogleFonts.cairo(color: p.accent)),
-                      style: OutlinedButton.styleFrom(side: BorderSide(color: p.border)),
+                      icon: Icon(Icons.arrow_back_rounded,
+                          size: 16, color: p.accent),
+                      label: Text('القسم السابق',
+                          style: GoogleFonts.ibmPlexSansArabic(color: p.accent)),
+                      style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: p.border)),
                     )
                   else
                     const SizedBox.shrink(),
@@ -762,7 +681,8 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                       onPressed: () => setActiveIdx(safeIdx + 1),
                       icon: const Icon(Icons.arrow_forward_rounded, size: 16),
                       label: Text('القسم التالي',
-                          style: GoogleFonts.cairo(fontWeight: FontWeight.w700)),
+                          style: GoogleFonts.ibmPlexSansArabic(
+                              fontWeight: FontWeight.w700)),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: p.accent,
                         foregroundColor: p.onAccent,
@@ -772,11 +692,376 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                   else
                     const SizedBox.shrink(),
                 ],
-              ),
-            ],
-          ),
+              );
+            }
+
+            if (alignedBlocks != null) {
+              return ListView.builder(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 95),
+                itemCount: alignedBlocks.length + 2,
+                itemBuilder: (context, idx) {
+                  if (idx == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: buildHeaderCard(),
+                    );
+                  }
+                  if (idx == alignedBlocks.length + 1) {
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: buildPrevNextRow(),
+                    );
+                  }
+                  final block = alignedBlocks[idx - 1];
+                  if (block.isHeader) {
+                    return _buildTasbehaPieceBanner(p, block, fontScale);
+                  }
+                  return _buildTasbehaAlignedStanzaCard(p, block, fontScale);
+                },
+              );
+            }
+
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 95),
+              children: [
+                buildHeaderCard(),
+                const SizedBox(height: 12),
+
+                // Coptic & Arabized Stanza Box (respects ع | ق | م toggles)
+                if ((_showCoptic && coptic.isNotEmpty) ||
+                    (_showArabized && arabized.isNotEmpty)) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: p.accentSoft,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: p.accent.withValues(alpha: 0.3)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_showCoptic && coptic.isNotEmpty) ...[
+                          Text(
+                            'النص القبطي:',
+                            style: GoogleFonts.ibmPlexSansArabic(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: p.accent,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            coptic,
+                            textDirection: TextDirection.ltr,
+                            textAlign: TextAlign.left,
+                            style: TextStyle(
+                              fontFamily: 'Coptic',
+                              fontSize: 15 * fontScale,
+                              color: p.ink,
+                              height: 1.6,
+                            ),
+                          ),
+                        ],
+                        if (_showArabized && arabized.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'النطق القبطي المعرب:',
+                            style: GoogleFonts.ibmPlexSansArabic(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: p.crimson,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            arabized,
+                            style: GoogleFonts.ibmPlexSansArabic(
+                              fontSize: 13.5 * fontScale,
+                              fontWeight: FontWeight.w600,
+                              color: p.crimson,
+                              height: 1.65,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+
+                // Full Verbatim Arabic Text
+                if (_showArabic || (!_showCoptic && !_showArabized))
+                  GestureDetector(
+                    onLongPress: () => _copyText(arabic),
+                    child: Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: p.surfaceElevated,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: p.border),
+                      ),
+                      child: Text(
+                        arabic,
+                        style: GoogleFonts.amiri(
+                          fontSize: 20 * fontScale,
+                          height: 1.9,
+                          color: p.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                const SizedBox(height: 16),
+                buildPrevNextRow(),
+              ],
+            );
+          }(),
         ),
       ],
+    );
+  }
+
+  bool _isTasbehaPieceHeader(String ar, String co) {
+    final cleanAr = ar.trim();
+    final cleanCo = co.trim();
+    return cleanAr.startsWith('القطعة') ||
+        cleanAr.startsWith('الشيرات') ||
+        cleanAr.startsWith('الربع') ||
+        cleanCo == '-' ||
+        cleanCo.startsWith('Ϯϩⲟⲩⲓϯ') ||
+        cleanCo.startsWith('Ϯⲙⲁϩ');
+  }
+
+  List<_TasbehaBlock>? _parseAlignedTasbehaBlocks(
+    String arabic,
+    String coptic,
+    String arabized,
+  ) {
+    final arLines = arabic
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final coLines = coptic
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final abLines = arabized
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+
+    if (coLines.length < 4 ||
+        arLines.length != coLines.length ||
+        abLines.length != coLines.length) {
+      return null;
+    }
+
+    final blocks = <_TasbehaBlock>[];
+    final curAr = <String>[];
+    final curCo = <String>[];
+    final curAb = <String>[];
+
+    void flushStanza() {
+      if (curAr.isEmpty) return;
+      blocks.add(_TasbehaBlock(
+        isHeader: false,
+        arabic: curAr.join('\n'),
+        coptic: curCo.join('\n'),
+        arabized: curAb.join('\n'),
+      ));
+      curAr.clear();
+      curCo.clear();
+      curAb.clear();
+    }
+
+    for (int i = 0; i < arLines.length; i++) {
+      final ar = arLines[i];
+      final co = coLines[i];
+      final ab = abLines[i];
+
+      if (_isTasbehaPieceHeader(ar, co)) {
+        flushStanza();
+        blocks.add(_TasbehaBlock(
+          isHeader: true,
+          arabic: ar,
+          coptic: co == '-' ? '' : co,
+          arabized: ab == '-' ? '' : ab,
+        ));
+        continue;
+      }
+
+      if ((ar.startsWith('+') || co.startsWith('+')) && curAr.isNotEmpty) {
+        flushStanza();
+      }
+
+      curAr.add(ar);
+      curCo.add(co);
+      curAb.add(ab);
+
+      if (curAr.length >= 4) {
+        flushStanza();
+      }
+    }
+    flushStanza();
+    return blocks;
+  }
+
+  Widget _buildTasbehaPieceBanner(
+    AppPalette p,
+    _TasbehaBlock block,
+    double fontScale,
+  ) {
+    return Container(
+      margin: const EdgeInsets.only(top: 6, bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: p.accentSoft,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.accent.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CopticCross(size: 13, color: p.accent),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  block.arabic,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.amiri(
+                    fontSize: 18 * fontScale,
+                    fontWeight: FontWeight.w700,
+                    color: p.accent,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              CopticCross(size: 13, color: p.accent),
+            ],
+          ),
+          if ((_showCoptic && block.coptic.isNotEmpty) ||
+              (_showArabized && block.arabized.isNotEmpty)) ...[
+            const SizedBox(height: 4),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 2,
+              children: [
+                if (_showCoptic && block.coptic.isNotEmpty)
+                  Text(
+                    block.coptic,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                      fontFamily: 'Coptic',
+                      fontSize: 13.5 * fontScale,
+                      fontWeight: FontWeight.w700,
+                      color: p.ink,
+                    ),
+                  ),
+                if (_showArabized && block.arabized.isNotEmpty)
+                  Text(
+                    block.arabized,
+                    style: GoogleFonts.ibmPlexSansArabic(
+                      fontSize: 12 * fontScale,
+                      fontWeight: FontWeight.w600,
+                      color: p.crimson,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTasbehaAlignedStanzaCard(
+    AppPalette p,
+    _TasbehaBlock block,
+    double fontScale,
+  ) {
+    final showCo = _showCoptic && block.coptic.isNotEmpty;
+    final showAb = _showArabized && block.arabized.isNotEmpty;
+    final showAr = _showArabic || (!showCo && !showAb);
+
+    return GestureDetector(
+      onLongPress: () => _copyText(
+        [
+          if (showCo) block.coptic,
+          if (showAb) block.arabized,
+          if (showAr) block.arabic,
+        ].join('\n\n'),
+      ),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+        decoration: BoxDecoration(
+          color: p.surfaceElevated,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: p.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (showCo) ...[
+              Text(
+                block.coptic,
+                textAlign: TextAlign.center,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(
+                  fontFamily: 'Coptic',
+                  fontSize: 15 * fontScale,
+                  fontWeight: FontWeight.w600,
+                  color: p.accent,
+                  height: 1.65,
+                ),
+              ),
+              if (showAb || showAr)
+                Divider(
+                  height: 16,
+                  thickness: 0.6,
+                  color: p.border.withValues(alpha: 0.7),
+                ),
+            ],
+            if (showAb) ...[
+              Text(
+                block.arabized,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.ibmPlexSansArabic(
+                  fontSize: 13.5 * fontScale,
+                  fontWeight: FontWeight.w600,
+                  color: p.crimson,
+                  height: 1.65,
+                ),
+              ),
+              if (showAr)
+                Divider(
+                  height: 16,
+                  thickness: 0.6,
+                  color: p.border.withValues(alpha: 0.7),
+                ),
+            ],
+            if (showAr)
+              Text(
+                block.arabic,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.amiri(
+                  fontSize: 19.5 * fontScale,
+                  fontWeight: FontWeight.w600,
+                  color: p.ink,
+                  height: 1.75,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1654,4 +1939,18 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
       },
     );
   }
+}
+
+class _TasbehaBlock {
+  final bool isHeader;
+  final String arabic;
+  final String coptic;
+  final String arabized;
+
+  const _TasbehaBlock({
+    required this.isHeader,
+    required this.arabic,
+    required this.coptic,
+    required this.arabized,
+  });
 }

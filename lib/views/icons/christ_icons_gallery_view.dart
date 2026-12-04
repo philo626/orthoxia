@@ -283,8 +283,14 @@ class _ChristIconsGalleryViewState extends State<ChristIconsGalleryView>
                                         ),
                                         child: Text(
                                           item.copticTitle,
-                                          style: GoogleFonts.cairo(
-                                            fontSize: 11,
+                                          textDirection: TextDirection.ltr,
+                                          style: const TextStyle(
+                                            fontFamily: 'Coptic',
+                                            fontFamilyFallback: [
+                                              'IBM Plex Sans Arabic',
+                                              'sans-serif',
+                                            ],
+                                            fontSize: 11.5,
                                             fontWeight: FontWeight.bold,
                                             color: AppColors.primaryGoldLight,
                                           ),

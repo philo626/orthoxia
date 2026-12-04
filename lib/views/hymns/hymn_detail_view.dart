@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/response_learning_service.dart';
 import '../../core/services/security_guard_service.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../models/hymn_model.dart';
 import '../../providers/audio_provider.dart';
@@ -252,10 +253,12 @@ class _HymnDetailViewState extends State<HymnDetailView>
                                 child: Text(
                                   item.coptic,
                                   textDirection: TextDirection.ltr,
-                                  style: GoogleFonts.cairo(
-                                    fontSize: 14,
+                                  style: TextStyle(
+                                    fontFamily: 'Coptic',
+                                    fontSize: 14.5,
                                     fontWeight: FontWeight.w700,
                                     color: p.accent,
+                                    height: 1.5,
                                   ),
                                 ),
                               ),
@@ -422,7 +425,8 @@ class _HymnDetailViewState extends State<HymnDetailView>
                               audioProv.play(_activeHymn);
                             },
                             child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 7),
+                              padding: const EdgeInsets.symmetric(
+                                  vertical: 7, horizontal: 6),
                               decoration: BoxDecoration(
                                 color: !_useYouTubeMode
                                     ? p.surfaceElevated
@@ -444,15 +448,20 @@ class _HymnDetailViewState extends State<HymnDetailView>
                                         : p.inkMuted,
                                   ),
                                   const SizedBox(width: 5),
-                                  Text(
-                                    'الصوت المباشر (MP3)',
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 11.5,
-                                      fontWeight: !_useYouTubeMode
-                                          ? FontWeight.w700
-                                          : FontWeight.w600,
-                                      color:
-                                          !_useYouTubeMode ? p.ink : p.inkMuted,
+                                  Flexible(
+                                    child: Text(
+                                      'الصوت المباشر (MP3)',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.ibmPlexSansArabic(
+                                        fontSize: 11.5,
+                                        fontWeight: !_useYouTubeMode
+                                            ? FontWeight.w700
+                                            : FontWeight.w600,
+                                        color: !_useYouTubeMode
+                                            ? p.ink
+                                            : p.inkMuted,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -468,7 +477,8 @@ class _HymnDetailViewState extends State<HymnDetailView>
                               audioProv.pause();
                             },
                             child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 7),
+                              padding: const EdgeInsets.symmetric(
+                                  vertical: 7, horizontal: 6),
                               decoration: BoxDecoration(
                                 color: _useYouTubeMode
                                     ? p.surfaceElevated
@@ -490,15 +500,20 @@ class _HymnDetailViewState extends State<HymnDetailView>
                                         : p.inkMuted,
                                   ),
                                   const SizedBox(width: 5),
-                                  Text(
-                                    'فيديو يوتيوب موثّق',
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 11.5,
-                                      fontWeight: _useYouTubeMode
-                                          ? FontWeight.w700
-                                          : FontWeight.w600,
-                                      color:
-                                          _useYouTubeMode ? p.ink : p.inkMuted,
+                                  Flexible(
+                                    child: Text(
+                                      'فيديو يوتيوب موثّق',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.ibmPlexSansArabic(
+                                        fontSize: 11.5,
+                                        fontWeight: _useYouTubeMode
+                                            ? FontWeight.w700
+                                            : FontWeight.w600,
+                                        color: _useYouTubeMode
+                                            ? p.ink
+                                            : p.inkMuted,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -1047,6 +1062,73 @@ class _HymnDetailViewState extends State<HymnDetailView>
     );
   }
 
+  bool _isSectionHeaderVerse(HymnVerse v) {
+    final ar = v.arabic.trim();
+    final co = v.coptic.trim();
+    return ar.startsWith('++') || co.startsWith('++') || co.startsWith('+ +');
+  }
+
+  String _cleanSectionHeaderText(String raw) {
+    return raw
+        .replaceAll('+ +', '')
+        .replaceAll('++', '')
+        .replaceAll(RegExp(r':\s*$'), '')
+        .trim();
+  }
+
+  Widget _buildSectionHeaderBanner(AppPalette p, HymnVerse v, double fontScale) {
+    final arTitle = _cleanSectionHeaderText(v.arabic);
+    final abTitle = _cleanSectionHeaderText(v.arabized);
+    final coTitle = _cleanSectionHeaderText(v.coptic);
+    final displayTitle = arTitle.isNotEmpty
+        ? arTitle
+        : (abTitle.isNotEmpty ? abTitle : coTitle);
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      decoration: BoxDecoration(
+        color: p.accentSoft,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.accent.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CopticCross(size: 13, color: p.accent),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              displayTitle,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.amiri(
+                fontSize: 17 * fontScale,
+                fontWeight: FontWeight.w700,
+                color: p.accent,
+                height: 1.3,
+              ),
+            ),
+          ),
+          if (_showCoptic && coTitle.isNotEmpty && coTitle != displayTitle) ...[
+            const SizedBox(width: 8),
+            Text(
+              coTitle,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                fontFamily: 'Coptic',
+                fontSize: 14 * fontScale,
+                fontWeight: FontWeight.w700,
+                color: p.accent,
+              ),
+            ),
+          ],
+          const SizedBox(width: 8),
+          CopticCross(size: 13, color: p.accent),
+        ],
+      ),
+    );
+  }
+
   /// Centered Teleprompter Lyrics
   Widget _buildTeleprompterLyrics(
     AppPalette p,
@@ -1059,7 +1141,7 @@ class _HymnDetailViewState extends State<HymnDetailView>
       return Center(
         child: Text(
           'لا توجد كلمات مضافة لهذا اللحن',
-          style: GoogleFonts.cairo(color: p.inkMuted),
+          style: GoogleFonts.ibmPlexSansArabic(color: p.inkMuted),
         ),
       );
     }
@@ -1070,21 +1152,34 @@ class _HymnDetailViewState extends State<HymnDetailView>
       itemCount: verses.length,
       itemBuilder: (context, idx) {
         final v = verses[idx];
+        if (_isSectionHeaderVerse(v)) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _buildSectionHeaderBanner(p, v, fontScale),
+          );
+        }
         final isCurrent = activeIdx >= 0 && idx == activeIdx;
-        final mainText = _showArabic && v.arabic.isNotEmpty
-            ? v.arabic
-            : (_showArabized && v.arabized.isNotEmpty
-                ? v.arabized
-                : (_showCoptic && v.coptic.isNotEmpty
-                    ? v.coptic
-                    : (v.arabic.isNotEmpty ? v.arabic : v.arabized)));
-        final subText = _showArabized &&
-                v.arabized.isNotEmpty &&
-                v.arabized != mainText
-            ? v.arabized
-            : (_showCoptic && v.coptic.isNotEmpty && v.coptic != mainText
-                ? v.coptic
-                : '');
+        String mainText;
+        bool mainIsCoptic = false;
+        if (_showArabic && v.arabic.isNotEmpty) {
+          mainText = v.arabic;
+        } else if (_showArabized && v.arabized.isNotEmpty) {
+          mainText = v.arabized;
+        } else if (_showCoptic && v.coptic.isNotEmpty) {
+          mainText = v.coptic;
+          mainIsCoptic = true;
+        } else {
+          mainText = v.arabic.isNotEmpty ? v.arabic : v.arabized;
+        }
+
+        String subText = '';
+        bool subIsCoptic = false;
+        if (_showArabized && v.arabized.isNotEmpty && v.arabized != mainText) {
+          subText = v.arabized;
+        } else if (_showCoptic && v.coptic.isNotEmpty && v.coptic != mainText) {
+          subText = v.coptic;
+          subIsCoptic = true;
+        }
 
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
@@ -1098,23 +1193,40 @@ class _HymnDetailViewState extends State<HymnDetailView>
               Text(
                 mainText,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.amiri(
-                  fontSize: (isCurrent ? 22 : 20) * fontScale,
-                  fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w600,
-                  height: 1.6,
-                  color: p.ink,
-                ),
+                textDirection: mainIsCoptic ? TextDirection.ltr : null,
+                style: mainIsCoptic
+                    ? TextStyle(
+                        fontFamily: 'Coptic',
+                        fontSize: (isCurrent ? 18 : 16.5) * fontScale,
+                        fontWeight: FontWeight.w600,
+                        height: 1.6,
+                        color: p.ink,
+                      )
+                    : GoogleFonts.amiri(
+                        fontSize: (isCurrent ? 22 : 20) * fontScale,
+                        fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w600,
+                        height: 1.6,
+                        color: p.ink,
+                      ),
               ),
               if (subText.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
                   subText,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.cairo(
-                    fontSize: 13.5 * fontScale,
-                    color: p.accent,
-                    height: 1.5,
-                  ),
+                  textDirection: subIsCoptic ? TextDirection.ltr : null,
+                  style: subIsCoptic
+                      ? TextStyle(
+                          fontFamily: 'Coptic',
+                          fontSize: 14 * fontScale,
+                          color: p.accent,
+                          height: 1.55,
+                        )
+                      : GoogleFonts.ibmPlexSansArabic(
+                          fontSize: 13.5 * fontScale,
+                          color: p.accent,
+                          height: 1.5,
+                        ),
                 ),
               ],
             ],
@@ -1144,7 +1256,7 @@ class _HymnDetailViewState extends State<HymnDetailView>
         ),
         child: Text(
           label,
-          style: GoogleFonts.cairo(
+          style: GoogleFonts.ibmPlexSansArabic(
             fontSize: 11.5,
             fontWeight: FontWeight.w700,
             color: active ? p.accent : p.inkMuted,
@@ -1169,6 +1281,9 @@ class _HymnDetailViewState extends State<HymnDetailView>
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final verse = _activeHymn.verses[index];
+        if (_isSectionHeaderVerse(verse)) {
+          return _buildSectionHeaderBanner(p, verse, fontScale);
+        }
         final isActive = isPlaying && activeIdx >= 0 && activeIdx == index;
         final hasCoptic = _showCoptic && verse.coptic.isNotEmpty;
         final hasArabized = _showArabized && verse.arabized.isNotEmpty;
@@ -1194,11 +1309,12 @@ class _HymnDetailViewState extends State<HymnDetailView>
                   verse.coptic,
                   textAlign: TextAlign.center,
                   textDirection: TextDirection.ltr,
-                  style: GoogleFonts.cairo(
-                    fontSize: 14.5 * fontScale,
-                    fontWeight: FontWeight.w700,
+                  style: TextStyle(
+                    fontFamily: 'Coptic',
+                    fontSize: 15.5 * fontScale,
+                    fontWeight: FontWeight.w600,
                     color: p.accent,
-                    height: 1.5,
+                    height: 1.6,
                   ),
                 ),
                 if (hasArabized || hasArabic) const SizedBox(height: 6),
@@ -1207,11 +1323,11 @@ class _HymnDetailViewState extends State<HymnDetailView>
                 Text(
                   verse.arabized,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.cairo(
+                  style: GoogleFonts.ibmPlexSansArabic(
                     fontSize: 13.5 * fontScale,
                     fontWeight: FontWeight.w600,
                     color: p.crimson,
-                    height: 1.5,
+                    height: 1.55,
                   ),
                 ),
                 if (hasArabic) const SizedBox(height: 6),
@@ -1221,10 +1337,10 @@ class _HymnDetailViewState extends State<HymnDetailView>
                   verse.arabic,
                   textAlign: TextAlign.center,
                   style: GoogleFonts.amiri(
-                    fontSize: 18 * fontScale,
+                    fontSize: 18.5 * fontScale,
                     fontWeight: FontWeight.w600,
                     color: p.ink,
-                    height: 1.6,
+                    height: 1.65,
                   ),
                 ),
             ],

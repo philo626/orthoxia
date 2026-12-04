@@ -5,51 +5,23 @@ import '../core/services/firebase_service.dart';
 import '../core/services/storage_service.dart';
 import '../models/prayer_request_model.dart';
 
+/// Real Cloud-Synced Prayer Wall Provider («حائط الصلاة المشترك»):
+/// - ZERO fake/seeded users or invented prayer counts!
+/// - Streams live real prayer requests directly from Firestore `prayer_requests`.
+/// - When Firestore has 0 requests yet, honestly exposes an empty list `[]`.
 class PrayerWallProvider with ChangeNotifier {
   static const _prayedIdsKey = 'prayer_wall_prayed_ids_v1';
 
   final FirebaseService _firebase = FirebaseService();
   StreamSubscription<List<PrayerRequest>>? _cloudSub;
 
-  final List<PrayerRequest> _localFallbackRequests = [
-    PrayerRequest(
-      id: 'req_1',
-      authorName: 'مريم عادل',
-      isAnonymous: false,
-      title: 'صلاة من أجل شفاء والدتي',
-      content:
-          'أطلب صلواتكم المباركة من أجل والدتي التي تمر بوعكة صحية وتنتظر إجراء جراحة، بشفاعة أم النور ومارمينا.',
-      createdAt: DateTime.now().subtract(const Duration(hours: 3)),
-      prayedCount: 38,
-    ),
-    PrayerRequest(
-      id: 'req_2',
-      authorName: '',
-      isAnonymous: true,
-      title: 'طلبة صلاة من أجل السلام الداخلي والتوبة',
-      content:
-          'أجاهد ضد فتور روحي وضيق فكري، أرجوكم اذكروني في صلواتكم الخاصة لكي يجدد الرب روحه القدوس في قلبي.',
-      createdAt: DateTime.now().subtract(const Duration(hours: 8)),
-      prayedCount: 64,
-    ),
-    PrayerRequest(
-      id: 'req_3',
-      authorName: 'مينا كمال',
-      isAnonymous: false,
-      title: 'صلاة لطلبة الثانوية العامة والجامعات',
-      content:
-          'نرفع قلوبنا من أجل أبنائنا وبناتنا الطلاب ليمنحهم الرب حكمة وفهماً وسلاماً في الامتحانات.',
-      createdAt: DateTime.now().subtract(const Duration(days: 1)),
-      prayedCount: 112,
-    ),
-  ];
-
   List<PrayerRequest> _requests = [];
   final Set<String> _prayedIds = {};
   bool _hasCloudData = false;
+  bool _isLoading = false;
+  String? _cloudError;
 
   PrayerWallProvider() {
-    _requests = List.of(_localFallbackRequests);
     _restorePrayedIds();
     _attachCloudStreamIfReady();
   }
@@ -75,25 +47,45 @@ class PrayerWallProvider with ChangeNotifier {
 
   void _attachCloudStreamIfReady() {
     final stream = _firebase.watchPrayerWall();
-    if (stream == null) return;
+    if (stream == null) {
+      _isLoading = false;
+      return;
+    }
+    _isLoading = true;
+    _cloudError = null;
+    _cloudSub?.cancel();
     _cloudSub = stream.listen(
       (cloudItems) {
         _hasCloudData = true;
-        if (cloudItems.isNotEmpty) {
-          for (final item in cloudItems) {
-            if (_prayedIds.contains(item.id)) {
-              item.hasPrayed = true;
-            }
+        _isLoading = false;
+        _cloudError = null;
+        for (final item in cloudItems) {
+          if (_prayedIds.contains(item.id)) {
+            item.hasPrayed = true;
           }
-          _requests = cloudItems;
-          notifyListeners();
         }
+        // Always reflect exact real Firestore documents — even if empty!
+        _requests = cloudItems;
+        notifyListeners();
       },
-      onError: (_) {},
+      onError: (_) {
+        _isLoading = false;
+        _cloudError = 'تعذر الاتصال بحائط الصلاة حالياً — تأكد من الإنترنت وجرّب التحديث.';
+        notifyListeners();
+      },
     );
   }
 
+  Future<void> refresh() async {
+    if (!_firebase.isFirebaseReady) return;
+    _attachCloudStreamIfReady();
+    notifyListeners();
+  }
+
   bool get isCloudSynced => _firebase.isFirebaseReady && _hasCloudData;
+  bool get isFirebaseReady => _firebase.isFirebaseReady;
+  bool get isLoading => _isLoading;
+  String? get cloudError => _cloudError;
   bool get isSignedIn => _firebase.currentUser != null;
   List<PrayerRequest> get requests => _requests;
 
@@ -125,7 +117,7 @@ class PrayerWallProvider with ChangeNotifier {
     }
   }
 
-  /// Adds a prayer request. When Firebase is active, requires sign-in and
+  /// Adds a real prayer request. When Firebase is active, requires sign-in and
   /// returns an Arabic error message if posting fails (never fakes success!).
   Future<String?> addRequest({
     required String title,
@@ -147,13 +139,13 @@ class PrayerWallProvider with ChangeNotifier {
         authorName: resolvedAuthor,
       );
       if (err != null) return err;
-      // Cloud stream will automatically update `_requests` with real doc ID
+      // Cloud stream will automatically deliver the newly persisted Firestore doc
       return null;
     }
 
     // Offline-only local mode (unit tests or uninitialized Firebase)
     final newReq = PrayerRequest(
-      id: 'req_${DateTime.now().millisecondsSinceEpoch}',
+      id: 'local_${DateTime.now().millisecondsSinceEpoch}',
       authorName: resolvedAuthor,
       isAnonymous: isAnonymous,
       title: title.trim(),
@@ -163,12 +155,14 @@ class PrayerWallProvider with ChangeNotifier {
       hasPrayed: true,
     );
     _requests.insert(0, newReq);
+    _prayedIds.add(newReq.id);
+    _persistPrayedIds();
     notifyListeners();
     return null;
   }
 
   Future<bool> deleteRequest(String id) async {
-    if (_firebase.isFirebaseReady && !id.startsWith('req_')) {
+    if (_firebase.isFirebaseReady && !id.startsWith('local_')) {
       final ok = await _firebase.deletePrayerRequestFromCloud(id);
       if (ok) {
         _requests.removeWhere((r) => r.id == id);

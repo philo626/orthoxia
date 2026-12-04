@@ -326,6 +326,18 @@ class SpiritualTrackerProvider with ChangeNotifier {
     });
   }
 
+  /// Returns REAL daily logs for every single calendar day (1..28/29/30/31)
+  /// of the given Gregorian [year] and [month].
+  List<SpiritualLog> logsForMonth(int year, int month) {
+    final daysInMonth = DateTime(year, month + 1, 0).day;
+    final map = {for (final l in _logs) l.date: l};
+    return List.generate(daysInMonth, (idx) {
+      final day = DateTime(year, month, idx + 1);
+      final key = DateFormat('yyyy-MM-dd').format(day);
+      return map[key] ?? SpiritualLog(date: key);
+    });
+  }
+
   /// Gentle, honest 30-day mirror summary for pre-confession reflection (100% local).
   SpiritualMonthlySummary getLast30DaysSummary() {
     final now = DateTime.now();

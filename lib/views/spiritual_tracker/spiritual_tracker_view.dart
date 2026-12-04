@@ -37,14 +37,50 @@ class SpiritualTrackerView extends StatefulWidget {
 }
 
 class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
-  static const List<String> _arabicWeekdays = [
-    'ن',
-    'ث',
-    'ر',
-    'خ',
-    'ج',
-    'س',
-    'ح',
+  static const List<String> _arabicWeekdaysShort = [
+    'إثن',
+    'ثلا',
+    'أرب',
+    'خمي',
+    'جمع',
+    'سبت',
+    'أحد',
+  ];
+
+  static const List<String> _arabicWeekdaysFull = [
+    'الإثنين',
+    'الثلاثاء',
+    'الأربعاء',
+    'الخميس',
+    'الجمعة',
+    'السبت',
+    'الأحد',
+  ];
+
+  /// Standard Egyptian calendar header columns starting on Saturday.
+  static const List<String> _arabicCalendarColumns = [
+    'سبت',
+    'أحد',
+    'إثن',
+    'ثلا',
+    'أرب',
+    'خمي',
+    'جمع',
+  ];
+
+  static const List<String> _arabicMonths = [
+    'يناير',
+    'فبراير',
+    'مارس',
+    'أبريل',
+    'مايو',
+    'يونيو',
+    'يوليو',
+    'أغسطس',
+    'سبتمبر',
+    'أكتوبر',
+    'نوفمبر',
+    'ديسمبر',
   ];
 
   static const List<({String id, String label, String hint})> _allAgpeyaHours = [
@@ -69,6 +105,7 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
   Timer? _savedBannerTimer;
   int _encouragementOffset = 0;
   String _selectedDateIso = DateFormat('yyyy-MM-dd').format(DateTime.now());
+  DateTime _focusedMonth = DateTime(DateTime.now().year, DateTime.now().month);
   String _loadedNoteForDate = '';
   bool _noteJustSaved = false;
   bool _showExtras = false;
@@ -111,29 +148,33 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
     final target = DateTime(parsed.year, parsed.month, parsed.day);
     final diff = today.difference(target).inDays;
     if (diff == 0) return 'اليوم';
-    if (diff == 1) return 'أمس';
-    const months = [
-      'يناير',
-      'فبراير',
-      'مارس',
-      'أبريل',
-      'مايو',
-      'يونيو',
-      'يوليو',
-      'أغسطس',
-      'سبتمبر',
-      'أكتوبر',
-      'نوفمبر',
-      'ديسمبر',
-    ];
-    return '${toArabicDigits('${parsed.day}')} ${months[parsed.month - 1]}';
+    final full = _fullGregorianDate(parsed);
+    if (diff == 1) return 'أمس ($full)';
+    return full;
+  }
+
+  /// e.g. «الجمعة ٤ ديسمبر ٢٠٢٦»
+  String _fullGregorianDate(DateTime d) {
+    return '${_arabicWeekdaysFull[d.weekday - 1]} '
+        '${toArabicDigits('${d.day}')} ${_arabicMonths[d.month - 1]} '
+        '${toArabicDigits('${d.year}')}';
+  }
+
+  /// e.g. «الجمعة ٤ ديسمبر ٢٠٢٦ • ٢٥ هاتور ١٧٤٣ ش»
+  String _fullDualDate(DateTime d) {
+    final coptic = CopticCalendarService.todayCivil(d);
+    return '${_fullGregorianDate(d)} • ${toArabicDigits(coptic.formatted)}';
   }
 
   void _selectDate(String isoDate, SpiritualTrackerProvider prov) {
     HapticFeedback.selectionClick();
     final targetLog = prov.logForDate(isoDate);
+    final parsedTarget = DateTime.tryParse(isoDate);
     setState(() {
       _selectedDateIso = isoDate;
+      if (parsedTarget != null) {
+        _focusedMonth = DateTime(parsedTarget.year, parsedTarget.month);
+      }
       _loadedNoteForDate = isoDate;
       _reflectionCtrl.text = targetLog.reflectionNote;
       _noteJustSaved = false;
@@ -573,7 +614,6 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final firstName = _friendlyFirstName;
-    final copticToday = CopticCalendarService.todayCivil();
 
     return Consumer<SpiritualTrackerProvider>(
       builder: (context, trackerProv, _) {
@@ -588,7 +628,10 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
         }
 
         final weekLogs = trackerProv.last7DaysLogs;
-        final monthLogs = trackerProv.last28DaysLogs;
+        final monthLogs = trackerProv.logsForMonth(
+          _focusedMonth.year,
+          _focusedMonth.month,
+        );
         final streak = trackerProv.activeStreakDays;
         final doneCount = trackerProv.ruleCompletedCountForLog(activeLog);
         final totalCount = trackerProv.todayRuleTotalCount;
@@ -711,7 +754,7 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                     _buildSanctuaryHeroCard(
                       p: p,
                       firstName: firstName,
-                      copticFormatted: toArabicDigits(copticToday.formatted),
+                      copticFormatted: _fullDualDate(DateTime.now()),
                       dailyMsg: dailyMsg,
                       progress: progress,
                       doneCount: doneCount,
@@ -1190,6 +1233,8 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                             const SizedBox(height: 2),
                             Text(
                               copticFormatted,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: AppTypography.ui(
                                 fontSize: 11,
                                 color: const Color(0xFFAEC0E0),
@@ -1389,7 +1434,7 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
               Expanded(
                 child: Text(
                   _showMonthlyGrid
-                      ? 'قناديل آخر ٢٨ يوماً (${toArabicDigits('$activeMonthDays')} يوم مضيء)'
+                      ? 'شهرك مع ربنا (${toArabicDigits('$activeMonthDays')} يوم مضيء)'
                       : 'أسبوعك مع ربنا (اضغط أي يوم للتسجيل)',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1415,7 +1460,7 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                     border: Border.all(color: p.goldBorder),
                   ),
                   child: Text(
-                    _showMonthlyGrid ? 'الأسبوع' : '٢٨ يوماً',
+                    _showMonthlyGrid ? 'الأسبوع' : 'الشهر كامل',
                     style: AppTypography.ui(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -1470,7 +1515,7 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                 final isSelected = log.date == _selectedDateIso;
                 final parsed = DateTime.tryParse(log.date) ?? DateTime.now();
                 final dayLabel =
-                    isToday ? 'اليوم' : _arabicWeekdays[parsed.weekday - 1];
+                    isToday ? 'اليوم' : _arabicWeekdaysShort[parsed.weekday - 1];
                 return GestureDetector(
                   onTap: () => _selectDate(log.date, trackerProv),
                   child: Column(
@@ -1500,20 +1545,16 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                               : null,
                         ),
                         alignment: Alignment.center,
-                        child: active
-                            ? const Icon(
-                                Icons.check_rounded,
-                                size: 18,
-                                color: Color(0xFF0A1224),
-                              )
-                            : Text(
-                                toArabicDigits('${parsed.day}'),
-                                style: AppTypography.ui(
-                                  fontSize: 11.5,
-                                  color: isSelected ? p.gold : p.inkMuted,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                        child: Text(
+                          toArabicDigits('${parsed.day}'),
+                          style: AppTypography.ui(
+                            fontSize: 12,
+                            color: active
+                                ? const Color(0xFF0A1224)
+                                : (isSelected ? p.gold : p.inkMuted),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 5),
                       Text(
@@ -1531,56 +1572,229 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
               }),
             )
           else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 7,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 1.0,
-              ),
-              itemCount: monthLogs.length,
-              itemBuilder: (_, idx) {
-                final log = monthLogs[idx];
-                final active = log.hasAnyActivity;
-                final isSelected = log.date == _selectedDateIso;
-                final parsed = DateTime.tryParse(log.date) ?? DateTime.now();
-                final score = trackerProv.progressScoreForLog(log);
-                return GestureDetector(
-                  onTap: () => _selectDate(log.date, trackerProv),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      color: active
-                          ? p.gold.withValues(
-                              alpha: score >= 1.0 ? 0.92 : 0.45,
-                            )
-                          : p.surfaceSubtle,
-                      border: Border.all(
-                        color: isSelected
-                            ? p.gold
-                            : (active ? p.goldBorder : p.border),
-                        width: isSelected ? 1.8 : 0.9,
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      toArabicDigits('${parsed.day}'),
-                      style: AppTypography.ui(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: active && score >= 1.0
-                            ? const Color(0xFF0A1224)
-                            : p.ink,
-                      ),
-                    ),
-                  ),
-                );
-              },
+            _buildFullMonthCalendar(
+              p: p,
+              monthLogs: monthLogs,
+              todayIso: todayIso,
+              trackerProv: trackerProv,
             ),
         ],
       ),
+    );
+  }
+
+  Widget _buildFullMonthCalendar({
+    required AppPalette p,
+    required List<SpiritualLog> monthLogs,
+    required String todayIso,
+    required SpiritualTrackerProvider trackerProv,
+  }) {
+    final now = DateTime.now();
+    final currentMonth = DateTime(now.year, now.month);
+    final canGoNext = _focusedMonth.isBefore(currentMonth);
+    final first = DateTime(_focusedMonth.year, _focusedMonth.month, 1);
+    // Columns start on Saturday (Egyptian calendar convention).
+    final leadingBlanks = (first.weekday + 1) % 7;
+    final copticStart = CopticCalendarService.todayCivil(first);
+    final copticEnd = CopticCalendarService.todayCivil(
+      DateTime(_focusedMonth.year, _focusedMonth.month, monthLogs.length),
+    );
+    final copticRange = copticStart.monthName == copticEnd.monthName
+        ? '${copticStart.monthName} ${toArabicDigits('${copticStart.year}')} ش'
+        : '${copticStart.monthName} – ${copticEnd.monthName} ${toArabicDigits('${copticEnd.year}')} ش';
+
+    void shiftMonth(int delta) {
+      HapticFeedback.selectionClick();
+      setState(() {
+        _focusedMonth =
+            DateTime(_focusedMonth.year, _focusedMonth.month + delta);
+      });
+    }
+
+    Future<void> pickDate() async {
+      HapticFeedback.selectionClick();
+      final selected = DateTime.tryParse(_selectedDateIso) ?? now;
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: selected.isAfter(now) ? now : selected,
+        firstDate: DateTime(now.year - 5),
+        lastDate: now,
+        helpText: 'اختر أي يوم من نوتتك',
+        cancelText: 'إلغاء',
+        confirmText: 'افتح اليوم',
+      );
+      if (picked == null || !mounted) return;
+      setState(() => _focusedMonth = DateTime(picked.year, picked.month));
+      _selectDate(DateFormat('yyyy-MM-dd').format(picked), trackerProv);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Month navigator: ‹ previous | month & year (+ Coptic) | next ›
+        Row(
+          children: [
+            IconButton(
+              tooltip: 'الشهر السابق',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => shiftMonth(-1),
+              icon: Icon(Icons.chevron_right_rounded, color: p.gold),
+            ),
+            Expanded(
+              child: GestureDetector(
+                onTap: pickDate,
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '${_arabicMonths[_focusedMonth.month - 1]} ${toArabicDigits('${_focusedMonth.year}')}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.ui(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: p.ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(Icons.event_rounded, size: 15, color: p.gold),
+                      ],
+                    ),
+                    Text(
+                      copticRange,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.ui(
+                        fontSize: 10.5,
+                        color: p.inkMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'الشهر التالي',
+              visualDensity: VisualDensity.compact,
+              onPressed: canGoNext ? () => shiftMonth(1) : null,
+              icon: Icon(
+                Icons.chevron_left_rounded,
+                color: canGoNext ? p.gold : p.border,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        // Weekday headers
+        Row(
+          children: _arabicCalendarColumns
+              .map(
+                (d) => Expanded(
+                  child: Text(
+                    d,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.ui(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: p.inkMuted,
+                    ),
+                  ),
+                ),
+              )
+              .toList(),
+        ),
+        const SizedBox(height: 6),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 7,
+            mainAxisSpacing: 6,
+            crossAxisSpacing: 6,
+            childAspectRatio: 1.0,
+          ),
+          itemCount: leadingBlanks + monthLogs.length,
+          itemBuilder: (_, idx) {
+            if (idx < leadingBlanks) return const SizedBox.shrink();
+            final log = monthLogs[idx - leadingBlanks];
+            final parsed = DateTime.tryParse(log.date) ?? now;
+            final isFuture = log.date.compareTo(todayIso) > 0;
+            final isToday = log.date == todayIso;
+            final active = log.hasAnyActivity;
+            final isSelected = log.date == _selectedDateIso;
+            final score = trackerProv.progressScoreForLog(log);
+            final strong = active && score >= 1.0;
+            return GestureDetector(
+              onTap: isFuture ? null : () => _selectDate(log.date, trackerProv),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  color: active
+                      ? p.gold.withValues(alpha: strong ? 0.92 : 0.45)
+                      : p.surfaceSubtle
+                          .withValues(alpha: isFuture ? 0.4 : 1.0),
+                  border: Border.all(
+                    color: isSelected
+                        ? p.gold
+                        : (isToday
+                            ? p.gold.withValues(alpha: 0.7)
+                            : (active ? p.goldBorder : p.border)),
+                    width: isSelected ? 1.8 : (isToday ? 1.4 : 0.9),
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      toArabicDigits('${parsed.day}'),
+                      style: AppTypography.ui(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: strong
+                            ? const Color(0xFF0A1224)
+                            : (isFuture ? p.inkMuted : p.ink),
+                      ),
+                    ),
+                    if (active)
+                      Icon(
+                        Icons.check_rounded,
+                        size: 10,
+                        color: strong ? const Color(0xFF0A1224) : p.gold,
+                      )
+                    else if (isToday)
+                      Container(
+                        width: 4,
+                        height: 4,
+                        margin: const EdgeInsets.only(top: 2),
+                        decoration: BoxDecoration(
+                          color: p.gold,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'اليوم المختار: ${_fullDualDate(DateTime.tryParse(_selectedDateIso) ?? now)}',
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppTypography.ui(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            color: p.gold,
+          ),
+        ),
+      ],
     );
   }
 

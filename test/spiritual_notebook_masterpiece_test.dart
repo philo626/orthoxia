@@ -117,12 +117,22 @@ void main() {
         expect(tracker.todayLog.heartMood, 'anxious');
         expect(find.textContaining('قداسة البابا شنودة الثالث'), findsOneWidget);
 
-        // 3. Toggle 28-day Illuminated Lantern Grid
-        await tester.ensureVisible(find.text('٢٨ يوماً'));
+        // 3. Toggle full real monthly calendar (1..28/29/30/31) with month navigation
+        await tester.ensureVisible(find.text('الشهر كامل'));
         await tester.pump(const Duration(milliseconds: 150));
-        await tester.tap(find.text('٢٨ يوماً'));
+        await tester.tap(find.text('الشهر كامل'));
         await tester.pump(const Duration(milliseconds: 250));
-        expect(find.textContaining('قناديل آخر ٢٨ يوماً'), findsOneWidget);
+        expect(find.textContaining('شهرك مع ربنا'), findsOneWidget);
+        expect(find.byTooltip('الشهر السابق'), findsOneWidget);
+        await tester.tap(find.byTooltip('الشهر السابق'));
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(
+          Provider.of<SpiritualTrackerProvider>(
+            tester.element(find.byType(SpiritualTrackerView)),
+            listen: false,
+          ).logsForMonth(2024, 2).length,
+          29,
+        );
 
         // 4. Open Quiet Breathing Retreat sheet & close cleanly
         await tester.ensureVisible(find.text('خلوة دقيقتين'));

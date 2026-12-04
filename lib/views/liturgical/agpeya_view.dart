@@ -323,7 +323,7 @@ class _AgpeyaViewState extends State<AgpeyaView> {
 
               Expanded(
                 child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 36),
+                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 116),
                   itemCount: _hours.length + (_otherPrayers.isNotEmpty ? 1 : 0),
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {

@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/widgets/coptic_cross.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../providers/theme_provider.dart';
 
 /// Complete 18-Season Coptic Liturgical Rites Encyclopedia («الموسوعة الطقسية الشاملة»).
@@ -52,7 +54,7 @@ class _LiturgicalEncyclopediaViewState extends State<LiturgicalEncyclopediaView>
           children: [
             Text(
               'الموسوعة الطقسية الشاملة',
-              style: GoogleFonts.amiri(
+              style: AppTypography.sacred(
                 fontWeight: FontWeight.bold,
                 fontSize: 22,
                 color: p.ink,
@@ -60,8 +62,12 @@ class _LiturgicalEncyclopediaViewState extends State<LiturgicalEncyclopediaView>
               ),
             ),
             Text(
-              'طقس وألحان وصوم وقراءات ١٨ موسماً وعيداً كنسياً',
-              style: GoogleFonts.cairo(fontSize: 11, color: p.inkMuted),
+              _rites.isEmpty
+                  ? 'طقس وألحان وصوم وقراءات الكنيسة القبطية'
+                  : 'طقس وألحان وصوم وقراءات ${_rites.length} موسماً وموضوعاً كنسياً',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.ui(fontSize: 11, color: p.inkMuted),
             ),
           ],
         ),
@@ -69,12 +75,20 @@ class _LiturgicalEncyclopediaViewState extends State<LiturgicalEncyclopediaView>
       body: _loading
           ? Center(child: CircularProgressIndicator(color: p.accent, strokeWidth: 2))
           : _rites.isEmpty
-              ? Center(child: Text('تعذر تحميل الموسوعة الطقسية', style: GoogleFonts.cairo(color: p.inkMuted)))
+              ? Center(child: Text('تعذر تحميل الموسوعة الطقسية', style: AppTypography.ui(color: p.inkMuted)))
               : Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 740),
                     child: Column(
                       children: [
+                        const SacredSectionBanner(
+                          imageAsset: 'assets/images/home_treasures_manuscript.jpg',
+                          title: 'شرح الطقس القبطي الأرثوذكسي',
+                          subtitle: 'الأعياد والأصوام والمذبح والملابس الكهنوتية والألحان',
+                          badge: 'الموسوعة الطقسية',
+                          height: 100,
+                          margin: EdgeInsets.fromLTRB(16, 6, 16, 4),
+                        ),
                         // Dropdown Quick Selector (matching Orsozoxi's exact fast season switcher)
                         Container(
                           margin: const EdgeInsets.fromLTRB(16, 8, 16, 10),

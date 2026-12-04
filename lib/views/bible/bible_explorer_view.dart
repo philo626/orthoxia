@@ -538,20 +538,29 @@ class _BibleExplorerViewState extends State<BibleExplorerView> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    'متابعة ختم الكتاب المقدس',
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: p.ink,
+                                  Expanded(
+                                    child: Text(
+                                      'متابعة ختم الكتاب المقدس',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: p.ink,
+                                      ),
                                     ),
                                   ),
-                                  Text(
-                                    '$completedCh / $totalCh إصحاح (${(pct * 100).toStringAsFixed(1)}%)',
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 11.5,
-                                      color: p.inkSecondary,
-                                      fontWeight: FontWeight.w600,
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      '$completedCh / $totalCh إصحاح (${(pct * 100).toStringAsFixed(1)}%)',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 11.5,
+                                        color: p.inkSecondary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -685,7 +694,7 @@ class _BibleExplorerViewState extends State<BibleExplorerView> {
 
   Widget _buildSearchResults(AppPalette p, BibleProvider bible) {
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 116),
       itemCount: bible.searchResults.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (ctx, idx) {
@@ -730,7 +739,7 @@ class _BibleExplorerViewState extends State<BibleExplorerView> {
   Widget _buildBooksGrid(AppPalette p, BibleProvider bible) {
     final books = bible.filteredBooks;
     return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 116),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         childAspectRatio: 1.65,

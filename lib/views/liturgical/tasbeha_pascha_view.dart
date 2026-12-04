@@ -432,7 +432,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
           ),
           Expanded(
             child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 116),
               itemCount: filteredDox.length,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (_, idx) {
@@ -697,7 +697,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
 
             if (alignedBlocks != null) {
               return ListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 95),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 116),
                 itemCount: alignedBlocks.length + 2,
                 itemBuilder: (context, idx) {
                   if (idx == 0) {
@@ -722,7 +722,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
             }
 
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 95),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 116),
               children: [
                 buildHeaderCard(),
                 const SizedBox(height: 12),

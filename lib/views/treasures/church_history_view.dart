@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/widgets/coptic_cross.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../providers/theme_provider.dart';
 
 /// Complete Coptic Orthodox Church History & Ecumenical Councils («تاريخ الكنيسة والمجامع»).
@@ -160,7 +161,7 @@ class ChurchHistoryView extends StatelessWidget {
           children: [
             Text(
               'تاريخ الكنيسة والمجامع',
-              style: GoogleFonts.amiri(
+              style: AppTypography.sacred(
                 fontWeight: FontWeight.bold,
                 fontSize: 22,
                 color: p.ink,
@@ -169,7 +170,9 @@ class ChurchHistoryView extends StatelessWidget {
             ),
             Text(
               'من مارمرقس الرسول ومدرسة الإسكندرية حتى النهضة المعاصرة',
-              style: GoogleFonts.cairo(fontSize: 11, color: p.inkMuted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.ui(fontSize: 11, color: p.inkMuted),
             ),
           ],
         ),
@@ -179,10 +182,19 @@ class ChurchHistoryView extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 740),
           child: ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
-            itemCount: _eras.length,
+            itemCount: _eras.length + 1,
             separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (_, idx) {
-              final item = _eras[idx];
+            itemBuilder: (_, rawIdx) {
+              if (rawIdx == 0) {
+                return const SacredSectionBanner(
+                  imageAsset: 'assets/images/home_church_history.jpg',
+                  title: 'تاريخ الكنيسة القبطية الأرثوذكسية',
+                  subtitle: 'ألفا عام من الإيمان الرسولي والرهبنة والمجامع المسكونية',
+                  badge: '٢٢ محطة تاريخية',
+                  height: 112,
+                );
+              }
+              final item = _eras[rawIdx - 1];
               return Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -202,7 +214,7 @@ class ChurchHistoryView extends StatelessWidget {
                       ),
                       child: Text(
                         item['era']!,
-                        style: GoogleFonts.cairo(
+                        style: AppTypography.ui(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                           color: p.accent,
@@ -217,7 +229,7 @@ class ChurchHistoryView extends StatelessWidget {
                         Expanded(
                           child: Text(
                             item['title']!,
-                            style: GoogleFonts.amiri(
+                            style: AppTypography.sacred(
                               fontSize: 20 * fontScale.clamp(0.85, 1.3),
                               fontWeight: FontWeight.bold,
                               color: p.ink,
@@ -229,7 +241,7 @@ class ChurchHistoryView extends StatelessWidget {
                     const SizedBox(height: 8),
                     SelectableText(
                       item['summary']!,
-                      style: GoogleFonts.cairo(
+                      style: AppTypography.ui(
                         fontSize: 13.8 * fontScale,
                         height: 1.75,
                         color: p.inkSecondary,

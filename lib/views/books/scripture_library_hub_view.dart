@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../bible/bible_explorer_view.dart';
 import '../search/global_search_view.dart';
@@ -64,7 +64,7 @@ class _ScriptureLibraryHubViewState extends State<ScriptureLibraryHubView>
                       children: [
                         Text(
                           'الكتاب والمكتبة',
-                          style: GoogleFonts.amiri(
+                          style: AppTypography.sacred(
                             fontSize: 27,
                             fontWeight: FontWeight.bold,
                             color: p.ink,
@@ -73,7 +73,9 @@ class _ScriptureLibraryHubViewState extends State<ScriptureLibraryHubView>
                         ),
                         Text(
                           '٧٣ سفراً • تفاسير الآباء • كتب مصوّرة بصفحاتها',
-                          style: GoogleFonts.cairo(fontSize: 12, color: p.inkSecondary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.ui(fontSize: 12, color: p.inkSecondary),
                         ),
                       ],
                     ),
@@ -102,8 +104,8 @@ class _ScriptureLibraryHubViewState extends State<ScriptureLibraryHubView>
                 indicatorWeight: 2.5,
                 labelColor: p.accent,
                 unselectedLabelColor: p.inkMuted,
-                labelStyle: GoogleFonts.cairo(fontSize: 13, fontWeight: FontWeight.bold),
-                unselectedLabelStyle: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.w600),
+                labelStyle: AppTypography.ui(fontSize: 13, fontWeight: FontWeight.bold),
+                unselectedLabelStyle: AppTypography.ui(fontSize: 12.5, fontWeight: FontWeight.w600),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 tabs: const [
                   Tab(text: 'الكتاب المقدس'),

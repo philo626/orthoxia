@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/coptic_calendar_service.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../models/katameros_model.dart';
@@ -40,6 +40,8 @@ class _KatamerosViewState extends State<KatamerosView> {
   int _selectedPentecostWeekIdx = 0;
   int _selectedPentecostDayIdx = 0;
   List<Map<String, String>> _annualResolvedReadings = [];
+  final Map<String, List<String>> _expandedFullPsalms = {};
+  final Set<String> _loadingFullPsalms = {};
 
   late int _selectedMonth;
   late int _selectedDay;
@@ -230,7 +232,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                                   'القطمارس',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.amiri(
+                                  style: AppTypography.sacred(
                                     fontSize: 22,
                                     fontWeight: FontWeight.w700,
                                     color: p.ink,
@@ -260,7 +262,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                                 const SizedBox(width: 4),
                                 Text(
                                   'ميلادي',
-                                  style: GoogleFonts.cairo(
+                                  style: AppTypography.ui(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.bold,
                                     color: p.gold,
@@ -296,7 +298,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                               _useVespersShift
                                   ? 'بعد ٥:٠٠ م (عشية) • تُعرض قراءات ${CopticCalendarService.todayLiturgical().formatted}'
                                   : 'عرض قراءات اليوم المدني (${CopticCalendarService.todayCivil().formatted})',
-                              style: GoogleFonts.cairo(
+                              style: AppTypography.ui(
                                 fontSize: 11,
                                 color: p.inkSecondary,
                                 fontWeight: FontWeight.w600,
@@ -310,7 +312,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                               _useVespersShift
                                   ? 'اليوم (${CopticCalendarService.todayCivil().day})'
                                   : 'عشية (${CopticCalendarService.todayLiturgical().day})',
-                              style: GoogleFonts.cairo(
+                              style: AppTypography.ui(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
                                 color: p.accent,
@@ -379,7 +381,7 @@ class _KatamerosViewState extends State<KatamerosView> {
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.cairo(
+            style: AppTypography.ui(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
               color: sel ? p.onAccent : p.ink,
@@ -395,7 +397,7 @@ class _KatamerosViewState extends State<KatamerosView> {
     if (_sundaysMonths.isEmpty) {
       return Center(
         child: Text('جارٍ تحميل قراءات الآحاد...',
-            style: GoogleFonts.cairo(color: p.inkMuted)),
+            style: AppTypography.ui(color: p.inkMuted)),
       );
     }
     final safeMIdx =
@@ -421,7 +423,7 @@ class _KatamerosViewState extends State<KatamerosView> {
               return ChoiceChip(
                 label: Text(
                   '${m['month_name']}',
-                  style: GoogleFonts.cairo(
+                  style: AppTypography.ui(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: sel ? p.onAccent : p.ink,
@@ -471,7 +473,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                     child: Text(
                       labels[sIdx % labels.length],
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.cairo(
+                      style: AppTypography.ui(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
                         color: sel ? p.onAccent : p.ink,
@@ -501,7 +503,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                   Expanded(
                     child: Text(
                       '${sundayData['title']} • القس أنطونيوس فكري',
-                      style: GoogleFonts.cairo(
+                      style: AppTypography.ui(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
                         color: p.ink,
@@ -513,7 +515,7 @@ class _KatamerosViewState extends State<KatamerosView> {
               const SizedBox(height: 6),
               Text(
                 'محور الأحد: ${sundayData['theme']}',
-                style: GoogleFonts.cairo(
+                style: AppTypography.ui(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: p.accent,
@@ -522,7 +524,7 @@ class _KatamerosViewState extends State<KatamerosView> {
               const SizedBox(height: 6),
               Text(
                 '${sundayData['father_commentary']}',
-                style: GoogleFonts.cairo(
+                style: AppTypography.ui(
                   fontSize: 12.5 * fontScale,
                   height: 1.6,
                   color: p.inkMuted,
@@ -551,7 +553,7 @@ class _KatamerosViewState extends State<KatamerosView> {
     if (_greatLentWeeks.isEmpty) {
       return Center(
         child: Text('جارٍ تحميل قطمارس الصوم الكبير...',
-            style: GoogleFonts.cairo(color: p.inkMuted)),
+            style: AppTypography.ui(color: p.inkMuted)),
       );
     }
     final safeWIdx =
@@ -577,7 +579,7 @@ class _KatamerosViewState extends State<KatamerosView> {
               return ChoiceChip(
                 label: Text(
                   '${w['week_title']}',
-                  style: GoogleFonts.cairo(
+                  style: AppTypography.ui(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: sel ? p.onAccent : p.ink,
@@ -613,7 +615,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                 visualDensity: VisualDensity.compact,
                 label: Text(
                   '${d['day_title']}',
-                  style: GoogleFonts.cairo(
+                  style: AppTypography.ui(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: sel ? p.onAccent : p.ink,
@@ -650,7 +652,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                   Expanded(
                     child: Text(
                       '${dayData['day_title']}',
-                      style: GoogleFonts.cairo(
+                      style: AppTypography.ui(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: p.ink,
@@ -662,7 +664,7 @@ class _KatamerosViewState extends State<KatamerosView> {
               const SizedBox(height: 4),
               Text(
                 'قطمارس الصوم الكبير • دير الشهيد العظيم مارمينا بمريوط',
-                style: GoogleFonts.cairo(
+                style: AppTypography.ui(
                   fontSize: 11.5,
                   color: p.accent,
                   fontWeight: FontWeight.w700,
@@ -671,7 +673,7 @@ class _KatamerosViewState extends State<KatamerosView> {
               const SizedBox(height: 6),
               Text(
                 '${dayData['contemplation']}',
-                style: GoogleFonts.cairo(
+                style: AppTypography.ui(
                   fontSize: 12.5 * fontScale,
                   height: 1.55,
                   color: p.inkMuted,
@@ -700,7 +702,7 @@ class _KatamerosViewState extends State<KatamerosView> {
     if (_pentecostWeeks.isEmpty) {
       return Center(
         child: Text('جارٍ تحميل قطمارس الخماسين المقدسة...',
-            style: GoogleFonts.cairo(color: p.inkMuted)),
+            style: AppTypography.ui(color: p.inkMuted)),
       );
     }
     final safeWIdx =
@@ -730,7 +732,7 @@ class _KatamerosViewState extends State<KatamerosView> {
               return ChoiceChip(
                 label: Text(
                   '${w['week_title']}'.split('(').first.trim(),
-                  style: GoogleFonts.cairo(
+                  style: AppTypography.ui(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: sel ? p.onAccent : p.ink,
@@ -766,7 +768,7 @@ class _KatamerosViewState extends State<KatamerosView> {
               return ChoiceChip(
                 label: Text(
                   '${d['day_title']}'.split('(').first.trim(),
-                  style: GoogleFonts.cairo(
+                  style: AppTypography.ui(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: sel ? p.onAccent : p.ink,
@@ -798,7 +800,7 @@ class _KatamerosViewState extends State<KatamerosView> {
             children: [
               Text(
                 '${dayData['day_title'] ?? ''}',
-                style: GoogleFonts.amiri(
+                style: AppTypography.sacred(
                   fontSize: 21,
                   fontWeight: FontWeight.w700,
                   color: p.ink,
@@ -807,7 +809,7 @@ class _KatamerosViewState extends State<KatamerosView> {
               const SizedBox(height: 3),
               Text(
                 '${weekData['week_title'] ?? ''}',
-                style: GoogleFonts.cairo(
+                style: AppTypography.ui(
                   fontSize: 11.5,
                   color: p.accent,
                   fontWeight: FontWeight.w700,
@@ -816,7 +818,7 @@ class _KatamerosViewState extends State<KatamerosView> {
               const SizedBox(height: 6),
               Text(
                 '${dayData['contemplation'] ?? weekData['week_theme'] ?? ''}',
-                style: GoogleFonts.cairo(
+                style: AppTypography.ui(
                   fontSize: 12.5 * fontScale,
                   height: 1.55,
                   color: p.inkMuted,
@@ -886,7 +888,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                       children: [
                         Text(
                           'اليوم المختار: $_selectedDay $monthName (اليوم: ${copticToday.formatted})',
-                          style: GoogleFonts.amiri(
+                          style: AppTypography.sacred(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                             color: p.ink,
@@ -895,7 +897,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                         const SizedBox(height: 2),
                         Text(
                           CopticCalendarService.formatSeasonSubtitle(copticToday),
-                          style: GoogleFonts.cairo(
+                          style: AppTypography.ui(
                             fontSize: 11.5,
                             color: p.accent,
                             fontWeight: FontWeight.w600,
@@ -923,7 +925,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                           value: _selectedMonth,
                           isExpanded: true,
                           dropdownColor: p.surfaceElevated,
-                          style: GoogleFonts.cairo(
+                          style: AppTypography.ui(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: p.ink),
@@ -964,7 +966,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                           value: _selectedDay.clamp(1, maxDaysInSelected),
                           isExpanded: true,
                           dropdownColor: p.surfaceElevated,
-                          style: GoogleFonts.cairo(
+                          style: AppTypography.ui(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: p.ink),
@@ -992,7 +994,7 @@ class _KatamerosViewState extends State<KatamerosView> {
         const SizedBox(height: 14),
         Text(
           'قراءات القطمارس السنوي الكاملة ليوم $_selectedDay $monthName ($seasonName):',
-          style: GoogleFonts.cairo(
+          style: AppTypography.ui(
             fontSize: 13.5,
             fontWeight: FontWeight.w700,
             color: p.ink,
@@ -1015,7 +1017,7 @@ class _KatamerosViewState extends State<KatamerosView> {
           children: [
             Text(
               'السنكسار اليومي:',
-              style: GoogleFonts.cairo(
+              style: AppTypography.ui(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w700,
                 color: p.ink,
@@ -1023,7 +1025,7 @@ class _KatamerosViewState extends State<KatamerosView> {
             ),
             Text(
               '$_selectedDay $monthName',
-              style: GoogleFonts.cairo(
+              style: AppTypography.ui(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: p.accent,
@@ -1053,7 +1055,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                     Expanded(
                       child: Text(
                         title,
-                        style: GoogleFonts.amiri(
+                        style: AppTypography.sacred(
                           fontSize: 19,
                           fontWeight: FontWeight.w700,
                           color: p.ink,
@@ -1066,7 +1068,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                   const SizedBox(height: 8),
                   SelectableText(
                     body,
-                    style: GoogleFonts.amiri(
+                    style: AppTypography.sacred(
                       fontSize: 18.5 * fontScale,
                       height: 1.85,
                       color: p.ink,
@@ -1081,6 +1083,59 @@ class _KatamerosViewState extends State<KatamerosView> {
     );
   }
 
+  ({int psalmNum, Set<int> highlightVerses})? _parsePsalmReference(
+      String reference) {
+    const arDigits = '٠١٢٣٤٥٦٧٨٩';
+    var norm = reference;
+    for (int i = 0; i < arDigits.length; i++) {
+      norm = norm.replaceAll(arDigits[i], '$i');
+    }
+    final chMatch = RegExp(r'\((\d+)\s*:').firstMatch(norm) ??
+        RegExp(r'مزمور\s*(\d+)').firstMatch(norm);
+    if (chMatch == null) return null;
+    final psalmNum = int.tryParse(chMatch.group(1) ?? '');
+    if (psalmNum == null || psalmNum < 1 || psalmNum > 150) return null;
+
+    final highlighted = <int>{};
+    for (final m in RegExp(r'\(\d+\s*:\s*([^)]+)\)').allMatches(norm)) {
+      final spec = m.group(1) ?? '';
+      for (final seg in spec.split(RegExp(r'[,،;]'))) {
+        final range = RegExp(r'(\d+)\s*-\s*(\d+)').firstMatch(seg);
+        if (range != null) {
+          final s = int.tryParse(range.group(1)!) ?? 0;
+          final e = int.tryParse(range.group(2)!) ?? 0;
+          for (int v = s; v <= e; v++) {
+            highlighted.add(v);
+          }
+        } else {
+          final single = RegExp(r'(\d+)').firstMatch(seg);
+          if (single != null) {
+            final v = int.tryParse(single.group(1)!) ?? 0;
+            if (v > 0) highlighted.add(v);
+          }
+        }
+      }
+    }
+    return (psalmNum: psalmNum, highlightVerses: highlighted);
+  }
+
+  Future<void> _toggleFullPsalm(String cardKey, int psalmNum) async {
+    HapticFeedback.selectionClick();
+    if (_expandedFullPsalms.containsKey(cardKey)) {
+      setState(() => _expandedFullPsalms.remove(cardKey));
+      return;
+    }
+    setState(() => _loadingFullPsalms.add(cardKey));
+    final verses = await CopticCalendarService.getFullPsalmVerses(psalmNum);
+    if (!mounted) return;
+    setState(() {
+      _loadingFullPsalms.remove(cardKey);
+      if (verses.isNotEmpty) {
+        _expandedFullPsalms[cardKey] = verses;
+      }
+    });
+  }
+
   Widget _buildReadingCard({
     required AppPalette p,
     required String section,
@@ -1090,13 +1145,21 @@ class _KatamerosViewState extends State<KatamerosView> {
   }) {
     final framing =
         CopticCalendarService.getReadingLiturgicalFraming(section, reference);
+    final isPsalm = section.contains('مزمور');
+    final parsedPsalm = isPsalm ? _parsePsalmReference(reference) : null;
+    final cardKey = '$section::$reference';
+    final fullVerses = _expandedFullPsalms[cardKey];
+    final isLoadingFull = _loadingFullPsalms.contains(cardKey);
+
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: p.surfaceElevated,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: p.border),
+        border: Border.all(
+          color: isPsalm ? p.gold.withValues(alpha: 0.35) : p.border,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1113,7 +1176,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                 ),
                 child: Text(
                   section,
-                  style: GoogleFonts.cairo(
+                  style: AppTypography.ui(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: p.accent,
@@ -1125,7 +1188,7 @@ class _KatamerosViewState extends State<KatamerosView> {
                 child: Text(
                   reference,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.cairo(
+                  style: AppTypography.ui(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: p.crimson,
@@ -1147,7 +1210,7 @@ class _KatamerosViewState extends State<KatamerosView> {
               ),
               child: Text(
                 framing.intro,
-                style: GoogleFonts.cairo(
+                style: AppTypography.ui(
                   fontSize: 11.5 * fontScale,
                   height: 1.55,
                   color: p.crimson,
@@ -1160,12 +1223,128 @@ class _KatamerosViewState extends State<KatamerosView> {
           SelectableText(
             text,
             textAlign: TextAlign.justify,
-            style: GoogleFonts.amiri(
+            style: AppTypography.sacred(
               fontSize: 20 * fontScale,
               height: 1.9,
               color: p.ink,
             ),
           ),
+          if (isPsalm && parsedPsalm != null) ...[
+            const SizedBox(height: 10),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => _toggleFullPsalm(cardKey, parsedPsalm.psalmNum),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: p.goldSoft,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.goldBorder),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (isLoadingFull)
+                      SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: p.gold,
+                        ),
+                      )
+                    else
+                      Icon(
+                        fullVerses != null
+                            ? Icons.expand_less_rounded
+                            : Icons.auto_stories_rounded,
+                        size: 17,
+                        color: p.gold,
+                      ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        fullVerses != null
+                            ? 'إخفاء باقي المزمور (مزمور ${parsedPsalm.psalmNum} كامل — ${fullVerses.length} آية)'
+                            : 'قراءة مزمور ${parsedPsalm.psalmNum} كاملاً (كل الآيات)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.ui(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: p.gold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (fullVerses != null && fullVerses.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: p.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.gold.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        CopticCross(size: 14, color: p.gold),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'المزمور ${parsedPsalm.psalmNum} كاملاً (${fullVerses.length} آية — آيات القداس مميّزة بالذهبي)',
+                            style: AppTypography.ui(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: p.gold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    for (int i = 0; i < fullVerses.length; i++)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: parsedPsalm.highlightVerses.contains(i + 1)
+                            ? const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6)
+                            : EdgeInsets.zero,
+                        decoration: parsedPsalm.highlightVerses.contains(i + 1)
+                            ? BoxDecoration(
+                                color: p.goldSoft,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border(
+                                  right: BorderSide(color: p.gold, width: 2.5),
+                                ),
+                              )
+                            : null,
+                        child: SelectableText(
+                          '${fullVerses[i]} (${i + 1})',
+                          textAlign: TextAlign.justify,
+                          style: AppTypography.sacred(
+                            fontSize: 18.5 * fontScale,
+                            height: 1.8,
+                            fontWeight:
+                                parsedPsalm.highlightVerses.contains(i + 1)
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                            color: p.ink,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ],
           if (framing.conclusion.isNotEmpty) ...[
             const SizedBox(height: 10),
             Container(
@@ -1177,7 +1356,7 @@ class _KatamerosViewState extends State<KatamerosView> {
               child: Text(
                 '✦ ${framing.conclusion} ✦',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.cairo(
+                style: AppTypography.ui(
                   fontSize: 11.5 * fontScale,
                   fontWeight: FontWeight.bold,
                   color: p.gold,

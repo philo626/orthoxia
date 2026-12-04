@@ -413,8 +413,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "98",
-        "verses": "1",
-        "full_ref": "المزامير (98: 1)"
+        "verses": "1-2",
+        "full_ref": "المزامير (98: 1-2)"
       },
       "matins_gospel": {
         "book": "إنجيل مرقس",
@@ -443,8 +443,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "65",
-        "verses": "11",
-        "full_ref": "المزامير (65: 11)"
+        "verses": "11-12",
+        "full_ref": "المزامير (65: 11-12)"
       },
       "liturgy_gospel": {
         "book": "إنجيل لوقا",
@@ -471,8 +471,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "92",
-        "verses": "10",
-        "full_ref": "المزامير (92: 10)"
+        "verses": "10-11",
+        "full_ref": "المزامير (92: 10-11)"
       },
       "matins_gospel": {
         "book": "إنجيل لوقا",
@@ -587,8 +587,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "26",
-        "verses": "8",
-        "full_ref": "المزامير (26: 8)"
+        "verses": "8-9",
+        "full_ref": "المزامير (26: 8-9)"
       },
       "matins_gospel": {
         "book": "إنجيل لوقا",
@@ -691,8 +691,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "99",
-        "verses": "9",
-        "full_ref": "المزامير (99: 9)"
+        "verses": "8-9",
+        "full_ref": "المزامير (99: 8-9)"
       },
       "vespers_gospel": {
         "book": "إنجيل يوحنا",
@@ -703,8 +703,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "118",
-        "verses": "28",
-        "full_ref": "المزامير (118: 28)"
+        "verses": "28-29",
+        "full_ref": "المزامير (118: 28-29)"
       },
       "matins_gospel": {
         "book": "إنجيل يوحنا",
@@ -749,8 +749,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "45",
-        "verses": "6",
-        "full_ref": "المزامير (45: 6)"
+        "verses": "6-7",
+        "full_ref": "المزامير (45: 6-7)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -761,8 +761,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "74",
-        "verses": "2",
-        "full_ref": "المزامير (74: 2)"
+        "verses": "2-3",
+        "full_ref": "المزامير (74: 2-3)"
       },
       "matins_gospel": {
         "book": "إنجيل مرقس",
@@ -807,8 +807,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "64",
-        "verses": "10",
-        "full_ref": "المزامير (64: 10)"
+        "verses": "9-10",
+        "full_ref": "المزامير (64: 9-10)"
       },
       "vespers_gospel": {
         "book": "إنجيل مرقس",
@@ -819,8 +819,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "70",
-        "verses": "5",
-        "full_ref": "المزامير (70: 5)"
+        "verses": "4-5",
+        "full_ref": "المزامير (70: 4-5)"
       },
       "matins_gospel": {
         "book": "إنجيل مرقس",
@@ -865,8 +865,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "9",
-        "verses": "11",
-        "full_ref": "المزامير (9: 11)"
+        "verses": "11-12",
+        "full_ref": "المزامير (9: 11-12)"
       },
       "vespers_gospel": {
         "book": "إنجيل مرقس",
@@ -907,8 +907,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "102",
-        "verses": "13",
-        "full_ref": "المزامير (102: 13)"
+        "verses": "13-14",
+        "full_ref": "المزامير (102: 13-14)"
       },
       "liturgy_gospel": {
         "book": "إنجيل لوقا",
@@ -981,8 +981,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "68",
-        "verses": "3",
-        "full_ref": "المزامير (68: 3)"
+        "verses": "3-4",
+        "full_ref": "المزامير (68: 3-4)"
       },
       "vespers_gospel": {
         "book": "إنجيل لوقا",
@@ -1051,8 +1051,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "68",
-        "verses": "24",
-        "full_ref": "المزامير (68: 24)"
+        "verses": "24-25",
+        "full_ref": "المزامير (68: 24-25)"
       },
       "matins_gospel": {
         "book": "إنجيل لوقا",
@@ -1139,8 +1139,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "1",
-        "verses": "1",
-        "full_ref": "المزامير (1: 1)"
+        "verses": "1-2",
+        "full_ref": "المزامير (1: 1-2)"
       },
       "liturgy_gospel": {
         "book": "إنجيل متى",
@@ -1155,8 +1155,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "68",
-        "verses": "17",
-        "full_ref": "المزامير (68: 17)"
+        "verses": "17-18",
+        "full_ref": "المزامير (68: 17-18)"
       },
       "vespers_gospel": {
         "book": "إنجيل مرقس",
@@ -1167,8 +1167,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "33",
-        "verses": "6",
-        "full_ref": "المزامير (33: 6)"
+        "verses": "6-7",
+        "full_ref": "المزامير (33: 6-7)"
       },
       "matins_gospel": {
         "book": "إنجيل يوحنا",
@@ -1213,8 +1213,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "32",
-        "verses": "11",
-        "full_ref": "المزامير (32: 11)"
+        "verses": "10-11",
+        "full_ref": "المزامير (32: 10-11)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -1255,8 +1255,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "19",
-        "verses": "4",
-        "full_ref": "المزامير (19: 4)"
+        "verses": "4-5",
+        "full_ref": "المزامير (19: 4-5)"
       },
       "liturgy_gospel": {
         "book": "إنجيل متى",
@@ -1283,8 +1283,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "104",
-        "verses": "4",
-        "full_ref": "المزامير (104: 4)"
+        "verses": "4-5",
+        "full_ref": "المزامير (104: 4-5)"
       },
       "matins_gospel": {
         "book": "إنجيل لوقا",
@@ -1329,8 +1329,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "68",
-        "verses": "35",
-        "full_ref": "المزامير (68: 35)"
+        "verses": "34-35",
+        "full_ref": "المزامير (68: 34-35)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -1445,8 +1445,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "4",
-        "verses": "3",
-        "full_ref": "المزامير (4: 3)"
+        "verses": "3-4",
+        "full_ref": "المزامير (4: 3-4)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -1561,8 +1561,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "18",
-        "verses": "34",
-        "full_ref": "المزامير (18: 34)"
+        "verses": "34-35",
+        "full_ref": "المزامير (18: 34-35)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -1573,8 +1573,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "68",
-        "verses": "35",
-        "full_ref": "المزامير (68: 35)"
+        "verses": "34-35",
+        "full_ref": "المزامير (68: 34-35)"
       },
       "matins_gospel": {
         "book": "إنجيل لوقا",
@@ -1619,8 +1619,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "46",
-        "verses": "1",
-        "full_ref": "المزامير (46: 1)"
+        "verses": "1-2",
+        "full_ref": "المزامير (46: 1-2)"
       },
       "vespers_gospel": {
         "book": "إنجيل مرقس",
@@ -1631,8 +1631,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "146",
-        "verses": "1",
-        "full_ref": "المزامير (146: 1)"
+        "verses": "1-2",
+        "full_ref": "المزامير (146: 1-2)"
       },
       "matins_gospel": {
         "book": "إنجيل متى",
@@ -1661,8 +1661,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "78",
-        "verses": "5",
-        "full_ref": "المزامير (78: 5)"
+        "verses": "5-6",
+        "full_ref": "المزامير (78: 5-6)"
       },
       "liturgy_gospel": {
         "book": "إنجيل مرقس",
@@ -1735,8 +1735,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "89",
-        "verses": "36",
-        "full_ref": "المزامير (89: 36)"
+        "verses": "36-37",
+        "full_ref": "المزامير (89: 36-37)"
       },
       "vespers_gospel": {
         "book": "إنجيل لوقا",
@@ -1747,8 +1747,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "107",
-        "verses": "32",
-        "full_ref": "المزامير (107: 32)"
+        "verses": "32-33",
+        "full_ref": "المزامير (107: 32-33)"
       },
       "matins_gospel": {
         "book": "إنجيل مرقس",
@@ -1851,8 +1851,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "50",
-        "verses": "2",
-        "full_ref": "المزامير (50: 2)"
+        "verses": "2-3",
+        "full_ref": "المزامير (50: 2-3)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -1893,8 +1893,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "110",
-        "verses": "3",
-        "full_ref": "المزامير (110: 3)"
+        "verses": "3-4",
+        "full_ref": "المزامير (110: 3-4)"
       },
       "liturgy_gospel": {
         "book": "إنجيل لوقا",
@@ -1909,8 +1909,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "72",
-        "verses": "10",
-        "full_ref": "المزامير (72: 10)"
+        "verses": "10-11",
+        "full_ref": "المزامير (72: 10-11)"
       },
       "vespers_gospel": {
         "book": "إنجيل لوقا",
@@ -1921,8 +1921,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "72",
-        "verses": "15",
-        "full_ref": "المزامير (72: 15)"
+        "verses": "15-16",
+        "full_ref": "المزامير (72: 15-16)"
       },
       "matins_gospel": {
         "book": "إنجيل يوحنا",
@@ -1979,8 +1979,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "72",
-        "verses": "11",
-        "full_ref": "المزامير (72: 11)"
+        "verses": "11-12",
+        "full_ref": "المزامير (72: 11-12)"
       },
       "matins_gospel": {
         "book": "إنجيل متى",
@@ -2009,8 +2009,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "72",
-        "verses": "17",
-        "full_ref": "المزامير (72: 17)"
+        "verses": "17-18",
+        "full_ref": "المزامير (72: 17-18)"
       },
       "liturgy_gospel": {
         "book": "إنجيل يوحنا",
@@ -2067,8 +2067,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "21",
-        "verses": "3",
-        "full_ref": "المزامير (21: 3)"
+        "verses": "3-4",
+        "full_ref": "المزامير (21: 3-4)"
       },
       "liturgy_gospel": {
         "book": "إنجيل لوقا",
@@ -2095,8 +2095,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "119",
-        "verses": "130",
-        "full_ref": "المزامير (119: 130)"
+        "verses": "130-131",
+        "full_ref": "المزامير (119: 130-131)"
       },
       "matins_gospel": {
         "book": "إنجيل متى",
@@ -2141,8 +2141,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "19",
-        "verses": "1",
-        "full_ref": "المزامير (19: 1)"
+        "verses": "1-2",
+        "full_ref": "المزامير (19: 1-2)"
       },
       "vespers_gospel": {
         "book": "إنجيل يوحنا",
@@ -2241,8 +2241,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "50",
-        "verses": "14",
-        "full_ref": "المزامير (50: 14)"
+        "verses": "14-15",
+        "full_ref": "المزامير (50: 14-15)"
       },
       "liturgy_gospel": {
         "book": "إنجيل لوقا",
@@ -2257,8 +2257,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "42",
-        "verses": "2",
-        "full_ref": "المزامير (42: 2)"
+        "verses": "2-3",
+        "full_ref": "المزامير (42: 2-3)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -2299,8 +2299,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "45",
-        "verses": "2",
-        "full_ref": "المزامير (45: 2)"
+        "verses": "2-3",
+        "full_ref": "المزامير (45: 2-3)"
       },
       "liturgy_gospel": {
         "book": "إنجيل لوقا",
@@ -2315,8 +2315,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "42",
-        "verses": "6",
-        "full_ref": "المزامير (42: 6)"
+        "verses": "6-7",
+        "full_ref": "المزامير (42: 6-7)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -2357,8 +2357,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "118",
-        "verses": "26",
-        "full_ref": "المزامير (118: 26)"
+        "verses": "26-27",
+        "full_ref": "المزامير (118: 26-27)"
       },
       "liturgy_gospel": {
         "book": "إنجيل يوحنا",
@@ -2373,8 +2373,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "42",
-        "verses": "1",
-        "full_ref": "المزامير (42: 1)"
+        "verses": "1-2",
+        "full_ref": "المزامير (42: 1-2)"
       },
       "vespers_gospel": {
         "book": "إنجيل لوقا",
@@ -2385,8 +2385,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "34",
-        "verses": "11",
-        "full_ref": "المزامير (34: 11)"
+        "verses": "11-12",
+        "full_ref": "المزامير (34: 11-12)"
       },
       "matins_gospel": {
         "book": "إنجيل متى",
@@ -2443,8 +2443,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "104",
-        "verses": "15",
-        "full_ref": "المزامير (104: 15)"
+        "verses": "15-16",
+        "full_ref": "المزامير (104: 15-16)"
       },
       "matins_gospel": {
         "book": "إنجيل يوحنا",
@@ -2489,8 +2489,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "32",
-        "verses": "11",
-        "full_ref": "المزامير (32: 11)"
+        "verses": "10-11",
+        "full_ref": "المزامير (32: 10-11)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -2501,8 +2501,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "33",
-        "verses": "1",
-        "full_ref": "المزامير (33: 1)"
+        "verses": "1-2",
+        "full_ref": "المزامير (33: 1-2)"
       },
       "matins_gospel": {
         "book": "إنجيل لوقا",
@@ -2531,8 +2531,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "34",
-        "verses": "19",
-        "full_ref": "المزامير (34: 19)"
+        "verses": "19-20",
+        "full_ref": "المزامير (34: 19-20)"
       },
       "liturgy_gospel": {
         "book": "إنجيل لوقا",
@@ -2547,8 +2547,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "32",
-        "verses": "11",
-        "full_ref": "المزامير (32: 11)"
+        "verses": "10-11",
+        "full_ref": "المزامير (32: 10-11)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -2559,8 +2559,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "33",
-        "verses": "1",
-        "full_ref": "المزامير (33: 1)"
+        "verses": "1-2",
+        "full_ref": "المزامير (33: 1-2)"
       },
       "matins_gospel": {
         "book": "إنجيل لوقا",
@@ -2663,8 +2663,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "32",
-        "verses": "11",
-        "full_ref": "المزامير (32: 11)"
+        "verses": "10-11",
+        "full_ref": "المزامير (32: 10-11)"
       },
       "vespers_gospel": {
         "book": "إنجيل لوقا",
@@ -2675,8 +2675,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "33",
-        "verses": "1",
-        "full_ref": "المزامير (33: 1)"
+        "verses": "1-2",
+        "full_ref": "المزامير (33: 1-2)"
       },
       "matins_gospel": {
         "book": "إنجيل متى",
@@ -2779,8 +2779,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "144",
-        "verses": "5",
-        "full_ref": "المزامير (144: 5)"
+        "verses": "5-6",
+        "full_ref": "المزامير (144: 5-6)"
       },
       "vespers_gospel": {
         "book": "إنجيل لوقا",
@@ -2937,8 +2937,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "68",
-        "verses": "35",
-        "full_ref": "المزامير (68: 35)"
+        "verses": "34-35",
+        "full_ref": "المزامير (68: 34-35)"
       },
       "liturgy_gospel": {
         "book": "إنجيل لوقا",
@@ -2953,8 +2953,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "40",
-        "verses": "9",
-        "full_ref": "المزامير (40: 9)"
+        "verses": "9-10",
+        "full_ref": "المزامير (40: 9-10)"
       },
       "vespers_gospel": {
         "book": "إنجيل مرقس",
@@ -3011,8 +3011,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "87",
-        "verses": "3",
-        "full_ref": "المزامير (87: 3)"
+        "verses": "3-4",
+        "full_ref": "المزامير (87: 3-4)"
       },
       "vespers_gospel": {
         "book": "إنجيل لوقا",
@@ -3023,8 +3023,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "48",
-        "verses": "8",
-        "full_ref": "المزامير (48: 8)"
+        "verses": "8-9",
+        "full_ref": "المزامير (48: 8-9)"
       },
       "matins_gospel": {
         "book": "إنجيل متى",
@@ -3069,8 +3069,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "4",
-        "verses": "3",
-        "full_ref": "المزامير (4: 3)"
+        "verses": "3-4",
+        "full_ref": "المزامير (4: 3-4)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -3185,8 +3185,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "105",
-        "verses": "23",
-        "full_ref": "المزامير (105: 23)"
+        "verses": "23-24",
+        "full_ref": "المزامير (105: 23-24)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -3227,8 +3227,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "105",
-        "verses": "36",
-        "full_ref": "المزامير (105: 36)"
+        "verses": "36-37",
+        "full_ref": "المزامير (105: 36-37)"
       },
       "liturgy_gospel": {
         "book": "إنجيل متى",
@@ -3243,8 +3243,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "68",
-        "verses": "11",
-        "full_ref": "المزامير (68: 11)"
+        "verses": "11-12",
+        "full_ref": "المزامير (68: 11-12)"
       },
       "vespers_gospel": {
         "book": "إنجيل مرقس",
@@ -3285,8 +3285,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "19",
-        "verses": "1",
-        "full_ref": "المزامير (19: 1)"
+        "verses": "1-2",
+        "full_ref": "المزامير (19: 1-2)"
       },
       "liturgy_gospel": {
         "book": "إنجيل يوحنا",
@@ -3301,8 +3301,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "35",
-        "verses": "10",
-        "full_ref": "المزامير (35: 10)"
+        "verses": "10-11",
+        "full_ref": "المزامير (35: 10-11)"
       },
       "vespers_gospel": {
         "book": "إنجيل لوقا",
@@ -3313,8 +3313,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "51",
-        "verses": "8",
-        "full_ref": "المزامير (51: 8)"
+        "verses": "8-9",
+        "full_ref": "المزامير (51: 8-9)"
       },
       "matins_gospel": {
         "book": "إنجيل يوحنا",
@@ -3343,8 +3343,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "34",
-        "verses": "20",
-        "full_ref": "المزامير (34: 20)"
+        "verses": "20-21",
+        "full_ref": "المزامير (34: 20-21)"
       },
       "liturgy_gospel": {
         "book": "إنجيل متى",
@@ -3371,8 +3371,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "92",
-        "verses": "10",
-        "full_ref": "المزامير (92: 10)"
+        "verses": "10-11",
+        "full_ref": "المزامير (92: 10-11)"
       },
       "matins_gospel": {
         "book": "إنجيل لوقا",
@@ -3429,8 +3429,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "92",
-        "verses": "10",
-        "full_ref": "المزامير (92: 10)"
+        "verses": "10-11",
+        "full_ref": "المزامير (92: 10-11)"
       },
       "matins_gospel": {
         "book": "إنجيل متى",
@@ -3475,8 +3475,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "110",
-        "verses": "4",
-        "full_ref": "المزامير (110: 4)"
+        "verses": "4-5",
+        "full_ref": "المزامير (110: 4-5)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -3517,8 +3517,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "107",
-        "verses": "32",
-        "full_ref": "المزامير (107: 32)"
+        "verses": "32-33",
+        "full_ref": "المزامير (107: 32-33)"
       },
       "liturgy_gospel": {
         "book": "إنجيل يوحنا",
@@ -3533,8 +3533,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "68",
-        "verses": "11",
-        "full_ref": "المزامير (68: 11)"
+        "verses": "11-12",
+        "full_ref": "المزامير (68: 11-12)"
       },
       "vespers_gospel": {
         "book": "إنجيل مرقس",
@@ -3575,8 +3575,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "19",
-        "verses": "1",
-        "full_ref": "المزامير (19: 1)"
+        "verses": "1-2",
+        "full_ref": "المزامير (19: 1-2)"
       },
       "liturgy_gospel": {
         "book": "إنجيل متى",
@@ -3591,8 +3591,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "18",
-        "verses": "34",
-        "full_ref": "المزامير (18: 34)"
+        "verses": "34-35",
+        "full_ref": "المزامير (18: 34-35)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -3633,8 +3633,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "91",
-        "verses": "13",
-        "full_ref": "المزامير (91: 13)"
+        "verses": "13-14",
+        "full_ref": "المزامير (91: 13-14)"
       },
       "liturgy_gospel": {
         "book": "إنجيل لوقا",
@@ -3661,8 +3661,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "89",
-        "verses": "24",
-        "full_ref": "المزامير (89: 24)"
+        "verses": "24-25",
+        "full_ref": "المزامير (89: 24-25)"
       },
       "matins_gospel": {
         "book": "إنجيل لوقا",
@@ -3823,8 +3823,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "42",
-        "verses": "1",
-        "full_ref": "المزامير (42: 1)"
+        "verses": "1-2",
+        "full_ref": "المزامير (42: 1-2)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -3835,8 +3835,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "34",
-        "verses": "5",
-        "full_ref": "المزامير (34: 5)"
+        "verses": "5-6",
+        "full_ref": "المزامير (34: 5-6)"
       },
       "matins_gospel": {
         "book": "إنجيل لوقا",
@@ -3881,8 +3881,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "31",
-        "verses": "23",
-        "full_ref": "المزامير (31: 23)"
+        "verses": "23-24",
+        "full_ref": "المزامير (31: 23-24)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -3923,8 +3923,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "149",
-        "verses": "5",
-        "full_ref": "المزامير (149: 5)"
+        "verses": "5-6",
+        "full_ref": "المزامير (149: 5-6)"
       },
       "liturgy_gospel": {
         "book": "إنجيل لوقا",
@@ -4039,8 +4039,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "68",
-        "verses": "19",
-        "full_ref": "المزامير (68: 19)"
+        "verses": "19-20",
+        "full_ref": "المزامير (68: 19-20)"
       },
       "liturgy_gospel": {
         "book": "إنجيل يوحنا",
@@ -4067,8 +4067,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "101",
-        "verses": "8",
-        "full_ref": "المزامير (101: 8)"
+        "verses": "7-8",
+        "full_ref": "المزامير (101: 7-8)"
       },
       "matins_gospel": {
         "book": "إنجيل متى",
@@ -4097,8 +4097,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "50",
-        "verses": "23",
-        "full_ref": "المزامير (50: 23)"
+        "verses": "22-23",
+        "full_ref": "المزامير (50: 22-23)"
       },
       "liturgy_gospel": {
         "book": "إنجيل لوقا",
@@ -4213,8 +4213,8 @@
       "liturgy_psalm": {
         "book": "المزامير",
         "chapter": "105",
-        "verses": "1",
-        "full_ref": "المزامير (105: 1)"
+        "verses": "1-2",
+        "full_ref": "المزامير (105: 1-2)"
       },
       "liturgy_gospel": {
         "book": "إنجيل لوقا",
@@ -4287,8 +4287,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "68",
-        "verses": "35",
-        "full_ref": "المزامير (68: 35)"
+        "verses": "34-35",
+        "full_ref": "المزامير (68: 34-35)"
       },
       "vespers_gospel": {
         "book": "إنجيل متى",
@@ -4461,8 +4461,8 @@
       "vespers_psalm": {
         "book": "المزامير",
         "chapter": "32",
-        "verses": "11",
-        "full_ref": "المزامير (32: 11)"
+        "verses": "10-11",
+        "full_ref": "المزامير (32: 10-11)"
       },
       "vespers_gospel": {
         "book": "إنجيل لوقا",
@@ -4473,8 +4473,8 @@
       "matins_psalm": {
         "book": "المزامير",
         "chapter": "33",
-        "verses": "1",
-        "full_ref": "المزامير (33: 1)"
+        "verses": "1-2",
+        "full_ref": "المزامير (33: 1-2)"
       },
       "matins_gospel": {
         "book": "إنجيل متى",

@@ -15,6 +15,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/blessing_poster_studio_sheet.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/sacred_artwork_cards.dart';
 import '../../core/widgets/sacred_celebration_overlay.dart';
 import '../../core/widgets/saint_icon_avatar.dart';
 import '../../core/widgets/sapphire_home_widgets.dart';
@@ -82,6 +83,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
   List<AgpeyaHour> _agpeyaHours = [];
   AppUpdateNotice? _updateNotice;
   bool _showReviewCard = false;
+  String _treasureFilter = 'all'; // 'all' | 'worship' | 'heritage' | 'spiritual' | 'service'
 
   static const Map<String, String> _agpeyaLabels = {
     'prime': 'صلاة باكر',
@@ -589,384 +591,6 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
     );
   }
 
-  void _showAllTreasuresSheet(BuildContext context) {
-    HapticFeedback.lightImpact();
-    final p = context.palette;
-
-    final groups = <({
-      String title,
-      List<({String title, String sub, IconData icon, VoidCallback onTap})>
-          items
-    })>[
-      (
-        title: 'الصلوات والطقوس',
-        items: [
-          (
-            title: 'التسبحة والبصخة',
-            sub: 'الإبصلمودية الكيهكية والسنوية وأسبوع الآلام',
-            icon: Icons.auto_awesome_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              widget.onNavigateTab(1, subTab: 2);
-            },
-          ),
-          (
-            title: 'رفع بخور عشية وباكر',
-            sub: 'الخدمة كاملة بالقبطي والمعرّب والعربي',
-            icon: Icons.local_fire_department_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const RaisingOfIncenseView()));
-            },
-          ),
-          (
-            title: 'صلوات القِسَم (٣٩)',
-            sub: 'قسمة كل عيد وصوم وموسم',
-            icon: Icons.format_list_bulleted_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const FractionsLibraryView()));
-            },
-          ),
-          (
-            title: 'الطقوس والأسرار',
-            sub: 'المعمودية • الإكليل • القنديل • اللقان',
-            icon: Icons.volunteer_activism_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              widget.onNavigateTab(1, subTab: 3);
-            },
-          ),
-          (
-            title: 'اتعلّم المرد معايا (٣٠٥ مرد ولحن)',
-            sub: 'اتدرّب على مردات القداس والألحان بالقبطي والنطق',
-            icon: Icons.school_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const LearnResponseView()));
-            },
-          ),
-          (
-            title: 'شرح الطقس القبطي',
-            sub: 'معاني رموز وأدوات المذبح والكنيسة',
-            icon: Icons.menu_book_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                luxeRoute(const LiturgicalEncyclopediaView()),
-              );
-            },
-          ),
-        ],
-      ),
-      (
-        title: 'المكتبة والمدائح والتاريخ',
-        items: [
-          (
-            title: 'المدائح والتماجيد (٣٨٥)',
-            sub: 'مدائح العذراء والقديسين بفلترة الحروف',
-            icon: Icons.library_music_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const MadayehLibraryView()));
-            },
-          ),
-          (
-            title: 'الكنيسة عبر الزمن (٣٦٠° وأرشيف)',
-            sub: 'شاهد الكنيسة المعلقة والأديرة بين الماضي واليوم',
-            icon: Icons.vrpano_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const ChurchTimeTravelView()));
-            },
-          ),
-          (
-            title: 'أقوال الآباء',
-            sub: 'بستان الرهبان وتعاليم قديسي الكنيسة',
-            icon: Icons.format_quote_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const PatristicSayingsView()));
-            },
-          ),
-          (
-            title: 'مكتبة العظات الصوتية',
-            sub: 'البابا شنودة • أبونا داود لمعي • أبونا بيشوي كامل',
-            icon: Icons.headphones_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const SermonsLibraryView()));
-            },
-          ),
-          (
-            title: 'تاريخ الكنيسة والمجامع',
-            sub: 'من مارمرقس الرسول عبر العصور',
-            icon: Icons.account_balance_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const ChurchHistoryView()));
-            },
-          ),
-        ],
-      ),
-      (
-        title: 'حياتي الروحية والخدمة',
-        items: [
-          (
-            title: 'نوتة الاعتراف',
-            sub: 'خاصة ومشفّرة على موبايلك بخصوصية تامة',
-            icon: Icons.lock_outline_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              _openPersonalGuarded(
-                context,
-                'نوتة الاعتراف',
-                const ConscienceExamView(),
-              );
-            },
-          ),
-          (
-            title: 'محتاجين / عندنا — شبكة موارد الكنائس',
-            sub: 'تشارك المعدات والكتب وخدام الإشارة بدون أرقام شخصية',
-            icon: Icons.handshake_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const ChurchResourcesView()));
-            },
-          ),
-          (
-            title: 'اتولدت إمتى؟ قديسين يوم ميلادك',
-            sub: 'اعرف تاريخ ميلادك القبطي وقديسين السنكسار في يومك',
-            icon: Icons.cake_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                luxeRoute(const CopticBirthdaySaintsView()),
-              );
-            },
-          ),
-          (
-            title: 'صلاة يسوع والمطانيات',
-            sub: 'خيط صلاة يسوع • ٤١ كيرياليسون • عداد المطانيات',
-            icon: Icons.spa_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const CopticPrayerRopeView()));
-            },
-          ),
-          (
-            title: 'اذكرهم يا رب',
-            sub: 'دفتر صلاتك لحبايبك بالاسم',
-            icon: Icons.favorite_outline_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const RememberThemView()));
-            },
-          ),
-          (
-            title: 'حائط الصلاة',
-            sub: 'اطلب صلاة وصلّي مع إخوتك',
-            icon: Icons.groups_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const PrayerWallView()));
-            },
-          ),
-          (
-            title: 'الاستعداد للتناول',
-            sub: 'تابع آخر اعتراف وتناول واستعدادك للقداس',
-            icon: Icons.checklist_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                luxeRoute(const CommunionReadinessView()),
-              );
-            },
-          ),
-          (
-            title: 'اتعلّم القبطي',
-            sub: '٣٢ حرف قبطي بالبطاقات والتدريبات',
-            icon: Icons.translate_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const CopticAcademyView()));
-            },
-          ),
-          (
-            title: 'كشكول الخدمة',
-            sub: 'أفكار وتحضير دروس مدارس الأحد والاجتماعات',
-            icon: Icons.edit_note_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(context, luxeRoute(const ServiceNotebookView()));
-            },
-          ),
-          (
-            title: 'مسابقات مع أصحابك',
-            sub: 'العب أونلاين والتحدي اليومي وتلمذة الشمامسة',
-            icon: Icons.emoji_events_rounded,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                luxeRoute(
-                  const TitledPage(
-                    title: 'المسابقات القبطية',
-                    child: TriviaGameView(),
-                  ),
-                ),
-              );
-            },
-          ),
-          (
-            title: 'معرض أيقونات السيد المسيح',
-            sub: 'أيقونات وتأملات هادية',
-            icon: Icons.collections_outlined,
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                luxeRoute(const ChristIconsGalleryView()),
-              );
-            },
-          ),
-        ],
-      ),
-    ];
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: p.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.78,
-        maxChildSize: 0.92,
-        minChildSize: 0.5,
-        builder: (_, scrollCtrl) => Column(
-          children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 42,
-              height: 4,
-              decoration: BoxDecoration(
-                color: p.border,
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'كل كنوز الكنيسة والخدمة',
-                      style: AppTypography.sacred(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: p.ink,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.close_rounded, color: p.inkMuted),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                controller: scrollCtrl,
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
-                children: [
-                  for (final g in groups) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10, bottom: 8),
-                      child: Text(
-                        g.title,
-                        style: AppTypography.ui(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: p.gold,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: p.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: p.border),
-                      ),
-                      child: Column(
-                        children: [
-                          for (int i = 0; i < g.items.length; i++) ...[
-                            if (i > 0)
-                              Divider(height: 1, color: p.border, indent: 54),
-                            ListTile(
-                              onTap: () {
-                                HapticFeedback.lightImpact();
-                                g.items[i].onTap();
-                              },
-                              leading: Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: p.goldSoft,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: p.goldBorder.withValues(alpha: 0.6),
-                                  ),
-                                ),
-                                child: Icon(
-                                  g.items[i].icon,
-                                  size: 19,
-                                  color: p.gold,
-                                ),
-                              ),
-                              title: Text(
-                                g.items[i].title,
-                                style: AppTypography.ui(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: p.ink,
-                                ),
-                              ),
-                              subtitle: Text(
-                                g.items[i].sub,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.ui(
-                                  fontSize: 11.5,
-                                  color: p.inkSecondary,
-                                ),
-                              ),
-                              trailing: Icon(
-                                Icons.chevron_left_rounded,
-                                size: 18,
-                                color: p.inkMuted,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -1091,50 +715,61 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
 
                       const SizedBox(height: 14),
 
-                      // 4. TWO SIDE-BY-SIDE CARDS — «القطمارس اليومي» & «السنكسار اليومي» (Hero Transitions!)
+                      // 4. TWO SIDE-BY-SIDE ILLUSTRATED CARDS — «القطمارس اليومي» & «السنكسار اليومي» (Hero Transitions!)
                       StaggeredReveal(
                         controller: _staggerCtrl,
                         index: 3,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _buildTwinReadingCard(
-                                p: p,
-                                heroTag: 'hero_katameros_icon',
-                                icon: Icons.menu_book_rounded,
-                                title: 'القطمارس اليومي',
-                                subtitle: 'قراءات القداس',
-                                onTap: () {
-                                  if (_katameros != null) {
+                        child: SizedBox(
+                          height: (148 *
+                                  MediaQuery.textScalerOf(context)
+                                      .scale(1.0)
+                                      .clamp(1.0, 1.4))
+                              .ceilToDouble(),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: _buildTwinReadingCard(
+                                  p: p,
+                                  heroTag: 'hero_katameros_icon',
+                                  imageAsset: 'assets/images/thumb_katameros.jpg',
+                                  icon: Icons.menu_book_rounded,
+                                  title: 'القطمارس اليومي',
+                                  subtitle: 'قراءات القداس والمزامير',
+                                  onTap: () {
+                                    if (_katameros != null) {
+                                      Navigator.push(
+                                        context,
+                                        luxeRoute(
+                                          KatamerosView(katameros: _katameros!),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _buildTwinReadingCard(
+                                  p: p,
+                                  heroTag: 'hero_synaxarium_icon',
+                                  imageAsset:
+                                      'assets/images/thumb_synaxarium.jpg',
+                                  icon: Icons.history_edu_rounded,
+                                  title: 'السنكسار اليومي',
+                                  subtitle: isAfterVespers
+                                      ? 'تذكار بكرة (عشية)'
+                                      : toArabicDigits(copticToday.formatted),
+                                  onTap: () {
                                     Navigator.push(
                                       context,
-                                      luxeRoute(
-                                        KatamerosView(katameros: _katameros!),
-                                      ),
+                                      luxeRoute(const SynaxariumDailyView()),
                                     );
-                                  }
-                                },
+                                  },
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _buildTwinReadingCard(
-                                p: p,
-                                heroTag: 'hero_synaxarium_icon',
-                                icon: Icons.history_edu_rounded,
-                                title: 'السنكسار اليومي',
-                                subtitle: isAfterVespers
-                                    ? 'تذكار بكرة (عشية)'
-                                    : toArabicDigits(copticToday.formatted),
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    luxeRoute(const SynaxariumDailyView()),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
 
@@ -1231,8 +866,8 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
                               const SizedBox(height: 12),
                               _buildReviewCard(p),
                             ],
-                            const SizedBox(height: 14),
-                            _buildAllTreasuresButton(p),
+                            const SizedBox(height: 24),
+                            _buildTreasuresAndServiceShowcase(p),
                           ],
                         ),
                       ),
@@ -1523,7 +1158,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
                   );
                 },
                 child: Opacity(
-                  opacity: 0.14,
+                  opacity: 0.24,
                   child: SafeAssetImage(
                     atmosphere.heroImageAsset,
                     fit: BoxFit.cover,
@@ -1671,88 +1306,21 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
   }
 
   Widget _buildWideLiturgiesCard(AppPalette p) {
-    return PressScale(
-      scale: 0.98,
+    return SacredArtworkBannerCard(
+      title: 'الخولاجي المقدس والقداسات',
+      subtitle: 'رفع البخور • الباسيلي • الغريغوري • الكيرلسي',
+      imageAsset: 'assets/images/home_liturgies_sanctuary.jpg',
+      icon: Icons.church_outlined,
+      badge: 'الهيكل والقداس الإلهي',
+      minHeight: 112,
       onTap: () => widget.onNavigateTab(1, subTab: 0),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-        decoration: BoxDecoration(
-          color: p.isDark
-              ? const Color(0xFF141E35).withValues(alpha: 0.92)
-              : p.surface,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: p.gold.withValues(alpha: p.isDark ? 0.50 : 0.45),
-            width: 1.1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: p.shadow,
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: p.gold.withValues(alpha: p.isDark ? 0.12 : 0.10),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: p.gold.withValues(alpha: 0.32),
-                ),
-              ),
-              child: Icon(
-                Icons.church_outlined,
-                color: p.gold,
-                size: 28,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'الخولاجي المقدس والقداسات',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.ui(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: p.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'رفع البخور • الباسيلي • الغريغوري • الكيرلسي',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.ui(
-                      fontSize: 12,
-                      color: p.inkSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.chevron_left_rounded,
-              color: p.gold.withValues(alpha: 0.8),
-              size: 22,
-            ),
-          ],
-        ),
-      ),
     );
   }
 
   Widget _buildTwinReadingCard({
     required AppPalette p,
     required String heroTag,
+    required String imageAsset,
     required IconData icon,
     required String title,
     required String subtitle,
@@ -1762,68 +1330,101 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
       scale: 0.97,
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 20, 14, 18),
+        constraints: const BoxConstraints(minHeight: 144),
         decoration: BoxDecoration(
-          color: p.isDark
-              ? const Color(0xFF141E35).withValues(alpha: 0.90)
-              : p.surface,
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
             color: p.isDark
-                ? Colors.white.withValues(alpha: 0.11)
-                : p.border,
+                ? const Color(0xFFEAC774).withValues(alpha: 0.30)
+                : p.goldBorder.withValues(alpha: 0.55),
             width: 1,
           ),
           boxShadow: [
             BoxShadow(
-              color: p.shadow,
-              blurRadius: 14,
+              color: const Color(0xFF050A18)
+                  .withValues(alpha: p.isDark ? 0.44 : 0.15),
+              blurRadius: 15,
               offset: const Offset(0, 6),
             ),
           ],
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Hero(
-              tag: heroTag,
-              child: Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: p.gold.withValues(alpha: p.isDark ? 0.12 : 0.10),
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(
-                    color: p.gold.withValues(alpha: 0.28),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(21),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: SafeAssetImage(imageAsset, fit: BoxFit.cover),
+              ),
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0.0, 0.46, 1.0],
+                      colors: [
+                        const Color(0xFF0A1328).withValues(alpha: 0.36),
+                        const Color(0xFF0B152C).withValues(alpha: 0.78),
+                        const Color(0xFF081022).withValues(alpha: 0.95),
+                      ],
+                    ),
                   ),
                 ),
-                child: Icon(icon, color: p.gold, size: 25),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: AppTypography.ui(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: p.ink,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 16, 14, 15),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Hero(
+                      tag: heroTag,
+                      child: Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0A1328).withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color:
+                                const Color(0xFFEAC774).withValues(alpha: 0.50),
+                          ),
+                        ),
+                        child: Icon(
+                          icon,
+                          color: const Color(0xFFF3D891),
+                          size: 23,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.ui(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFFFAF6EE),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.ui(
+                        fontSize: 11,
+                        color: const Color(0xFFC8D6EC),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: AppTypography.ui(
-                fontSize: 11,
-                color: p.inkMuted,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1957,39 +1558,381 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
     );
   }
 
-  Widget _buildAllTreasuresButton(AppPalette p) {
-    return PressScale(
-      scale: 0.98,
-      onTap: () => _showAllTreasuresSheet(context),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: p.isDark
-              ? const Color(0xFF141E35).withValues(alpha: 0.80)
-              : p.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: p.goldBorder.withValues(alpha: 0.7)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.grid_view_rounded, color: p.gold, size: 19),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Text(
-                'باقي كنوز الكنيسة والخدمة (المدائح، صلاة يسوع، ٣٦٠°، العظات...)',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.ui(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: p.ink,
-                ),
-              ),
-            ),
-          ],
+  Widget _buildTreasuresAndServiceShowcase(AppPalette p) {
+    final worshipItems = <SacredShowcaseItem>[
+      SacredShowcaseItem(
+        title: 'التسبحة والبصخة',
+        subtitle: 'الإبصلمودية السنوية وكيهك والبصخة',
+        imageAsset: 'assets/images/banner_tasbeha.jpg',
+        icon: Icons.auto_awesome_rounded,
+        badge: 'الإبصلمودية',
+        onTap: () => widget.onNavigateTab(1, subTab: 2),
+      ),
+      SacredShowcaseItem(
+        title: 'رفع بخور عشية وباكر',
+        subtitle: 'الخدمة كاملة بالقبطي والمعرّب والعربي',
+        imageAsset: 'assets/images/home_liturgies_sanctuary.jpg',
+        icon: Icons.local_fire_department_rounded,
+        badge: 'قبطي ومعرّب',
+        onTap: () =>
+            Navigator.push(context, luxeRoute(const RaisingOfIncenseView())),
+      ),
+      SacredShowcaseItem(
+        title: 'صلوات القِسَم (٣٩)',
+        subtitle: 'قسمة كل عيد وصوم وموسم كنسي',
+        imageAsset: 'assets/images/thumb_cyril.jpg',
+        icon: Icons.format_list_bulleted_rounded,
+        badge: '٣٩ قسمة',
+        onTap: () =>
+            Navigator.push(context, luxeRoute(const FractionsLibraryView())),
+      ),
+      SacredShowcaseItem(
+        title: 'الطقوس والأسرار',
+        subtitle: 'المعمودية • الإكليل • القنديل • اللقان',
+        imageAsset: 'assets/images/banner_sacraments.jpg',
+        icon: Icons.volunteer_activism_rounded,
+        badge: '٨ أسرار',
+        onTap: () => widget.onNavigateTab(1, subTab: 3),
+      ),
+      SacredShowcaseItem(
+        title: 'اتعلّم المرد معايا',
+        subtitle: 'اتدرّب على مردات القداس والألحان',
+        imageAsset: 'assets/images/thumb_hymns.jpg',
+        icon: Icons.school_rounded,
+        badge: '٣٠٥ لحن',
+        onTap: () =>
+            Navigator.push(context, luxeRoute(const LearnResponseView())),
+      ),
+      SacredShowcaseItem(
+        title: 'شرح الطقس القبطي',
+        subtitle: 'معاني رموز وأدوات المذبح والكنيسة',
+        imageAsset: 'assets/images/home_treasures_manuscript.jpg',
+        icon: Icons.menu_book_rounded,
+        badge: 'الموسوعة',
+        onTap: () => Navigator.push(
+          context,
+          luxeRoute(const LiturgicalEncyclopediaView()),
         ),
       ),
+    ];
+
+    final heritageItems = <SacredShowcaseItem>[
+      SacredShowcaseItem(
+        title: 'الكنيسة عبر الزمن ٣٦٠°',
+        subtitle: 'شاهد الأديرة والكنائس بين الماضي واليوم',
+        imageAsset: 'assets/images/home_church_history.jpg',
+        icon: Icons.vrpano_rounded,
+        badge: 'جولة ٣٦٠°',
+        onTap: () =>
+            Navigator.push(context, luxeRoute(const ChurchTimeTravelView())),
+      ),
+      SacredShowcaseItem(
+        title: 'أيقونات السيد المسيح',
+        subtitle: 'أيقونات قبطية وتأملات هادية',
+        imageAsset: 'assets/images/christ_pantocrator.jpg',
+        icon: Icons.collections_outlined,
+        badge: '٨ أيقونات',
+        onTap: () => Navigator.push(
+          context,
+          luxeRoute(const ChristIconsGalleryView()),
+        ),
+      ),
+      SacredShowcaseItem(
+        title: 'المدائح والتماجيد',
+        subtitle: 'مدائح العذراء والقديسين بفلترة الحروف',
+        imageAsset: 'assets/images/banner_madayeh.jpg',
+        icon: Icons.library_music_rounded,
+        badge: '٣٨٥ مديحاً',
+        onTap: () =>
+            Navigator.push(context, luxeRoute(const MadayehLibraryView())),
+      ),
+      SacredShowcaseItem(
+        title: 'أقوال الآباء',
+        subtitle: 'بستان الرهبان وتعاليم قديسي الكنيسة',
+        imageAsset: 'assets/images/thumb_fathers.jpg',
+        icon: Icons.format_quote_rounded,
+        badge: '١٤٠ قول',
+        onTap: () =>
+            Navigator.push(context, luxeRoute(const PatristicSayingsView())),
+      ),
+      SacredShowcaseItem(
+        title: 'مكتبة العظات الصوتية',
+        subtitle: 'البابا شنودة • أبونا داود • أبونا بيشوي',
+        imageAsset: 'assets/images/banner_sermons.jpg',
+        icon: Icons.headphones_rounded,
+        badge: '٧٦ عظة',
+        onTap: () =>
+            Navigator.push(context, luxeRoute(const SermonsLibraryView())),
+      ),
+      SacredShowcaseItem(
+        title: 'تاريخ الكنيسة والمجامع',
+        subtitle: 'من مارمرقس الرسول عبر العصور',
+        imageAsset: 'assets/images/home_cathedral_dome.jpg',
+        icon: Icons.account_balance_rounded,
+        badge: 'التاريخ',
+        onTap: () =>
+            Navigator.push(context, luxeRoute(const ChurchHistoryView())),
+      ),
+    ];
+
+    final spiritualGridItems = <SacredShowcaseItem>[
+      SacredShowcaseItem(
+        title: 'نوتة الاعتراف',
+        subtitle: 'خاصة ومشفّرة بخصوصية تامة على موبايلك',
+        imageAsset: 'assets/images/banner_confession.jpg',
+        icon: Icons.lock_outline_rounded,
+        badge: 'مشفّرة',
+        onTap: () => _openPersonalGuarded(
+          context,
+          'نوتة الاعتراف',
+          const ConscienceExamView(),
+        ),
+      ),
+      SacredShowcaseItem(
+        title: 'الاستعداد للتناول',
+        subtitle: 'تابع آخر اعتراف وتناول واستعدادك',
+        imageAsset: 'assets/images/thumb_basil.jpg',
+        icon: Icons.checklist_rounded,
+        badge: 'متابعة',
+        onTap: () => Navigator.push(
+          context,
+          luxeRoute(const CommunionReadinessView()),
+        ),
+      ),
+      SacredShowcaseItem(
+        title: 'اذكرهم يا رب',
+        subtitle: 'دفتر صلاتك لحبايبك بالاسم',
+        imageAsset: 'assets/images/home_cathedral_dome.jpg',
+        icon: Icons.favorite_outline_rounded,
+        badge: 'دفتر صلاة',
+        onTap: () =>
+            Navigator.push(context, luxeRoute(const RememberThemView())),
+      ),
+      SacredShowcaseItem(
+        title: 'قديسين يوم ميلادك',
+        subtitle: 'اعرف ميلادك القبطي وشفعاء يومك',
+        imageAsset: 'assets/images/thumb_synaxarium.jpg',
+        icon: Icons.cake_rounded,
+        badge: 'ميلادك القبطي',
+        onTap: () => Navigator.push(
+          context,
+          luxeRoute(const CopticBirthdaySaintsView()),
+        ),
+      ),
+    ];
+
+    final serviceGridItems = <SacredShowcaseItem>[
+      SacredShowcaseItem(
+        title: 'كشكول الخدمة',
+        subtitle: 'أفكار وتحضير دروس مدارس الأحد والاجتماعات',
+        imageAsset: 'assets/images/bible_cover.jpg',
+        icon: Icons.edit_note_rounded,
+        badge: 'مدارس الأحد',
+        onTap: () =>
+            Navigator.push(context, luxeRoute(const ServiceNotebookView())),
+      ),
+      SacredShowcaseItem(
+        title: 'حائط الصلاة',
+        subtitle: 'اطلب صلاة وصلّي مع إخوتك',
+        imageAsset: 'assets/images/christ_calming_storm.jpg',
+        icon: Icons.groups_rounded,
+        badge: 'شركة صلاة',
+        onTap: () => Navigator.push(context, luxeRoute(const PrayerWallView())),
+      ),
+      SacredShowcaseItem(
+        title: 'اتعلّم القبطي',
+        subtitle: '٣٢ حرف قبطي بالبطاقات والتدريبات',
+        imageAsset: 'assets/images/banner_coptic_academy.jpg',
+        icon: Icons.translate_rounded,
+        badge: '٣٢ حرفاً',
+        onTap: () =>
+            Navigator.push(context, luxeRoute(const CopticAcademyView())),
+      ),
+      SacredShowcaseItem(
+        title: 'مسابقات مع أصحابك',
+        subtitle: 'أونلاين • التحدي اليومي • تلمذة الشمامسة',
+        imageAsset: 'assets/images/banner_trivia.jpg',
+        icon: Icons.emoji_events_rounded,
+        badge: 'أونلاين',
+        onTap: () => Navigator.push(
+          context,
+          luxeRoute(
+            const TitledPage(
+              title: 'المسابقات القبطية',
+              child: TriviaGameView(),
+            ),
+          ),
+        ),
+      ),
+    ];
+
+    const filters = <({String id, String label})>[
+      (id: 'all', label: 'الكل (٢٢)'),
+      (id: 'worship', label: 'الطقس والعبادة'),
+      (id: 'heritage', label: 'التراث والمكتبة'),
+      (id: 'spiritual', label: 'حياتي الروحية'),
+      (id: 'service', label: 'الخدمة والكنيسة'),
+    ];
+
+    final showWorship =
+        _treasureFilter == 'all' || _treasureFilter == 'worship';
+    final showHeritage =
+        _treasureFilter == 'all' || _treasureFilter == 'heritage';
+    final showSpiritual =
+        _treasureFilter == 'all' || _treasureFilter == 'spiritual';
+    final showService =
+        _treasureFilter == 'all' || _treasureFilter == 'service';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Main Banner Header for All Church Treasures & Service
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: p.isDark
+                ? const Color(0xFF131D34).withValues(alpha: 0.85)
+                : p.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: p.goldBorder.withValues(alpha: 0.65)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'كنوز كنيستنا القبطية والخدمة',
+                style: AppTypography.sacred(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: p.ink,
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'كل أقسام العبادة والتراث وحياتك الروحية والخدمة واضحة ومنظّمة قدامك',
+                style: AppTypography.ui(
+                  fontSize: 12,
+                  color: p.inkSecondary,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: [
+                  for (final f in filters)
+                    GestureDetector(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _treasureFilter = f.id);
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _treasureFilter == f.id
+                              ? p.gold
+                              : p.surfaceSubtle,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: _treasureFilter == f.id ? p.gold : p.border,
+                          ),
+                        ),
+                        child: Text(
+                          f.label,
+                          style: AppTypography.ui(
+                            fontSize: 11.5,
+                            fontWeight: _treasureFilter == f.id
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                            color: _treasureFilter == f.id
+                                ? const Color(0xFF0A1224)
+                                : p.inkSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+
+        if (showWorship) ...[
+          const SizedBox(height: 20),
+          const SacredSectionHeader(
+            title: 'كنوز الطقس والعبادة',
+            subtitle: 'التسبحة • رفع البخور • القِسَم • الأسرار • المردات',
+            countLabel: '٦ كنوز',
+          ),
+          const SizedBox(height: 12),
+          SacredArtworkTwoColumnGrid(items: worshipItems),
+        ],
+
+        if (showHeritage) ...[
+          const SizedBox(height: 22),
+          const SacredSectionHeader(
+            title: 'التراث والمدائح والمكتبة',
+            subtitle: '٣٦٠° • الأيقونات • المدائح • أقوال الآباء • العظات',
+            countLabel: '٦ كنوز',
+          ),
+          const SizedBox(height: 12),
+          SacredArtworkTwoColumnGrid(items: heritageItems),
+        ],
+
+        if (showSpiritual) ...[
+          const SizedBox(height: 22),
+          const SacredSectionHeader(
+            title: 'حياتي الروحية مع الله',
+            subtitle: 'صلاة يسوع • الاعتراف • الاستعداد للتناول • شفعاء ميلادك',
+            countLabel: '٥ أدوات',
+          ),
+          const SizedBox(height: 12),
+          SacredArtworkBannerCard(
+            title: 'صلاة يسوع والمطانيات',
+            subtitle: 'خيط صلاة يسوع • ٤١ كيرياليسون • عداد المطانيات الهادئ',
+            imageAsset: 'assets/images/home_prayer_rope.jpg',
+            icon: Icons.spa_rounded,
+            badge: 'مسبحة الصلاة القبطية',
+            minHeight: 114,
+            onTap: () => Navigator.push(
+              context,
+              luxeRoute(const CopticPrayerRopeView()),
+            ),
+          ),
+          const SizedBox(height: 11),
+          SacredArtworkTwoColumnGrid(items: spiritualGridItems),
+        ],
+
+        if (showService) ...[
+          const SizedBox(height: 22),
+          const SacredSectionHeader(
+            title: 'الخدمة والشركة الكنسية',
+            subtitle: 'شبكة الكنائس • كشكول الخدمة • حائط الصلاة • القبطي • المسابقات',
+            countLabel: '٥ خدمات',
+          ),
+          const SizedBox(height: 12),
+          SacredArtworkBannerCard(
+            title: 'محتاجين / عندنا — شبكة موارد الكنائس',
+            subtitle: 'تشارك الكتب والمعدات وخدام الإشارة بين الكنائس بأمان بدون أرقام شخصية',
+            imageAsset: 'assets/images/home_service_fellowship.jpg',
+            icon: Icons.handshake_rounded,
+            badge: 'الخدمة المشتركة',
+            minHeight: 114,
+            onTap: () => Navigator.push(
+              context,
+              luxeRoute(const ChurchResourcesView()),
+            ),
+          ),
+          const SizedBox(height: 11),
+          SacredArtworkTwoColumnGrid(items: serviceGridItems),
+        ],
+      ],
     );
   }
 

@@ -369,6 +369,28 @@ class CopticCalendarService {
     return _extractBiblePassage(bookName, chapterNum, verseSpec);
   }
 
+  /// Returns all verses (1-based) of an entire Psalm (1..150) from bundled `bible.json`
+  /// so Katameros users can expand and read any Psalm chapter completely in 1 tap.
+  static Future<List<String>> getFullPsalmVerses(int psalmNumber) async {
+    await _ensureBibleLoaded();
+    final books = _bibleRawCache;
+    if (books == null || books.isEmpty) return const [];
+    Map<String, dynamic>? psalmsBook;
+    for (final raw in books) {
+      final b = raw as Map<String, dynamic>;
+      final name = (b['name'] ?? '').toString().trim();
+      if (name == 'المزامير' || name.contains('مزامير')) {
+        psalmsBook = b;
+        break;
+      }
+    }
+    if (psalmsBook == null) return const [];
+    final chapters = psalmsBook['chapters'] as List<dynamic>? ?? [];
+    if (psalmNumber < 1 || psalmNumber > chapters.length) return const [];
+    final verses = chapters[psalmNumber - 1] as List<dynamic>? ?? [];
+    return verses.map((v) => v.toString().trim()).where((v) => v.isNotEmpty).toList();
+  }
+
   /// Resolves ALL daily Annual Katameros readings (Vespers, Matins, Pauline, Catholic,
   /// Acts, Psalm, Gospel) for ANY Coptic (month, day) with FULL vocalized Arabic Bible text!
   static Future<List<Map<String, String>>> getResolvedReadingsForCopticDate(

@@ -279,7 +279,7 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
             Expanded(
               child: _readableCategory == 'مختارات أوفلاين'
                   ? GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 116),
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 2,
                         crossAxisSpacing: 12,
@@ -305,7 +305,7 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
                           ),
                         )
                       : GridView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 44),
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 116),
                           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                             crossAxisCount: 2,
                             crossAxisSpacing: 12,
@@ -650,7 +650,7 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
             const SizedBox(height: 8),
             Expanded(
               child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 116),
                 itemCount: filtered.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, idx) {
@@ -833,7 +833,7 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
                           ),
                         )
                       : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 116),
                           itemCount: displayList.length,
                           separatorBuilder: (_, _) => const SizedBox(height: 10),
                           itemBuilder: (_, idx) => _buildOnlineBookCard(

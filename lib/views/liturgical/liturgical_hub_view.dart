@@ -5,7 +5,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/services/coptic_calendar_service.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_typography.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../models/katameros_model.dart';
 import '../../providers/liturgy_provider.dart';
 import '../home/spiritual_prescription_view.dart';
@@ -111,7 +113,7 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
                       children: [
                         Text(
                           'الصلوات والقداسات',
-                          style: GoogleFonts.amiri(
+                          style: AppTypography.sacred(
                             fontSize: 27,
                             fontWeight: FontWeight.bold,
                             color: p.ink,
@@ -120,7 +122,9 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
                         ),
                         Text(
                           '${copticToday.formatted} • ${copticToday.seasonName}',
-                          style: GoogleFonts.cairo(fontSize: 12, color: p.inkSecondary),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.ui(fontSize: 12, color: p.inkSecondary),
                         ),
                       ],
                     ),
@@ -186,6 +190,15 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 112),
           children: [
+            const SacredSectionBanner(
+              imageAsset: 'assets/images/home_liturgies_sanctuary.jpg',
+              title: 'الخولاجي المقدس والقداسات الإلهية',
+              subtitle: 'رفع البخور • الباسيلي • الغريغوري • الكيرلسي بالنص القبطي والمعرّب والعربي',
+              badge: 'الهيكل المقدس',
+              height: 108,
+              margin: EdgeInsets.only(bottom: 14),
+            ),
+
             // SECTION 1: ORSOZOXI-ORGANIZED HOLY KHOLAGY IN MODERN LUXURY STYLE
             _sectionHeading(p, 'الخولاجي المقدس (خطوة بخطوة)'),
             Padding(
@@ -337,7 +350,7 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView>
               ),
               _hubRow(
                 p: p,
-                image: 'assets/images/thumb_agpeya.jpg',
+                image: 'assets/images/home_prayer_rope.jpg',
                 title: 'صلاة يسوع وعداد المطانيات',
                 subtitle: 'صلاة يسوع السهمية بعداد هادئ',
                 onTap: () => Navigator.push(context, luxeRoute(const CopticPrayerRopeView())),

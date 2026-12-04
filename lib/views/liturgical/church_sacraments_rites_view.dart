@@ -265,7 +265,7 @@ class _ChurchSacramentsRitesViewState extends State<ChurchSacramentsRitesView> {
         // Lazy Virtualized ListView.builder
         Expanded(
           child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 95),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 116),
             itemCount: visibleSections.length + 1,
             itemBuilder: (ctx, idx) {
               if (idx == 0) {

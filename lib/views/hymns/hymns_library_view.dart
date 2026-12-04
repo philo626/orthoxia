@@ -502,7 +502,7 @@ class _HymnsLibraryViewState extends State<HymnsLibraryView> {
                       ),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 100),
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 118),
                       itemCount: _filteredHymns.length +
                           (_selectedCategory == 'all' &&
                                   _searchQuery.isEmpty &&

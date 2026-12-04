@@ -12,6 +12,7 @@ import 'books/scripture_library_hub_view.dart';
 import 'home/home_dashboard_view.dart';
 import 'hymns/hymns_library_view.dart';
 import 'liturgical/liturgical_hub_view.dart';
+import 'spiritual_tracker/spiritual_tracker_view.dart';
 
 /// Main 4-Tab App Shell featuring a Floating Frosted Glass Navigation Pill
 /// («ليالي السماء» — Concept #2) with luminous active highlight and Haptic feedback.
@@ -51,7 +52,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
 
   void _navigateToTab(int index, {int? subTab}) {
     HapticFeedback.selectionClick();
-    final clamped = index.clamp(0, 3);
+    final clamped = index.clamp(0, 4);
     if (clamped == 1 && subTab != null) {
       _liturgicalSubTab.value = subTab.clamp(0, 3);
     } else if (clamped == 2 && subTab != null) {
@@ -71,6 +72,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       LiturgicalHubView(externalTabNotifier: _liturgicalSubTab),
       ScriptureLibraryHubView(externalTabNotifier: _librarySubTab),
       const HymnsLibraryView(),
+      const SpiritualTrackerView(embeddedInShell: true),
     ];
 
     return Scaffold(
@@ -156,6 +158,13 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                                 activeIcon: Icons.graphic_eq_rounded,
                                 label: 'الألحان',
                                 liveDot: isAudioPlaying,
+                              ),
+                              _buildNavTab(
+                                p: p,
+                                index: 4,
+                                icon: Icons.edit_note_outlined,
+                                activeIcon: Icons.edit_note_rounded,
+                                label: 'نوتتي',
                               ),
                             ],
                           ),

@@ -583,10 +583,10 @@ class _HymnDetailViewState extends State<HymnDetailView>
                                   const SizedBox(width: 5),
                                   Flexible(
                                     child: Text(
-                                      'فيديو يوتيوب موثّق',
+                                      'فيديو يوتيوب (خارجي)',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.ibmPlexSansArabic(
+                                      style: AppTypography.ui(
                                         fontSize: 11.5,
                                         fontWeight: _useYouTubeMode
                                             ? FontWeight.w700

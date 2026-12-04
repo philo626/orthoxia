@@ -28,7 +28,9 @@ import 'widgets/spiritual_notebook_components.dart';
 /// - AES-256 Locally Encrypted Daily Journal & Answered Prayers Thanksgiving Vault
 /// - Private 30-Day Pre-Confession Mirror Sheet (100% on-device)
 class SpiritualTrackerView extends StatefulWidget {
-  const SpiritualTrackerView({super.key});
+  final bool embeddedInShell;
+
+  const SpiritualTrackerView({super.key, this.embeddedInShell = false});
 
   @override
   State<SpiritualTrackerView> createState() => _SpiritualTrackerViewState();
@@ -76,14 +78,18 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
   @override
   void initState() {
     super.initState();
-    SecurityGuardService().setSecureScreen(true);
+    if (!widget.embeddedInShell) {
+      SecurityGuardService().setSecureScreen(true);
+    }
   }
 
   @override
   void dispose() {
     _savedBannerTimer?.cancel();
     _reflectionCtrl.dispose();
-    SecurityGuardService().setSecureScreen(false);
+    if (!widget.embeddedInShell) {
+      SecurityGuardService().setSecureScreen(false);
+    }
     super.dispose();
   }
 
@@ -611,12 +617,12 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
           appBar: AppBar(
             backgroundColor: p.canvas,
             elevation: 0,
+            automaticallyImplyLeading: !widget.embeddedInShell,
             title: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Hero(
-                  tag: 'hero_tracker_icon',
-                  child: Container(
+                if (widget.embeddedInShell)
+                  Container(
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
@@ -625,8 +631,23 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                       border: Border.all(color: p.gold.withValues(alpha: 0.40)),
                     ),
                     child: Icon(Icons.edit_note_rounded, size: 18, color: p.gold),
+                  )
+                else
+                  Hero(
+                    tag: 'hero_tracker_icon',
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: p.gold.withValues(alpha: 0.14),
+                        border:
+                            Border.all(color: p.gold.withValues(alpha: 0.40)),
+                      ),
+                      child:
+                          Icon(Icons.edit_note_rounded, size: 18, color: p.gold),
+                    ),
                   ),
-                ),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -677,7 +698,12 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(18, 6, 18, 42),
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  6,
+                  18,
+                  widget.embeddedInShell ? 118 : 42,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

@@ -1296,6 +1296,52 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
                       ),
                     ),
                   ),
+                  const SizedBox(height: 10),
+                  // Prominent Direct Button for «نوتتي الروحية» right in the Hero!
+                  PressScale(
+                    scale: 0.98,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.push(
+                        context,
+                        luxeRoute(const SpiritualTrackerView()),
+                      );
+                    },
+                    child: Container(
+                      height: 44,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(24),
+                        color: const Color(0xFF0B152C).withValues(alpha: 0.62),
+                        border: Border.all(
+                          color: const Color(0xFFEAC774).withValues(alpha: 0.55),
+                          width: 1.15,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.edit_note_rounded,
+                            size: 19,
+                            color: Color(0xFFF6DF9E),
+                          ),
+                          const SizedBox(width: 7),
+                          Flexible(
+                            child: Text(
+                              'افتح نوتتي الروحية ✦',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.ui(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFFFAF6EE),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),

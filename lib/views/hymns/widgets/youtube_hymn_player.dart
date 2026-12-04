@@ -284,7 +284,7 @@ class _YouTubeHymnPlayerState extends State<YouTubeHymnPlayer> {
                           color: p.crimson, size: 13),
                       const SizedBox(width: 4),
                       Text(
-                        'تسجيل موثّق',
+                        'فيديو يوتيوب',
                         style: GoogleFonts.cairo(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w700,
@@ -330,6 +330,19 @@ class _YouTubeHymnPlayerState extends State<YouTubeHymnPlayer> {
                   ),
                 ),
               ],
+            ),
+          ),
+
+          // Honest note clarifying external YouTube video vs 1-to-1 MP3 text match
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Text(
+              'تسجيل خارجي من يوتيوب — قد يختلف ترتيب الأرباع أو التسجيل عن النص؛ للمطابقة الحرفية استخدم «الصوت المباشر (MP3)».',
+              style: GoogleFonts.cairo(
+                fontSize: 10.5,
+                color: p.inkMuted,
+                height: 1.35,
+              ),
             ),
           ),
 

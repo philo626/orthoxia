@@ -15,7 +15,6 @@ class CopticYouTubeRegistry {
 
   /// Direct verified map by hymn slug if explicitYoutubeId is empty
   static const Map<String, String> _hymnVideoMap = {
-    'psali-adam-pentecost': 'wMY14z83qNg',
     'aripsalin': '1fhw8IYL02I',
     'fraction-holy-thursday': 'XLqpt5HJras',
     'the-confession-of-the-right-hand-thief': 'VvAVF8zcWaA',

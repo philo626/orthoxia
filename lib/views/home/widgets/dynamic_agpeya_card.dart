@@ -39,14 +39,14 @@ class DynamicAgpeyaCard extends StatelessWidget {
         'subtitle': '«يا من ذاق الموت بالجسد في وقت الساعة التاسعة من أجلنا»',
         'symbol': 'بذل الفادي',
       };
-    } else if (hour >= 17 && hour < 20) {
+    } else if (hour >= 17 && hour < 19) {
       return {
         'name': 'صلاة الغروب',
         'coptic': 'Ϯϣⲗⲏⲗ ⲛ̀ⲧⲉ ⲣⲟⲩϩⲓ',
         'subtitle': '«نشكرك يا ملكنا ضابط الكل، لأنك جزت بنا هذا اليوم بسلام»',
         'symbol': 'المساء والشكر',
       };
-    } else if (hour >= 20 && hour < 23) {
+    } else if (hour >= 19 && hour < 23) {
       return {
         'name': 'صلاة النوم',
         'coptic': 'Ϯϣⲗⲏⲗ ⲛ̀ⲧⲉ ⲡⲓⲕⲱⲧⲉ',

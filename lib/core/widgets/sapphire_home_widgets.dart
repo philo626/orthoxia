@@ -76,7 +76,7 @@ class SkyAtmosphere {
         ],
         isNightSky: false,
       );
-    } else if (h >= 17 && h < 20) {
+    } else if (h >= 17 && h < 19) {
       return SkyAtmosphere(
         greeting: withName('مساء السلام والبركة'),
         agpeyaHourId: 'vespers',
@@ -97,7 +97,7 @@ class SkyAtmosphere {
         isNightSky: true,
       );
     } else {
-      final isCompline = h >= 20 && h < 23;
+      final isCompline = h >= 19 && h < 23;
       return SkyAtmosphere(
         greeting: withName(isCompline ? 'مساء السلام والبركة' : 'سلام الليل وهدوؤه'),
         agpeyaHourId: isCompline ? 'compline' : 'midnight',

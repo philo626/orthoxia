@@ -43,6 +43,14 @@ void main() {
       expect(morning.agpeyaHourId, 'prime');
       expect(morning.ctaLabel, 'ابدأ صلاة باكر');
 
+      final vespers = SkyAtmosphere.forTime(DateTime(2026, 12, 4, 18, 15));
+      expect(vespers.agpeyaHourId, 'vespers');
+      expect(vespers.ctaLabel, 'ابدأ صلاة الغروب');
+
+      final earlyNight = SkyAtmosphere.forTime(DateTime(2026, 12, 4, 19, 30));
+      expect(earlyNight.agpeyaHourId, 'compline');
+      expect(earlyNight.ctaLabel, 'ابدأ صلاة النوم');
+
       final night = SkyAtmosphere.forTime(DateTime(2026, 12, 4, 21, 30));
       expect(night.greeting, contains('مساء السلام'));
       expect(night.agpeyaHourId, 'compline');
@@ -105,11 +113,13 @@ void main() {
       expect(find.text('نوتتي الروحية'), findsOneWidget);
       expect(find.text('خلوة ٥ دقايق'), findsOneWidget);
 
-      // Verify Floating Glass Navigation Bar tabs exist
+      // Verify Floating Glass Navigation Bar tabs exist (including 5th tab «نوتتي»)
       expect(find.text('يومي'), findsOneWidget);
       expect(find.text('صلواتي'), findsOneWidget);
       expect(find.text('الكتاب'), findsOneWidget);
       expect(find.text('الألحان'), findsOneWidget);
+      expect(find.text('نوتتي'), findsOneWidget);
+      expect(find.text('افتح نوتتي الروحية ✦'), findsOneWidget);
 
       // Scroll Home smoothly to verify Parallax ScrollController works cleanly
       await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -320));

@@ -91,6 +91,135 @@ class CopticFastService {
     },
   ];
 
+  static DateTime _shiftDays(DateTime base, int days) {
+    final u = DateTime.utc(base.year, base.month, base.day).add(Duration(days: days));
+    return DateTime(u.year, u.month, u.day);
+  }
+
+  /// Returns ALL 7 canonical Coptic Orthodox fasts for [year] with exact,
+  /// Computus-calculated Gregorian start & end dates (plus leap-year & Paramon rules).
+  static List<Map<String, dynamic>> getCanonicalFastsForYear(int year) {
+    final easter = CopticCalendarService.computeOrthodoxEaster(year);
+    final nativity = DateTime(year, 1, 7);
+    final nativityParamon = CopticCalendarService.computeParamonDates(nativity);
+    final epiphany = CopticCalendarService.copticDayInGregorianYear(5, 11, year);
+    final epiphanyParamon = CopticCalendarService.computeParamonDates(epiphany);
+
+    final jonahStart = _shiftDays(easter, -69);
+    final jonahEnd = _shiftDays(easter, -67);
+    final jonahPassover = _shiftDays(easter, -66);
+
+    final greatLentStart = _shiftDays(easter, -55);
+    final greatLentEnd = _shiftDays(easter, -1);
+
+    final pentecost = _shiftDays(easter, 49);
+    final apostlesStart = _shiftDays(easter, 50);
+    final apostlesFeast = CopticCalendarService.copticDayInGregorianYear(11, 5, year);
+    final apostlesEnd = _shiftDays(apostlesFeast, -1);
+    final apostlesDays = CopticCalendarService.apostlesFastDurationForYear(year);
+
+    final virginStart = CopticCalendarService.copticDayInGregorianYear(12, 1, year);
+    final virginEnd = CopticCalendarService.copticDayInGregorianYear(12, 15, year);
+    final virginFeast = CopticCalendarService.copticDayInGregorianYear(12, 16, year);
+
+    final nativityFastStart = CopticCalendarService.copticDayInGregorianYear(3, 16, year);
+    final nextNativity = DateTime(year + 1, 1, 7);
+    final nativityFastEnd = DateTime(year + 1, 1, 6);
+
+    return [
+      {
+        'id': 'great_lent',
+        'name': 'الصوم الكبير المقدس (الأربعيني + أسبوع الاستعداد + البصخة)',
+        'duration': '٥٥ يوماً',
+        'degree': 'درجة أولى (أقدس أصوام الكنيسة)',
+        'fish': 'بدون سمك نهائياً',
+        'startDate': greatLentStart,
+        'endDate': greatLentEnd,
+        'feastDate': easter,
+        'feastName': 'عيد القيامة المجيد',
+        'meaning':
+            'أسبوع الاستعداد + ٤٠ يوماً تشبهاً بصوم السيد المسيح على الجبل + أسبوع الآلام (البصخة المقدسة).',
+      },
+      {
+        'id': 'jonah',
+        'name': 'صوم نينوى (يونان النبي)',
+        'duration': '٣ أيام (الإثنين والثلاثاء والأربعاء)',
+        'degree': 'درجة أولى',
+        'fish': 'بدون سمك',
+        'startDate': jonahStart,
+        'endDate': jonahEnd,
+        'feastDate': jonahPassover,
+        'feastName': 'فصح يونان النبي',
+        'meaning':
+            'تذكار توبة أهل نينوى وخلاص يونان النبي من جوف الحوت رمزاً لقيامة المسيح في اليوم الثالث.',
+      },
+      {
+        'id': 'apostles',
+        'name': 'صوم الآباء الرسل الأطهار',
+        'duration': '$apostlesDays يوماً (سنة $year)',
+        'degree': 'درجة ثانية',
+        'fish': 'يُسمح بالسمك (ما عدا الأربعاء والجمعة)',
+        'startDate': apostlesStart,
+        'endDate': apostlesEnd,
+        'feastDate': apostlesFeast,
+        'feastName': 'عيد الآباء الرسل (٥ أبيب)',
+        'meaning':
+            'أول صوم صامته الكنيسة بعد حلول الروح القدس من أجل الكرازة والخدمة وانتشار الإنجيل.',
+      },
+      {
+        'id': 'virgin_mary',
+        'name': 'صوم السيدة العذراء مريم',
+        'duration': '١٥ يوماً',
+        'degree': 'درجة ثانية',
+        'fish': 'يُسمح بالسمك (ما عدا الأربعاء والجمعة) وكثيرون يصومونه بنسك خاص',
+        'startDate': virginStart,
+        'endDate': virginEnd,
+        'feastDate': virginFeast,
+        'feastName': 'عيد صعود جسد السيدة العذراء (١٦ مسرى)',
+        'meaning':
+            'صوم شعبي محبب جداً يختم بتذكار إعلان صعود جسد السيدة العذراء الطاهر إلى السماء.',
+      },
+      {
+        'id': 'nativity',
+        'name': 'صوم الميلاد المجيد',
+        'duration': '٤٣ يوماً (٤٠ يوماً + ٣ أيام تذكار نقل جبل المقطم)',
+        'degree': 'درجة ثانية',
+        'fish': 'يُسمح بالسمك (ما عدا الأربعاء والجمعة وأيام البرامون)',
+        'startDate': nativityFastStart,
+        'endDate': nativityFastEnd,
+        'feastDate': nextNativity,
+        'feastName': 'عيد الميلاد المجيد (${year + 1})',
+        'meaning':
+            'استعداد لاستقبال ميلاد ربنا يسوع المسيح على مثال صوم موسى النبي ٤٠ يوماً قبل استلام لوحي الشريعة.',
+      },
+      {
+        'id': 'paramon',
+        'name': 'برامون عيدَي الميلاد والغطاس',
+        'duration':
+            'الميلاد: ${nativityParamon.length == 1 ? "يوم واحد" : "${nativityParamon.length} أيام"} • الغطاس: ${epiphanyParamon.length == 1 ? "يوم واحد" : "${epiphanyParamon.length} أيام"}',
+        'degree': 'درجة أولى',
+        'fish': 'بدون سمك',
+        'startDate': nativityParamon.first,
+        'endDate': nativityParamon.last,
+        'secondStartDate': epiphanyParamon.first,
+        'secondEndDate': epiphanyParamon.last,
+        'meaning':
+            'استعداد نسكي روحي عميق لاستقبال التجسد الإلهي والظهور الإلهي في نهر الأردن.',
+      },
+      {
+        'id': 'wed_fri',
+        'name': 'صوم الأربعاء والجمعة الأسبوعي',
+        'duration': 'يومان أسبوعياً طوال السنة',
+        'degree': 'درجة أولى',
+        'fish': 'بدون سمك',
+        'noFastStartDate': easter,
+        'noFastEndDate': pentecost,
+        'meaning':
+            'الأربعاء تذكار التآمر على السيد المسيح، والجمعة تذكار صلبه وفدائه، ولا يُصامان في الخماسين أو عيدي الميلاد والغطاس.',
+      },
+    ];
+  }
+
   static bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 

@@ -1457,6 +1457,209 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
     );
   }
 
+  DateTime? _resolveMovableFixedFeastDate(String feastName, int year) {
+    final easter = CopticCalendarService.computeOrthodoxEaster(year);
+    DateTime shift(int days) {
+      final u = DateTime.utc(easter.year, easter.month, easter.day)
+          .add(Duration(days: days));
+      return DateTime(u.year, u.month, u.day);
+    }
+
+    if (feastName.contains('الشعانين')) return shift(-7);
+    if (feastName.contains('القيامة')) return easter;
+    if (feastName.contains('الصعود')) return shift(39);
+    if (feastName.contains('العنصرة')) return shift(49);
+    if (feastName.contains('خميس العهد')) return shift(-3);
+    if (feastName.contains('أحد توما')) return shift(7);
+    return null;
+  }
+
+  Widget _buildYearSwitcherCard(
+    AppPalette p,
+    bool isLeapSelected,
+    int apostlesDays,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: p.surfaceElevated,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.accent.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                tooltip: 'السنة السابقة',
+                onPressed: () => setState(() => _selectedYear--),
+                icon: Icon(Icons.chevron_right_rounded, color: p.accent),
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(
+                      'التقويم الكنسي الحقيقي للأعياد والأصوام',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkMuted),
+                    ),
+                    Text(
+                      'سنة $_selectedYear ميلادية${isLeapSelected ? " (كبيسة)" : ""}',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.amiri(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                        color: p.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'السنة التالية',
+                onPressed: () => setState(() => _selectedYear++),
+                icon: Icon(Icons.chevron_left_rounded, color: p.accent),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            alignment: WrapAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: p.accentSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'مدة صوم الرسل سنة $_selectedYear: $apostlesDays يوماً',
+                  style: GoogleFonts.cairo(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: p.accent,
+                  ),
+                ),
+              ),
+              if (_selectedYear != DateTime.now().year)
+                GestureDetector(
+                  onTap: () =>
+                      setState(() => _selectedYear = DateTime.now().year),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: p.surfaceMuted,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: p.border),
+                    ),
+                    child: Text(
+                      'رجوع لسنة ${DateTime.now().year}',
+                      style: GoogleFonts.cairo(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: p.ink,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFastStatusChip(AppPalette p, DateTime start, DateTime end) {
+    final now = DateTime.now();
+    final todayUtc = DateTime.utc(now.year, now.month, now.day);
+    final startUtc = DateTime.utc(start.year, start.month, start.day);
+    final endUtc = DateTime.utc(end.year, end.month, end.day);
+
+    final String label;
+    final Color bg;
+    final Color fg;
+    if (!todayUtc.isBefore(startUtc) && !todayUtc.isAfter(endUtc)) {
+      final rem = endUtc.difference(todayUtc).inDays;
+      label = rem == 0 ? 'اليوم الأخير' : 'جاري الآن • متبقي $rem يوم';
+      bg = p.crimson.withValues(alpha: 0.16);
+      fg = p.crimson;
+    } else if (todayUtc.isBefore(startUtc)) {
+      final daysUntil = startUtc.difference(todayUtc).inDays;
+      label = daysUntil == 1 ? 'يبدأ غداً' : 'بعد $daysUntil يوماً';
+      bg = p.accentSoft;
+      fg = p.accent;
+    } else {
+      label = 'انتهى';
+      bg = p.surfaceMuted;
+      fg = p.inkMuted;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        label,
+        style: GoogleFonts.cairo(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: fg,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFastDateRow(
+    AppPalette p,
+    IconData icon,
+    String label,
+    DateTime dt, {
+    Color? iconColor,
+  }) {
+    final coptic = CopticCalendarService.fromGregorian(dt);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, size: 14, color: iconColor ?? p.accent),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: RichText(
+              text: TextSpan(
+                style: GoogleFonts.cairo(fontSize: 11.8, color: p.ink, height: 1.45),
+                children: [
+                  TextSpan(
+                    text: '$label: ',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  TextSpan(text: _formatArabicDate(dt)),
+                  TextSpan(
+                    text: ' (${coptic.formatted})',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: p.accent,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ==================== TAB 3: ALL COPTIC FEASTS, FASTS & MOVABLE CALCULATOR ====================
   Widget _buildFeastsTab(AppPalette p, List<Map<String, dynamic>> movable) {
     final filteredFixed =
@@ -1465,6 +1668,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
     final apostlesDays =
         CopticCalendarService.apostlesFastDurationForYear(_selectedYear);
     final isLeapSelected = CopticCalendarService.isGregorianLeapYear(_selectedYear);
+    final yearFasts = CopticFastService.getCanonicalFastsForYear(_selectedYear);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 95),
@@ -1564,99 +1768,10 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        _buildYearSwitcherCard(p, isLeapSelected, apostlesDays),
+        const SizedBox(height: 12),
         if (_feastFilter == 'movable') ...[
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: p.surfaceElevated,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: p.accent.withValues(alpha: 0.4)),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconButton(
-                      tooltip: 'السنة السابقة',
-                      onPressed: () => setState(() => _selectedYear--),
-                      icon: Icon(Icons.chevron_right_rounded, color: p.accent),
-                    ),
-                    Column(
-                      children: [
-                        Text(
-                          'التقويم الكنسي الكامل للأعياد والأصوام',
-                          style: GoogleFonts.cairo(
-                              fontSize: 11.5, color: p.inkMuted),
-                        ),
-                        Text(
-                          'سنة $_selectedYear ميلادية${isLeapSelected ? " (كبيسة)" : ""}',
-                          style: GoogleFonts.amiri(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            color: p.ink,
-                          ),
-                        ),
-                      ],
-                    ),
-                    IconButton(
-                      tooltip: 'السنة التالية',
-                      onPressed: () => setState(() => _selectedYear++),
-                      icon: Icon(Icons.chevron_left_rounded, color: p.accent),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: p.accentSoft,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        'مدة صوم الرسل سنة $_selectedYear: $apostlesDays يوماً',
-                        style: GoogleFonts.cairo(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: p.accent,
-                        ),
-                      ),
-                    ),
-                    if (_selectedYear != DateTime.now().year)
-                      GestureDetector(
-                        onTap: () =>
-                            setState(() => _selectedYear = DateTime.now().year),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: p.surfaceMuted,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: p.border),
-                          ),
-                          child: Text(
-                            'رجوع لسنة ${DateTime.now().year}',
-                            style: GoogleFonts.cairo(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: p.ink,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
           ...movable.map((f) {
             final dt = f['date'] as DateTime;
             final coptic = CopticCalendarService.fromGregorian(dt);
@@ -1736,7 +1851,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
             );
           }),
         ] else if (_feastFilter == 'fasts') ...[
-          for (final fast in CopticFastService.canonicalCopticFasts)
+          for (final fast in yearFasts)
             Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(15),
@@ -1744,7 +1859,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                 color: p.surfaceElevated,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: (fast['degree'] ?? '').contains('أولى')
+                  color: ('${fast['degree'] ?? ''}').contains('أولى')
                       ? p.crimson.withValues(alpha: 0.45)
                       : p.border,
                 ),
@@ -1758,7 +1873,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                       Icon(
                         Icons.nights_stay_rounded,
                         size: 18,
-                        color: (fast['degree'] ?? '').contains('أولى')
+                        color: ('${fast['degree'] ?? ''}').contains('أولى')
                             ? p.crimson
                             : p.accent,
                       ),
@@ -1784,7 +1899,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: (fast['degree'] ?? '').contains('أولى')
+                          color: ('${fast['degree'] ?? ''}').contains('أولى')
                               ? p.crimson.withValues(alpha: 0.14)
                               : p.accentSoft,
                           borderRadius: BorderRadius.circular(8),
@@ -1794,7 +1909,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                           style: GoogleFonts.cairo(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
-                            color: (fast['degree'] ?? '').contains('أولى')
+                            color: ('${fast['degree'] ?? ''}').contains('أولى')
                                 ? p.crimson
                                 : p.accent,
                           ),
@@ -1816,9 +1931,104 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                           ),
                         ),
                       ),
+                      if (fast['startDate'] is DateTime &&
+                          fast['endDate'] is DateTime &&
+                          fast['id'] != 'paramon')
+                        _buildFastStatusChip(
+                          p,
+                          fast['startDate'] as DateTime,
+                          fast['endDate'] as DateTime,
+                        ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 10),
+                  // Exact Computus-calculated Dates Box for _selectedYear
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(10, 9, 10, 6),
+                    decoration: BoxDecoration(
+                      color: p.surfaceMuted.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: p.accent.withValues(alpha: 0.28),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (fast['id'] == 'paramon') ...[
+                          _buildFastDateRow(
+                            p,
+                            Icons.play_arrow_rounded,
+                            'برامون الميلاد',
+                            fast['startDate'] as DateTime,
+                            iconColor: p.crimson,
+                          ),
+                          if ((fast['startDate'] as DateTime) !=
+                              (fast['endDate'] as DateTime))
+                            _buildFastDateRow(
+                              p,
+                              Icons.stop_rounded,
+                              'حتى يوم',
+                              fast['endDate'] as DateTime,
+                              iconColor: p.crimson,
+                            ),
+                          _buildFastDateRow(
+                            p,
+                            Icons.play_arrow_rounded,
+                            'برامون الغطاس',
+                            fast['secondStartDate'] as DateTime,
+                            iconColor: p.crimson,
+                          ),
+                          if ((fast['secondStartDate'] as DateTime) !=
+                              (fast['secondEndDate'] as DateTime))
+                            _buildFastDateRow(
+                              p,
+                              Icons.stop_rounded,
+                              'حتى يوم',
+                              fast['secondEndDate'] as DateTime,
+                              iconColor: p.crimson,
+                            ),
+                        ] else if (fast['id'] == 'wed_fri') ...[
+                          _buildFastDateRow(
+                            p,
+                            Icons.auto_awesome_rounded,
+                            'يُفطر في الخماسين من',
+                            fast['noFastStartDate'] as DateTime,
+                          ),
+                          _buildFastDateRow(
+                            p,
+                            Icons.flag_rounded,
+                            'حتى عيد العنصرة',
+                            fast['noFastEndDate'] as DateTime,
+                          ),
+                        ] else ...[
+                          _buildFastDateRow(
+                            p,
+                            Icons.play_arrow_rounded,
+                            'يبدأ الصوم',
+                            fast['startDate'] as DateTime,
+                            iconColor: p.crimson,
+                          ),
+                          _buildFastDateRow(
+                            p,
+                            Icons.stop_rounded,
+                            'ينتهي الصوم',
+                            fast['endDate'] as DateTime,
+                            iconColor: p.crimson,
+                          ),
+                          if (fast['feastDate'] is DateTime)
+                            _buildFastDateRow(
+                              p,
+                              Icons.auto_awesome_rounded,
+                              '${fast['feastName']}',
+                              fast['feastDate'] as DateTime,
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Text(
                     'السمك: ${fast['fish']}',
                     style: GoogleFonts.cairo(
@@ -1827,14 +2037,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                       color: p.accent,
                     ),
                   ),
-                  Text(
-                    'الموعد: ${fast['timing']}',
-                    style: GoogleFonts.cairo(
-                      fontSize: 11.5,
-                      color: p.inkMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 4),
                   Text(
                     '${fast['meaning']}',
                     style: GoogleFonts.cairo(
@@ -1848,70 +2051,87 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
             ),
         ] else ...[
           for (final f in filteredFixed)
-            Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(15),
-              decoration: BoxDecoration(
-                color: p.surfaceElevated,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: p.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      CopticCross(size: 16, color: p.accent),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${f['name']}',
-                          style: GoogleFonts.amiri(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w700,
-                            color: p.ink,
+            Builder(builder: (context) {
+              final resolvedDt =
+                  _resolveMovableFixedFeastDate('${f['name'] ?? ''}', _selectedYear);
+              final resolvedCoptic = resolvedDt != null
+                  ? CopticCalendarService.fromGregorian(resolvedDt)
+                  : null;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: p.surfaceElevated,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: p.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CopticCross(size: 16, color: p.accent),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${f['name']}',
+                            style: GoogleFonts.amiri(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                              color: p.ink,
+                            ),
                           ),
                         ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: p.accentSoft,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '${f['tone']}',
-                          style: GoogleFonts.cairo(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: p.accent,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: p.accentSoft,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '${f['tone']}',
+                            style: GoogleFonts.cairo(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: p.accent,
+                            ),
                           ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    if (resolvedDt != null && resolvedCoptic != null)
+                      Text(
+                        'موعد سنة $_selectedYear: ${_formatArabicDate(resolvedDt)} • ${resolvedCoptic.formatted}',
+                        style: GoogleFonts.cairo(
+                          fontSize: 11.8,
+                          fontWeight: FontWeight.w800,
+                          color: p.crimson,
+                        ),
+                      )
+                    else
+                      Text(
+                        'القبطي: ${f['coptic']} • الميلادي: ${f['gregorian']}',
+                        style: GoogleFonts.cairo(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: p.crimson,
+                        ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    'القبطي: ${f['coptic']} • الميلادي: ${f['gregorian']}',
-                    style: GoogleFonts.cairo(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: p.crimson,
+                    const SizedBox(height: 5),
+                    Text(
+                      '${f['meaning']}',
+                      style: GoogleFonts.cairo(
+                        fontSize: 12.5,
+                        color: p.inkMuted,
+                        height: 1.55,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    '${f['meaning']}',
-                    style: GoogleFonts.cairo(
-                      fontSize: 12.5,
-                      color: p.inkMuted,
-                      height: 1.55,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                  ],
+                ),
+              );
+            }),
         ],
       ],
     );

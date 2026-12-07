@@ -298,13 +298,13 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
                   TextButton(
                     onPressed: () {
                       Navigator.pop(ctx);
-                      AppReleaseHelper().dismissUpdateNotice(notice.latestVersionCode);
                       if (mounted) setState(() => _updateNotice = null);
                     },
                     child: Text(
-                      'مش دلوقتي (لاحقاً)',
+                      'خليني أحدّث بعدين.. بس الأحسن ليك إنك تحدّث دلوقتي',
+                      textAlign: TextAlign.center,
                       style: AppTypography.ui(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: p.inkMuted,
                       ),

@@ -9,12 +9,14 @@ class AppUpdateNotice {
   final String latestVersionName;
   final String whatsNewAr;
   final String storeUrl;
+  final bool forceUpdate;
 
   const AppUpdateNotice({
     required this.latestVersionCode,
     required this.latestVersionName,
     required this.whatsNewAr,
     required this.storeUrl,
+    this.forceUpdate = false,
   });
 }
 
@@ -52,9 +54,12 @@ class AppReleaseHelper {
       final latestCode = (data['latestVersionCode'] as num?)?.toInt() ?? 0;
       if (latestCode <= currentBuildNumber) return null;
 
-      final prefs = await SharedPreferences.getInstance();
-      final dismissed = prefs.getInt(_kDismissedUpdateKey) ?? 0;
-      if (dismissed >= latestCode) return null;
+      final forceUpdate = data['forceUpdate'] == true;
+      if (!forceUpdate) {
+        final prefs = await SharedPreferences.getInstance();
+        final dismissed = prefs.getInt(_kDismissedUpdateKey) ?? 0;
+        if (dismissed >= latestCode) return null;
+      }
 
       final rawUrl = '${data['storeUrl'] ?? defaultPlayStoreUrl}'.trim();
       final safeUrl = SecurityGuardService.isSafeExternalUrl(rawUrl)
@@ -66,6 +71,7 @@ class AppReleaseHelper {
         latestVersionName: '${data['latestVersionName'] ?? ''}'.trim(),
         whatsNewAr: '${data['whatsNewAr'] ?? 'تحسينات وميزات جديدة متاحة الآن على Google Play'}'.trim(),
         storeUrl: safeUrl,
+        forceUpdate: forceUpdate,
       );
     } catch (_) {
       return null;

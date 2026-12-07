@@ -82,6 +82,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
   KatamerosDay? _katameros;
   List<AgpeyaHour> _agpeyaHours = [];
   AppUpdateNotice? _updateNotice;
+  bool _updateDialogShown = false;
   bool _showReviewCard = false;
   String _treasureFilter = 'all'; // 'all' | 'worship' | 'heritage' | 'spiritual' | 'service'
 
@@ -141,8 +142,181 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
     } finally {
       if (mounted) {
         setState(() {});
+        if (_updateNotice != null && !_updateDialogShown) {
+          _updateDialogShown = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _updateNotice != null) {
+              _showBigUpdateDialog(_updateNotice!);
+            }
+          });
+        }
       }
     }
+  }
+
+  void _showBigUpdateDialog(AppUpdateNotice notice) {
+    final p = context.palette;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: !notice.forceUpdate,
+      barrierColor: const Color(0xFF040814).withValues(alpha: 0.78),
+      builder: (ctx) => PopScope(
+        canPop: !notice.forceUpdate,
+        child: Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(22, 26, 22, 22),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: p.isDark
+                    ? const [Color(0xFF132247), Color(0xFF0A1329)]
+                    : [p.surface, p.surfaceElevated],
+              ),
+              borderRadius: BorderRadius.circular(28),
+              border: Border.all(
+                color: p.gold.withValues(alpha: 0.65),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF000000).withValues(alpha: 0.45),
+                  blurRadius: 28,
+                  offset: const Offset(0, 12),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Glowing App Crest
+                Container(
+                  width: 82,
+                  height: 82,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: p.gold, width: 2),
+                    boxShadow: [
+                      BoxShadow(
+                        color: p.gold.withValues(alpha: 0.35),
+                        blurRadius: 22,
+                      ),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: Image.asset(
+                      'assets/images/app_launcher_icon.png',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        color: p.goldSoft,
+                        child: Icon(Icons.system_update_rounded, color: p.gold, size: 38),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (notice.latestVersionName.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: p.goldSoft,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: p.goldBorder),
+                    ),
+                    child: Text(
+                      'الإصدار الجديد ${notice.latestVersionName} ✨',
+                      style: AppTypography.ui(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: p.gold,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 10),
+                Text(
+                  'في تحديث جديد نزل لأرثوذكسيا!',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.sacred(
+                    fontSize: 25,
+                    fontWeight: FontWeight.bold,
+                    color: p.ink,
+                    height: 1.25,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: p.surfaceSubtle.withValues(alpha: 0.75),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: Text(
+                    notice.whatsNewAr,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.ui(
+                      fontSize: 13.8,
+                      fontWeight: FontWeight.w600,
+                      color: p.inkSecondary,
+                      height: 1.65,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      HapticFeedback.mediumImpact();
+                      AppReleaseHelper().openStoreListing(notice.storeUrl);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: p.gold,
+                      foregroundColor: const Color(0xFF0A1224),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    icon: const Icon(Icons.download_rounded, size: 22),
+                    label: Text(
+                      'حدّث التطبيق دلوقتي من Google Play',
+                      style: AppTypography.ui(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0A1224),
+                      ),
+                    ),
+                  ),
+                ),
+                if (!notice.forceUpdate) ...[
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      AppReleaseHelper().dismissUpdateNotice(notice.latestVersionCode);
+                      if (mounted) setState(() => _updateNotice = null);
+                    },
+                    child: Text(
+                      'مش دلوقتي (لاحقاً)',
+                      style: AppTypography.ui(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: p.inkMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   String _firstNameOrEmpty() {

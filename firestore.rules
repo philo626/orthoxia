@@ -93,16 +93,34 @@ service cloud.firestore {
       allow delete: if isOwner(priestUid);
 
       // 3b. Priest's Private Confessors Table & Return-Interval Schedule («جدول معترفين قدس أبونا»)
-      // STRICT PRIVACY: Priest manages own table; each member can ONLY read their own follow-up record.
+      // STRICT PRIVACY: Priest manages own table; each member can ONLY read their own follow-up record
+      // and auto-enroll their display name when linking to Abouna via his private code (`AB-XXXX`).
       match /confession_children/{childId} {
         allow get: if isOwner(priestUid)
           || (isSignedIn() && (childId == request.auth.uid
               || (resource != null && resource.data.attendeeUid == request.auth.uid)));
         allow list: if isOwner(priestUid)
           || (isSignedIn() && resource.data.attendeeUid == request.auth.uid);
-        allow create, update: if isOwner(priestUid)
-          && isRegisteredPriest(priestUid)
-          && validString(request.resource.data.fullName, 2, 80);
+        allow create: if (isOwner(priestUid)
+            && isRegisteredPriest(priestUid)
+            && validString(request.resource.data.fullName, 2, 80))
+          || (isSignedIn()
+            && childId == request.auth.uid
+            && isRegisteredPriest(priestUid)
+            && request.resource.data.keys().hasOnly([
+                 'attendeeUid', 'fullName', 'linkedAt', 'updatedAt'
+               ])
+            && request.resource.data.attendeeUid == request.auth.uid
+            && validString(request.resource.data.fullName, 2, 80));
+        allow update: if (isOwner(priestUid)
+            && isRegisteredPriest(priestUid)
+            && validString(request.resource.data.fullName, 2, 80))
+          || (isSignedIn()
+            && childId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['fullName', 'attendeeUid', 'linkedAt', 'updatedAt'])
+            && request.resource.data.attendeeUid == request.auth.uid
+            && validString(request.resource.data.fullName, 2, 80));
         allow delete: if isOwner(priestUid)
           && isRegisteredPriest(priestUid);
       }

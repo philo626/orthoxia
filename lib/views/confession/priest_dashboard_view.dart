@@ -1108,6 +1108,17 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
       (0, 'بدون مدة محددة'),
     ];
 
+    const quickExercises = <String>[
+      'صلاة باكر والنوم بانتظام',
+      'إصحاح من الإنجيل يومياً',
+      'صلاة يسوع ٥ دقايق يومياً',
+      'مزمور ٥٠ قبل النوم',
+      'ضبط الغضب واللسان في البيت',
+      'المواظبة على التناول الأسبوعي',
+    ];
+
+    final prevExercise = existingRecord?.followUpNote.trim() ?? '';
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1137,14 +1148,50 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                   const SizedBox(height: 14),
                   Text(
                     isManualNew
-                        ? 'إضافة معترف جديد لجدول قدسك ✓'
-                        : 'تم الاعتراف لـ «${nameCtrl.text}» ✓',
+                        ? 'إضافة معترف جديد لقائمة قدسك ✓'
+                        : 'تسجيل اعتراف «${nameCtrl.text}» ✓',
                     style: GoogleFonts.amiri(fontSize: 22, fontWeight: FontWeight.bold, color: p.ink),
                   ),
-                  const SizedBox(height: 4),
+                  if (existingRecord != null && !existingRecord.hasNeverConfessed) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'آخر اعتراف: ${PriestConfessorRecord.formatArabicDateShort(existingRecord.lastConfessionDateIso)} (${existingRecord.daysSinceLabelForPriest})',
+                      style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.w700, color: p.accent),
+                    ),
+                  ],
+                  if (prevExercise.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: p.goldSoft,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: p.goldBorder),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.history_edu_rounded, size: 17, color: p.gold),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              'آخر تدريب قدسك ادّيتهوله: «$prevExercise»',
+                              style: GoogleFonts.cairo(
+                                fontSize: 11.8,
+                                fontWeight: FontWeight.w700,
+                                color: p.ink,
+                                height: 1.45,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
                   Text(
-                    'اختار المدة اللي تحب قدسك يرجع فيها يعترف تاني — هتتضاف تلقائياً في جدول المعترفين وهيتبعتله تذكير على موبايله يومها:',
-                    style: GoogleFonts.cairo(fontSize: 12, color: p.inkSecondary, height: 1.5),
+                    'اختار ميعاد الرجوع الجاي والتدريب الروحي الجديد — هيظهروا في قائمة قدسك وعند المعترف:',
+                    style: GoogleFonts.cairo(fontSize: 11.8, color: p.inkSecondary, height: 1.5),
                   ),
                   if (isManualNew) ...[
                     const SizedBox(height: 12),
@@ -1186,12 +1233,40 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                     }).toList(),
                   ),
                   const SizedBox(height: 12),
+                  Text(
+                    'التدريب الروحي للمرة دي (اختيار سريع أو اكتب بإيدك):',
+                    style: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.bold, color: p.ink),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: quickExercises.map((ex) {
+                      final picked = noteCtrl.text.trim() == ex;
+                      return ActionChip(
+                        backgroundColor: picked ? p.goldSoft : p.surfaceSubtle,
+                        side: BorderSide(color: picked ? p.gold : p.border),
+                        label: Text(
+                          ex,
+                          style: GoogleFonts.cairo(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: picked ? p.gold : p.inkSecondary,
+                          ),
+                        ),
+                        onPressed: () => setSheet(() {
+                          noteCtrl.text = ex;
+                        }),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: noteCtrl,
                     style: GoogleFonts.cairo(color: p.ink, fontSize: 13.5),
                     decoration: const InputDecoration(
-                      hintText: 'كلمة تشجيع أو تدريب روحي للمعترف (اختياري)',
-                      prefixIcon: Icon(Icons.favorite_outline_rounded, size: 19),
+                      hintText: 'اكتب التدريب الروحي للمعترف (عشان تفتكر ماشي معاه منين)',
+                      prefixIcon: Icon(Icons.auto_stories_rounded, size: 19),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -1270,17 +1345,257 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
     );
   }
 
+  void _openConfessorJourneySheet(AppPalette p, PriestConfessorRecord rec) {
+    final since = rec.daysSinceLastConfession;
+    final history = rec.exerciseHistory.isNotEmpty
+        ? rec.exerciseHistory
+        : (rec.followUpNote.trim().isNotEmpty
+            ? [
+                {
+                  'dateIso': rec.lastConfessionDateIso,
+                  'exercise': rec.followUpNote.trim(),
+                },
+              ]
+            : const <Map<String, String>>[]);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: p.border)),
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: p.border,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 22,
+                    backgroundColor: p.goldSoft,
+                    child: Text(
+                      rec.fullName.isNotEmpty ? rec.fullName[0] : '؟',
+                      style: GoogleFonts.amiri(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: p.gold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          rec.fullName,
+                          style: GoogleFonts.amiri(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: p.ink,
+                          ),
+                        ),
+                        Text(
+                          since == null
+                              ? 'رابط بحساب قدسك — لسه مسجّلش أول اعتراف'
+                              : '${rec.daysSinceLabelForPriest} • آخر اعتراف: ${PriestConfessorRecord.formatArabicDateShort(rec.lastConfessionDateIso)}',
+                          style: GoogleFonts.cairo(
+                            fontSize: 11.8,
+                            fontWeight: FontWeight.w700,
+                            color: (since != null && since >= 45)
+                                ? p.danger
+                                : (since != null && since >= 30 ? p.gold : p.sage),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'حذف من القائمة',
+                    icon: Icon(Icons.delete_outline_rounded, size: 19, color: p.inkMuted),
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _service.deleteConfessorRecord(rec.id);
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: p.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.history_edu_rounded, size: 17, color: p.gold),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'رحلة التدريبات الروحية (ماشي معاه من أنهي حتة)',
+                            style: GoogleFonts.cairo(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.bold,
+                              color: p.ink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    if (history.isEmpty)
+                      Text(
+                        'مفيش تدريبات متسجلة لسه — اضغط «تسجيل اعتراف اليوم» تحت واكتب التدريب الروحي.',
+                        style: GoogleFonts.cairo(fontSize: 11.8, color: p.inkMuted),
+                      )
+                    else
+                      ...List.generate(history.length, (i) {
+                        final h = history[i];
+                        final isLatest = i == 0;
+                        final dIso = h['dateIso'] ?? '';
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 7),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                margin: const EdgeInsets.only(top: 5),
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: isLatest ? p.gold : p.inkMuted,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      isLatest
+                                          ? 'آخر تدريب: «${h['exercise']}»'
+                                          : '«${h['exercise']}»',
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 12.3,
+                                        fontWeight:
+                                            isLatest ? FontWeight.w800 : FontWeight.w600,
+                                        color: isLatest ? p.ink : p.inkSecondary,
+                                      ),
+                                    ),
+                                    if (dIso.isNotEmpty)
+                                      Text(
+                                        PriestConfessorRecord.formatArabicDateShort(dIso),
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 10.5,
+                                          color: p.inkMuted,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _openMarkConfessedSheet(existingRecord: rec);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: p.sage,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                icon: const Icon(Icons.check_circle_rounded, size: 19),
+                label: Text(
+                  'تسجيل اعتراف اليوم + تدريب جديد ✓',
+                  style: GoogleFonts.cairo(fontWeight: FontWeight.bold, fontSize: 13),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        SharePlus.instance.share(
+                          ShareParams(
+                            text:
+                                'سلام ونعمة يا ${rec.fullName}، وحشتنا جداً في الكنيسة وحبيت أطمن عليك! لما تفضى مستنيك في الاعتراف وربنا معاك 🙏',
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.chat_bubble_outline_rounded, size: 16),
+                      label: Text('رسالة سلام', style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        _addOverdueToVisitation(rec);
+                      },
+                      icon: const Icon(Icons.home_work_outlined, size: 16),
+                      label: Text('لدفتر الافتقاد', style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildConfessorsTableCard(AppPalette p) {
     return StreamBuilder<List<PriestConfessorRecord>>(
       stream: _service.watchMyConfessorsTable(),
       builder: (context, snap) {
         final all = snap.data ?? [];
-        final dueCount = all.where((r) => r.isDueNow).length;
+        final overdueCount = all.where((r) => r.isOverdue30Days).length;
+        final neverCount = all.where((r) => r.hasNeverConfessed).length;
+        final regularCount = all.where((r) => !r.hasNeverConfessed && !r.isOverdue30Days).length;
         final q = _confessorsQuery.trim();
         final filtered = all.where((r) {
-          if (_confessorsFilter == 'due' && !r.isDueNow) return false;
-          if (_confessorsFilter == 'done' && !r.confessedInLastSession) return false;
-          if (q.isNotEmpty && !r.fullName.contains(q)) return false;
+          if (_confessorsFilter == 'due' && !r.isOverdue30Days) return false;
+          if (_confessorsFilter == 'never' && !r.hasNeverConfessed) return false;
+          if (_confessorsFilter == 'done' && (r.hasNeverConfessed || r.isOverdue30Days)) return false;
+          if (q.isNotEmpty &&
+              !r.fullName.contains(q) &&
+              !r.followUpNote.contains(q)) {
+            return false;
+          }
           return true;
         }).toList();
 
@@ -1296,18 +1611,18 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
             children: [
               Row(
                 children: [
-                  Icon(Icons.fact_check_rounded, color: p.gold, size: 22),
+                  Icon(Icons.people_alt_rounded, color: p.gold, size: 22),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'جدول معترفين قدس أبونا (${all.length})',
+                          'أولادي المعترفين (${all.length})',
                           style: GoogleFonts.amiri(fontSize: 21, fontWeight: FontWeight.bold, color: p.ink),
                         ),
                         Text(
-                          'اللي اعترف بيظهر جمبه علامة صح ✓ مع ميعاد رجوعه الجاي',
+                          'كل اللي رابطين بحساب قدسك + بقالهم قد إيه معترفوش + آخر تدريب',
                           style: GoogleFonts.cairo(fontSize: 11, color: p.inkMuted),
                         ),
                       ],
@@ -1328,23 +1643,28 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                 ],
               ),
               const SizedBox(height: 10),
-              // Filter Chips + Search
-              Row(
-                children: [
-                  _tableFilterChip(p, 'الكل (${all.length})', 'all'),
-                  const SizedBox(width: 6),
-                  _tableFilterChip(p, 'حان ميعادهم ($dueCount)', 'due'),
-                  const SizedBox(width: 6),
-                  _tableFilterChip(p, 'اعترفوا ✓', 'done'),
-                ],
+              // Smart Scrollable Filter Chips
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _tableFilterChip(p, 'الكل (${all.length})', 'all'),
+                    const SizedBox(width: 6),
+                    _tableFilterChip(p, 'متأخرين +٣٠ يوم ($overdueCount)', 'due'),
+                    const SizedBox(width: 6),
+                    _tableFilterChip(p, 'لسه معترفوش ($neverCount)', 'never'),
+                    const SizedBox(width: 6),
+                    _tableFilterChip(p, 'منتظمين ($regularCount)', 'done'),
+                  ],
+                ),
               ),
-              if (all.length >= 4) ...[
+              if (all.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 TextField(
                   onChanged: (v) => setState(() => _confessorsQuery = v),
                   style: GoogleFonts.cairo(color: p.ink, fontSize: 13),
                   decoration: const InputDecoration(
-                    hintText: 'ابحث باسم المعترف...',
+                    hintText: 'ابحث باسم المعترف أو آخر تدريب...',
                     isDense: true,
                     prefixIcon: Icon(Icons.search_rounded, size: 18),
                   ),
@@ -1360,216 +1680,145 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
                   ),
                   child: Text(
                     all.isEmpty
-                        ? 'أول ما قدسك تضغط علامة الصح ✓ جنب أي معترف في قائمة الحضور (أو تضغط «إضافة» فوق)، هينزل هنا في الجدول مع تاريخ آخر اعتراف وميعاد رجوعه.'
+                        ? 'أول ما أي مخدوم يربط حسابه بكود قدسك الخاص (أو قدسك تضغط «إضافة» فوق)، هيظهر هنا فوراً مع عدّاد «بقاله قد إيه معترفش» وآخر تدريب روحي.'
                         : 'مفيش معترفين مطابقين للفلتر ده دلوقتي.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.cairo(fontSize: 12, color: p.inkMuted, height: 1.5),
                   ),
                 )
               else
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: p.border),
-                  ),
-                  child: Column(
-                    children: [
-                      // Table Header Row
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: p.goldSoft,
-                          borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              flex: 4,
-                              child: Text(
-                                'الاسم',
-                                style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.bold, color: p.ink),
-                              ),
-                            ),
-                            Expanded(
-                              flex: 3,
-                              child: Text(
-                                'آخر اعتراف / الجاي',
-                                style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.bold, color: p.ink),
-                              ),
-                            ),
-                            Text(
-                              'الحالة',
-                              style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.bold, color: p.ink),
-                            ),
-                          ],
-                        ),
-                      ),
-                      ...List.generate(filtered.length, (i) {
-                        final rec = filtered[i];
-                        final due = rec.isDueNow;
-                        return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 430),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final rec = filtered[i];
+                      final since = rec.daysSinceLastConfession;
+                      final Color badgeColor;
+                      if (since == null) {
+                        badgeColor = p.inkMuted;
+                      } else if (since >= 45 || rec.isDueNow) {
+                        badgeColor = p.danger;
+                      } else if (since >= 30) {
+                        badgeColor = p.gold;
+                      } else {
+                        badgeColor = p.sage;
+                      }
+
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => _openConfessorJourneySheet(p, rec),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: i.isOdd ? p.surfaceSubtle.withValues(alpha: 0.55) : p.surface,
-                            border: Border(top: BorderSide(color: p.border.withValues(alpha: 0.7))),
+                            color: p.surfaceSubtle.withValues(alpha: 0.7),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: (since != null && since >= 45)
+                                  ? p.danger.withValues(alpha: 0.45)
+                                  : p.border,
+                            ),
                           ),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                flex: 4,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
                                       rec.fullName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                       style: GoogleFonts.cairo(
-                                        fontSize: 12.8,
-                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13.8,
+                                        fontWeight: FontWeight.w800,
                                         color: p.ink,
                                       ),
                                     ),
-                                    if (rec.followUpNote.isNotEmpty)
-                                      Text(
-                                        rec.followUpNote,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.cairo(fontSize: 10.5, color: p.inkMuted),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: badgeColor.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: badgeColor.withValues(alpha: 0.45),
                                       ),
-                                  ],
-                                ),
-                              ),
-                              Expanded(
-                                flex: 3,
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (rec.lastConfessionDateIso.isNotEmpty)
-                                      Text(
-                                        'آخر: ${PriestConfessorRecord.formatArabicDateShort(rec.lastConfessionDateIso)}',
-                                        style: GoogleFonts.cairo(fontSize: 11, color: p.inkSecondary),
-                                      ),
-                                    if (rec.nextConfessionDateIso.isNotEmpty)
-                                      Text(
-                                        'الجاي: ${PriestConfessorRecord.formatArabicDateShort(rec.nextConfessionDateIso)}',
-                                        style: GoogleFonts.cairo(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: due ? p.danger : p.accent,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  InkWell(
-                                    borderRadius: BorderRadius.circular(10),
-                                    onTap: () => _openMarkConfessedSheet(existingRecord: rec),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: (due ? p.gold : p.sage).withValues(alpha: 0.16),
-                                        borderRadius: BorderRadius.circular(9),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            due ? Icons.schedule_rounded : Icons.check_circle_rounded,
-                                            size: 14,
-                                            color: due ? p.gold : p.sage,
-                                          ),
-                                          const SizedBox(width: 3),
-                                          Text(
-                                            due ? 'حان' : 'اعترف ✓',
-                                            style: GoogleFonts.cairo(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.bold,
-                                              color: due ? p.gold : p.sage,
-                                            ),
-                                          ),
-                                        ],
+                                    ),
+                                    child: Text(
+                                      rec.daysSinceLabelForPriest,
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: badgeColor,
                                       ),
                                     ),
                                   ),
-                                  if (due)
-                                    IconButton(
-                                      tooltip: 'إضافة لدفتر الافتقاد / سلام',
-                                      constraints: const BoxConstraints(),
-                                      padding: const EdgeInsets.only(right: 4),
-                                      icon: Icon(Icons.volunteer_activism_rounded, size: 17, color: p.accent),
-                                      onPressed: () {
-                                        showModalBottomSheet(
-                                          context: context,
-                                          backgroundColor: Colors.transparent,
-                                          builder: (ctx) => Container(
-                                            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-                                            decoration: BoxDecoration(
-                                              color: p.surface,
-                                              borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-                                            ),
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                                              children: [
-                                                Text(
-                                                  'افتقاد ومتابعة «${rec.fullName}»',
-                                                  style: GoogleFonts.amiri(
-                                                    fontSize: 21,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: p.ink,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 10),
-                                                ElevatedButton.icon(
-                                                  onPressed: () {
-                                                    Navigator.pop(ctx);
-                                                    SharePlus.instance.share(
-                                                      ShareParams(
-                                                        text:
-                                                            'سلام ونعمة يا ${rec.fullName}، وحشتنا جداً في الكنيسة وحبيت أطمن عليك! لما تفضى مستنيك في الاعتراف وربنا معاك 🙏',
-                                                      ),
-                                                    );
-                                                  },
-                                                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                                                  label: Text(
-                                                    'ابعتله رسالة سلام واطمئنان على واتساب',
-                                                    style: GoogleFonts.cairo(fontWeight: FontWeight.bold),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 8),
-                                                OutlinedButton.icon(
-                                                  onPressed: () {
-                                                    Navigator.pop(ctx);
-                                                    _addOverdueToVisitation(rec);
-                                                  },
-                                                  icon: const Icon(Icons.home_work_outlined, size: 18),
-                                                  label: Text(
-                                                    'انقله لدفتر الافتقاد (أنا أفتقد)',
-                                                    style: GoogleFonts.cairo(fontWeight: FontWeight.bold),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        );
-                                      },
+                                ],
+                              ),
+                              const SizedBox(height: 5),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.auto_stories_rounded,
+                                    size: 14,
+                                    color: rec.followUpNote.isNotEmpty ? p.gold : p.inkMuted,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Text(
+                                      rec.followUpNote.isNotEmpty
+                                          ? 'آخر تدريب: ${rec.followUpNote}'
+                                          : 'لم يُحدد تدريب بعد — اضغط للتسجيل',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 11.5,
+                                        fontWeight: rec.followUpNote.isNotEmpty
+                                            ? FontWeight.w600
+                                            : FontWeight.normal,
+                                        color: rec.followUpNote.isNotEmpty
+                                            ? p.inkSecondary
+                                            : p.inkMuted,
+                                      ),
                                     ),
-                                  IconButton(
-                                    tooltip: 'حذف من الجدول',
-                                    constraints: const BoxConstraints(),
-                                    padding: const EdgeInsets.only(right: 4),
-                                    icon: Icon(Icons.delete_outline_rounded, size: 17, color: p.inkMuted),
-                                    onPressed: () => _service.deleteConfessorRecord(rec.id),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(9),
+                                    onTap: () => _openMarkConfessedSheet(existingRecord: rec),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: p.sage.withValues(alpha: 0.16),
+                                        borderRadius: BorderRadius.circular(9),
+                                      ),
+                                      child: Text(
+                                        'اعترف ✓',
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 10.8,
+                                          fontWeight: FontWeight.bold,
+                                          color: p.sage,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
                             ],
                           ),
-                        );
-                      }),
-                    ],
+                        ),
+                      );
+                    },
                   ),
                 ),
             ],
@@ -1581,13 +1830,12 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
 
   Widget _tableFilterChip(AppPalette p, String label, String key) {
     final sel = _confessorsFilter == key;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _confessorsFilter = key),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(
-            color: sel ? p.gold : p.surfaceSubtle,
+    return GestureDetector(
+      onTap: () => setState(() => _confessorsFilter = key),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        decoration: BoxDecoration(
+          color: sel ? p.gold : p.surfaceSubtle,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: sel ? p.gold : p.border),
           ),
@@ -1601,8 +1849,7 @@ class _PriestDashboardViewState extends State<PriestDashboardView> {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 
   void _openPostponeSessionSheet(ConfessionSession s) {

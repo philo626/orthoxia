@@ -326,6 +326,140 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
     );
   }
 
+  String _coverArtworkForBook(String title, String category) {
+    final hay = '$title $category';
+    if (hay.contains('تاريخ') || hay.contains('بطاركة') || hay.contains('سنكسار')) {
+      return 'assets/images/home_church_history.jpg';
+    }
+    if (hay.contains('بستان') || hay.contains('رهبان') || hay.contains('آباء') || hay.contains('آبائيات')) {
+      return 'assets/images/home_bustan_rohban.jpg';
+    }
+    if (hay.contains('طقس') || hay.contains('قداس') || hay.contains('بصخة') || hay.contains('ألحان') || hay.contains('أسرار')) {
+      return 'assets/images/home_liturgies_sanctuary.jpg';
+    }
+    if (hay.contains('إنجيل') || hay.contains('كتاب مقدس') || hay.contains('تفسير') || hay.contains('أسفار')) {
+      return 'assets/images/bible_cover.jpg';
+    }
+    if (hay.contains('صلاة') || hay.contains('توبة') || hay.contains('روحي')) {
+      return 'assets/images/home_spiritual_notebook.jpg';
+    }
+    return 'assets/images/home_treasures_manuscript.jpg';
+  }
+
+  /// Renders a realistic Coptic book cover: real scanned cover photo when available,
+  /// backed by a rich illuminated Neo-Coptic hardcover with 3D book-spine lighting.
+  Widget _buildIlluminatedBookCover({
+    required String title,
+    required String category,
+    required Color clothColor,
+    String coverUrl = '',
+    bool showTitleOverlay = true,
+    double titleFontSize = 14.5,
+  }) {
+    final artAsset = _coverArtworkForBook(title, category);
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: clothColor,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: const Color(0xFFD8B872).withValues(alpha: 0.55),
+          width: 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.28),
+            blurRadius: 8,
+            offset: const Offset(2, 4),
+          ),
+        ],
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // 1. Illuminated Neo-Coptic artwork texture underneath
+          Image.asset(
+            artAsset,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+          ),
+          // 2. Rich clothbound tint gradient
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  clothColor.withValues(alpha: 0.72),
+                  clothColor.withValues(alpha: 0.88),
+                ],
+              ),
+            ),
+          ),
+          // 3. Subtle 3D book-spine groove on the right edge (RTL book spine!)
+          Positioned(
+            top: 0,
+            bottom: 0,
+            right: 0,
+            width: 8,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.black.withValues(alpha: 0.35),
+                    Colors.white.withValues(alpha: 0.14),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // 4. Inner gold-foil manuscript frame + title
+          if (showTitleOverlay)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(7, 8, 11, 8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: const Color(0xFFEBD6A4).withValues(alpha: 0.45),
+                    width: 0.9,
+                  ),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const CopticCross(size: 15, color: Color(0xFFEBD6A4)),
+                    const SizedBox(height: 6),
+                    Text(
+                      title,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.amiri(
+                        fontSize: titleFontSize,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFFFFFAF0),
+                        height: 1.25,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          // 5. Real scanned book cover photo on top when available
+          if (coverUrl.isNotEmpty)
+            Image.network(
+              coverUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildVisualPageBookCard(AppPalette p, OnlineBookEntry book, Color clothColor) {
     final badgeText = book.pagesCount > 0
         ? '${book.pagesCount} صفحة'
@@ -357,51 +491,20 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Real Scanned Book Cover Thumbnail with Clothbound Fallback
+            // Real Scanned Book Cover Thumbnail with Illuminated Hardcover Fallback
             Expanded(
               flex: 12,
-              child: Container(
-                margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: clothColor,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0xFFD8B872).withValues(alpha: 0.45),
-                  ),
-                ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    // Fallback cloth cover underneath
-                    Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const CopticCross(size: 18, color: Color(0xFFEBD6A4)),
-                          const SizedBox(height: 8),
-                          Text(
-                            book.title,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.amiri(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFFFFFAF0),
-                              height: 1.3,
-                            ),
-                          ),
-                        ],
-                      ),
+                    _buildIlluminatedBookCover(
+                      title: book.title,
+                      category: book.category,
+                      clothColor: clothColor,
+                      coverUrl: book.coverUrl,
                     ),
-                    if (book.coverUrl.isNotEmpty)
-                      Image.network(
-                        book.coverUrl,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                      ),
                     // Top-left visual pages badge
                     Positioned(
                       top: 6,
@@ -488,60 +591,38 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Printed Clothbound Cover Top
+            // Illuminated Hardcover Book Cover Top
             Expanded(
               flex: 11,
-              child: Container(
-                margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: clothColor,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: const Color(0xFFD8B872).withValues(alpha: 0.45),
-                    width: 1,
-                  ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const CopticCross(size: 16, color: Color(0xFFEBD6A4)),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.25),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            '${book.chaptersCount} فصول',
-                            style: GoogleFonts.cairo(
-                              fontSize: 9.5,
-                              color: const Color(0xFFEBD6A4),
-                              fontWeight: FontWeight.w600,
-                            ),
+                    _buildIlluminatedBookCover(
+                      title: book.title,
+                      category: book.categoryName,
+                      clothColor: clothColor,
+                      titleFontSize: 15.5,
+                    ),
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          '${book.chaptersCount} فصول',
+                          style: GoogleFonts.cairo(
+                            fontSize: 9.5,
+                            color: const Color(0xFFEBD6A4),
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ],
-                    ),
-                    Text(
-                      book.title,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.amiri(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFFFFFAF0),
-                        height: 1.3,
                       ),
-                    ),
-                    Container(
-                      width: 28,
-                      height: 1.5,
-                      color: const Color(0xFFD8B872).withValues(alpha: 0.7),
                     ),
                   ],
                 ),
@@ -883,23 +964,16 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Miniature Clothbound Book Spine Emblem
-            Container(
-              width: 44,
-              height: 58,
-              decoration: BoxDecoration(
-                color: spineColor,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: const Color(0xFFD8B872).withValues(alpha: 0.45),
-                ),
-              ),
-              child: Center(
-                child: Icon(
-                  isVisual ? Icons.auto_stories_rounded : Icons.picture_as_pdf_outlined,
-                  color: const Color(0xFFF6E7C1),
-                  size: 20,
-                ),
+            // Real Scanned Cover or Illuminated Hardcover Portrait Thumbnail
+            SizedBox(
+              width: 58,
+              height: 82,
+              child: _buildIlluminatedBookCover(
+                title: book.title,
+                category: book.category,
+                clothColor: spineColor,
+                coverUrl: book.coverUrl,
+                titleFontSize: 10,
               ),
             ),
             const SizedBox(width: 12),

@@ -794,13 +794,54 @@ class _MyFatherScheduleViewState extends State<MyFatherScheduleView> {
 
               const SizedBox(height: 10),
 
-              // 1b. Abouna's Personal Return-to-Confession Schedule Card (if Abouna ticked ✓ & set interval!)
+              // 1b. Abouna's Personal Confession Counter & Spiritual Exercise Card
               StreamBuilder<PriestConfessorRecord?>(
                 stream: _service.watchMyFollowUpFromFather(fatherUid),
                 builder: (context, followSnap) {
                   final rec = followSnap.data;
-                  if (rec == null || rec.lastConfessionDateIso.isEmpty) {
+                  if (rec == null) {
                     return const SizedBox.shrink();
+                  }
+
+                  if (rec.hasNeverConfessed) {
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: p.surfaceElevated,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: p.goldBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.how_to_reg_rounded, color: p.gold, size: 22),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'أنت مسجّل ضمن قائمة معترفين $fatherName ✓',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: p.ink,
+                                  ),
+                                ),
+                                Text(
+                                  'لسه مسجّلتش أول اعتراف — احجز أقرب ميعاد من تحت وهيتحسبلك عدد الأيام والتدريب الروحي تلقائياً.',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 11.5,
+                                    color: p.inkSecondary,
+                                    height: 1.45,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
                   }
 
                   // Silently sync local last confession date, active offline spiritual exercise & OS reminder
@@ -822,8 +863,9 @@ class _MyFatherScheduleViewState extends State<MyFatherScheduleView> {
                     }
                   }
 
+                  final daysSince = rec.daysSinceLastConfession ?? 0;
                   final daysLeft = rec.daysUntilNext;
-                  final isDue = rec.isDueNow;
+                  final isDue = rec.isDueNow || daysSince >= 30;
                   final showCleanSlate =
                       rec.lastConfessionDateIso != _storage.getLastCleanedConfessionIso() &&
                           _storage.hasAnyConscienceNotes();
@@ -854,13 +896,27 @@ class _MyFatherScheduleViewState extends State<MyFatherScheduleView> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                isDue
-                                    ? 'حان ميعاد اعترافك الجديد مع $fatherName 🙏'
-                                    : 'تم اعترافك مع $fatherName ✓',
+                                rec.daysSinceLabelForMember,
                                 style: GoogleFonts.cairo(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
                                   color: p.ink,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: p.surface,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: isDue ? p.gold : p.sage),
+                              ),
+                              child: Text(
+                                daysSince == 0 ? 'اليوم' : '$daysSince يوم',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: isDue ? p.gold : p.sage,
                                 ),
                               ),
                             ),
@@ -869,10 +925,10 @@ class _MyFatherScheduleViewState extends State<MyFatherScheduleView> {
                         const SizedBox(height: 5),
                         Text(
                           rec.nextConfessionDateIso.isNotEmpty
-                              ? (isDue
-                                  ? 'عدّت المدة اللي قدس أبونا حددها (${PriestConfessorRecord.formatIntervalLabel(rec.nextIntervalDays)}) — احجز يومك الجديد من المواعيد تحت.'
-                                  : 'قدس أبونا حدّدلك تيجي تاني بعد ${PriestConfessorRecord.formatIntervalLabel(rec.nextIntervalDays)} (يوم ${PriestConfessorRecord.formatArabicDateShort(rec.nextConfessionDateIso)} — متبقي $daysLeft يوم) وهنفكّرك يومها تلقائياً.')
-                              : 'آخر اعتراف مسجّل عند قدس أبونا يوم ${PriestConfessorRecord.formatArabicDateShort(rec.lastConfessionDateIso)}.',
+                              ? (rec.isDueNow
+                                  ? 'آخر اعتراف: ${PriestConfessorRecord.formatArabicDateShort(rec.lastConfessionDateIso)} • حان ميعاد اعترافك الجديد مع $fatherName — احجز يومك من تحت.'
+                                  : 'آخر اعتراف: ${PriestConfessorRecord.formatArabicDateShort(rec.lastConfessionDateIso)} • الميعاد القادم يوم ${PriestConfessorRecord.formatArabicDateShort(rec.nextConfessionDateIso)} (متبقي $daysLeft يوم).')
+                              : 'آخر اعتراف مسجّل مع $fatherName يوم ${PriestConfessorRecord.formatArabicDateShort(rec.lastConfessionDateIso)}.',
                           style: GoogleFonts.cairo(
                             fontSize: 12,
                             color: p.inkSecondary,
@@ -880,21 +936,32 @@ class _MyFatherScheduleViewState extends State<MyFatherScheduleView> {
                           ),
                         ),
                         if (rec.followUpNote.isNotEmpty) ...[
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                             decoration: BoxDecoration(
                               color: p.surface,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: p.border),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: p.goldBorder),
                             ),
-                            child: Text(
-                              'كلمة وتدريب من قدس أبونا: «${rec.followUpNote}»',
-                              style: GoogleFonts.cairo(
-                                fontSize: 11.8,
-                                fontWeight: FontWeight.w600,
-                                color: p.accent,
-                              ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(Icons.auto_stories_rounded, size: 16, color: p.gold),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(
+                                    'تدريبك الروحي من قدس أبونا: «${rec.followUpNote}»',
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: p.ink,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],

@@ -330,7 +330,7 @@ class ConfessionAttendee {
   }
 }
 
-/// Entry inside Abouna's Confessors Directory Table («جدول معترفين قدس أبونا»)
+/// Entry inside Abouna's Confessors Directory Table («أولادي المعترفين»)
 /// Stored under `priests/{priestUid}/confession_children/{id}` (readable by Abouna + that child only).
 class PriestConfessorRecord {
   final String id;
@@ -340,8 +340,10 @@ class PriestConfessorRecord {
   final int nextIntervalDays;
   final String nextConfessionDateIso;
   final String followUpNote;
+  final List<Map<String, String>> exerciseHistory;
   final int confessedCount;
   final bool confessedInLastSession;
+  final DateTime? linkedAt;
   final DateTime? updatedAt;
 
   const PriestConfessorRecord({
@@ -352,10 +354,48 @@ class PriestConfessorRecord {
     this.nextIntervalDays = 0,
     this.nextConfessionDateIso = '',
     this.followUpNote = '',
-    this.confessedCount = 1,
-    this.confessedInLastSession = true,
+    this.exerciseHistory = const [],
+    this.confessedCount = 0,
+    this.confessedInLastSession = false,
+    this.linkedAt,
     this.updatedAt,
   });
+
+  bool get hasNeverConfessed => lastConfessionDateIso.trim().isEmpty;
+
+  /// Exact calendar days elapsed since the last recorded confession (`null` if never confessed yet).
+  int? get daysSinceLastConfession {
+    if (lastConfessionDateIso.trim().isEmpty) return null;
+    final last = DateTime.tryParse(lastConfessionDateIso.trim());
+    if (last == null) return null;
+    final now = DateTime.now();
+    final diff = DateTime(now.year, now.month, now.day)
+        .difference(DateTime(last.year, last.month, last.day))
+        .inDays;
+    return diff < 0 ? 0 : diff;
+  }
+
+  /// Clear Arabic label for Abouna showing how long since this confessee last confessed.
+  String get daysSinceLabelForPriest {
+    final d = daysSinceLastConfession;
+    if (d == null) return 'لسه مسجّلش أول اعتراف';
+    if (d == 0) return 'اعترف اليوم ✓';
+    if (d == 1) return 'منذ يوم واحد';
+    if (d == 2) return 'منذ يومين';
+    if (d <= 10) return 'منذ $d أيام';
+    return 'بقاله $d يوم';
+  }
+
+  /// Warm personal Arabic label for the confessee showing how long since their last confession.
+  String get daysSinceLabelForMember {
+    final d = daysSinceLastConfession;
+    if (d == null) return 'لسه مسجّلتش أول اعتراف مع قدس أبونا';
+    if (d == 0) return 'اعترفت النهاردة ✓ — ربنا يثبّتك في نعمته';
+    if (d == 1) return 'بقالك يوم واحد من آخر اعتراف';
+    if (d == 2) return 'بقالك يومين من آخر اعتراف';
+    if (d <= 10) return 'بقالك $d أيام من آخر اعتراف';
+    return 'بقالك $d يوم معترفتش';
+  }
 
   /// Days remaining until the next return date Abouna specified (<= 0 means due now!)
   int? get daysUntilNext {
@@ -371,6 +411,12 @@ class PriestConfessorRecord {
   bool get isDueNow {
     final d = daysUntilNext;
     return d != null && d <= 0;
+  }
+
+  bool get isOverdue30Days {
+    if (isDueNow) return true;
+    final since = daysSinceLastConfession;
+    return since != null && since >= 30;
   }
 
   static String formatIntervalLabel(int days) {
@@ -396,6 +442,20 @@ class PriestConfessorRecord {
 
   factory PriestConfessorRecord.fromMap(String id, Map<String, dynamic> d) {
     final ts = d['updatedAt'];
+    final linkTs = d['linkedAt'];
+    final rawHist = (d['exerciseHistory'] as List?) ?? const [];
+    final parsedHistory = <Map<String, String>>[];
+    for (final item in rawHist) {
+      if (item is Map) {
+        final ex = '${item['exercise'] ?? ''}'.trim();
+        if (ex.isNotEmpty) {
+          parsedHistory.add({
+            'dateIso': '${item['dateIso'] ?? ''}'.trim(),
+            'exercise': ex,
+          });
+        }
+      }
+    }
     return PriestConfessorRecord(
       id: id,
       attendeeUid: '${d['attendeeUid'] ?? ''}',
@@ -404,8 +464,10 @@ class PriestConfessorRecord {
       nextIntervalDays: (d['nextIntervalDays'] as num?)?.toInt() ?? 0,
       nextConfessionDateIso: '${d['nextConfessionDateIso'] ?? ''}',
       followUpNote: '${d['followUpNote'] ?? ''}',
-      confessedCount: (d['confessedCount'] as num?)?.toInt() ?? 1,
-      confessedInLastSession: d['confessedInLastSession'] != false,
+      exerciseHistory: parsedHistory,
+      confessedCount: (d['confessedCount'] as num?)?.toInt() ?? 0,
+      confessedInLastSession: d['confessedInLastSession'] == true,
+      linkedAt: linkTs is Timestamp ? linkTs.toDate() : null,
       updatedAt: ts is Timestamp ? ts.toDate() : null,
     );
   }

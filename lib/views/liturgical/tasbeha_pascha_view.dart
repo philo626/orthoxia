@@ -49,6 +49,8 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
   List<Map<String, dynamic>> _fixedFeasts = [];
 
   String _tasbehaMode = 'annual'; // 'annual' | 'weekdays' | 'kiahk' | 'doxologies'
+  /// 0 = الأحد, 1 = الإثنين, 2 = الثلاثاء, 3 = الأربعاء, 4 = الخميس, 5 = الجمعة, 6 = السبت, -1 = كل الأيام
+  int _selectedTasbehaDay = DateTime.now().weekday % 7;
   int _selectedTasbehaIdx = 0;
   int _selectedWeekdayIdx = 0;
   int _selectedKiahkIdx = 0;
@@ -58,9 +60,62 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
   bool _showArabized = true;
 
   int _selectedPaschaDayIdx = 0;
-  int _selectedPaschaHourIdx = -1; // -1 = show overview + selected hour, >= 0 = specific hour
+  String _paschaPeriodFilter = 'all'; // 'all' | 'day' | 'night'
+  int _selectedPaschaHourIdx = -1; // -1 = show all filtered hours, >= 0 = specific hour
   int _thokCount = 0; // Interactive 12x Thok Te Ti Gom counter
   String _feastFilter = 'movable'; // 'movable' | 'major' | 'minor' | 'saints'
+
+  static const List<({int id, String label, String keyword, String tune})> _tasbehaDayDefs = [
+    (id: 0, label: 'الأحد', keyword: 'الأحد', tune: 'آدام'),
+    (id: 1, label: 'الإثنين', keyword: 'الإثنين', tune: 'آدام'),
+    (id: 2, label: 'الثلاثاء', keyword: 'الثلاثاء', tune: 'آدام'),
+    (id: 3, label: 'الأربعاء', keyword: 'الأربعاء', tune: 'واطس'),
+    (id: 4, label: 'الخميس', keyword: 'الخميس', tune: 'واطس'),
+    (id: 5, label: 'الجمعة', keyword: 'الجمعة', tune: 'واطس'),
+    (id: 6, label: 'السبت', keyword: 'السبت', tune: 'واطس'),
+  ];
+
+  static const List<String> _paschaShortDayLabels = [
+    'سبت لعازر',
+    'أحد الشعانين',
+    'الإثنين',
+    'الثلاثاء',
+    'الأربعاء',
+    'خميس العهد',
+    'الجمعة العظيمة',
+    'سبت الفرح',
+    'أحد القيامة',
+  ];
+
+  List<Map<String, dynamic>> _sectionsForTasbehaDay(int dayId) {
+    if (dayId < 0 || dayId > 6) return _tasbehaSections;
+    if (dayId == 0) return _tasbehaSections; // Sunday has complete built-in Sunday Theotokia
+    final kw = _tasbehaDayDefs[dayId].keyword;
+    final daySpecific = _weekdaySections.where((s) {
+      final t = '${s['title'] ?? ''}';
+      return t.contains(kw);
+    }).toList();
+    if (_tasbehaMode == 'weekdays') {
+      return daySpecific.isNotEmpty ? daySpecific : _weekdaySections;
+    }
+    // In annual mode, keep the canonical 4 Hooses + Commemoration + Doxologies,
+    // replace generic Section 11 with the selected weekday's Psali + Theotokia + Lobsh, then Conclusion!
+    if (_tasbehaSections.isEmpty) return daySpecific;
+    final composed = <Map<String, dynamic>>[];
+    for (final sec in _tasbehaSections) {
+      final t = '${sec['title'] ?? ''}';
+      if (t.contains('الإبصالية والثيؤطوكية')) {
+        if (daySpecific.isNotEmpty) {
+          composed.addAll(daySpecific);
+        } else {
+          composed.add(sec);
+        }
+      } else {
+        composed.add(sec);
+      }
+    }
+    return composed;
+  }
 
   @override
   void initState() {
@@ -506,13 +561,15 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
     final List<Map<String, dynamic>> activeList;
     final int activeIdx;
     if (_tasbehaMode == 'weekdays' && _weekdaySections.isNotEmpty) {
-      activeList = _weekdaySections;
+      activeList = _selectedTasbehaDay >= 0
+          ? _sectionsForTasbehaDay(_selectedTasbehaDay)
+          : _weekdaySections;
       activeIdx = _selectedWeekdayIdx;
     } else if (_tasbehaMode == 'kiahk' && _kiahkSections.isNotEmpty) {
       activeList = _kiahkSections;
       activeIdx = _selectedKiahkIdx;
     } else {
-      activeList = _tasbehaSections;
+      activeList = _sectionsForTasbehaDay(_selectedTasbehaDay);
       activeIdx = _selectedTasbehaIdx;
     }
 
@@ -537,9 +594,82 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
       });
     }
 
+    final showDayBar = _tasbehaMode == 'annual' || _tasbehaMode == 'weekdays';
+
     return Column(
       children: [
         modeSwitcher,
+        if (showDayBar)
+          SizedBox(
+            height: 38,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+              children: [
+                ..._tasbehaDayDefs.map((d) {
+                  final sel = _selectedTasbehaDay == d.id;
+                  final isToday = (DateTime.now().weekday % 7) == d.id;
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: ChoiceChip(
+                      showCheckmark: false,
+                      selected: sel,
+                      selectedColor: p.accent,
+                      backgroundColor: p.surfaceElevated,
+                      side: BorderSide(
+                        color: sel
+                            ? p.accent
+                            : (isToday ? p.accent.withValues(alpha: 0.55) : p.border),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      label: Text(
+                        isToday ? '${d.label} (اليوم • ${d.tune})' : '${d.label} (${d.tune})',
+                        style: GoogleFonts.cairo(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: sel ? p.onAccent : p.ink,
+                        ),
+                      ),
+                      onSelected: (_) {
+                        HapticFeedback.selectionClick();
+                        SpeechPronunciationService().stop();
+                        setState(() {
+                          _selectedTasbehaDay = d.id;
+                          _selectedTasbehaIdx = 0;
+                          _selectedWeekdayIdx = 0;
+                        });
+                      },
+                    ),
+                  );
+                }),
+                ChoiceChip(
+                  showCheckmark: false,
+                  selected: _selectedTasbehaDay == -1,
+                  selectedColor: p.accent,
+                  backgroundColor: p.surfaceElevated,
+                  side: BorderSide(color: _selectedTasbehaDay == -1 ? p.accent : p.border),
+                  visualDensity: VisualDensity.compact,
+                  label: Text(
+                    'كل الأيام',
+                    style: GoogleFonts.cairo(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: _selectedTasbehaDay == -1 ? p.onAccent : p.ink,
+                    ),
+                  ),
+                  onSelected: (_) {
+                    HapticFeedback.selectionClick();
+                    SpeechPronunciationService().stop();
+                    setState(() {
+                      _selectedTasbehaDay = -1;
+                      _selectedTasbehaIdx = 0;
+                      _selectedWeekdayIdx = 0;
+                    });
+                  },
+                ),
+              ],
+            ),
+          ),
         // Katameros-style Instant Section Jump Dropdown + Full Index Button
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
@@ -1097,6 +1227,38 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
     );
   }
 
+  Widget _paschaPeriodPill(AppPalette p, String id, String label) {
+    final sel = _paschaPeriodFilter == id;
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() {
+          _paschaPeriodFilter = id;
+          _selectedPaschaHourIdx = -1;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        decoration: BoxDecoration(
+          color: sel ? p.crimson : p.surfaceElevated,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: sel ? p.crimson : p.border),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.cairo(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: sel ? Colors.white : p.ink,
+          ),
+        ),
+      ),
+    );
+  }
+
   // ==================== TAB 2: COMPLETE 7-DAY HOLY WEEK PASCHA (EVERY HOUR VERBATIM!) ====================
   Widget _buildPaschaTab(AppPalette p, double fontScale) {
     if (_paschaDays.isEmpty) {
@@ -1107,9 +1269,26 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
     }
     final safeDay = _selectedPaschaDayIdx.clamp(0, _paschaDays.length - 1);
     final day = _paschaDays[safeDay];
-    final sections = (day['sections'] as List? ?? [])
+    final allSections = (day['sections'] as List? ?? [])
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
+
+    bool isNightSection(Map<String, dynamic> s) {
+      final label = '${s['hour'] ?? s['title'] ?? ''}';
+      return label.contains('ليل') ||
+          label.contains('عشية') ||
+          label.contains('مساء') ||
+          label.contains('أبوغالمسيس') ||
+          label.contains('أبو غالمسيس');
+    }
+
+    final hasNightSections = allSections.any(isNightSection);
+    final hasDaySections = allSections.any((s) => !isNightSection(s));
+    final sections = _paschaPeriodFilter == 'night'
+        ? allSections.where(isNightSection).toList()
+        : (_paschaPeriodFilter == 'day'
+            ? allSections.where((s) => !isNightSection(s)).toList()
+            : allSections);
 
     final visibleSections = (_selectedPaschaHourIdx >= 0 &&
             _selectedPaschaHourIdx < sections.length)
@@ -1130,96 +1309,120 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
           title: 'دلال أسبوع الآلام المقدس',
           subtitle: '${day['day_name']} • ${day['tone'] ?? 'اللحن الإدريبي الحزايني'}',
           badge: 'البصخة المقدسة',
-          height: 98,
+          height: 92,
           margin: const EdgeInsets.fromLTRB(14, 8, 14, 6),
         ),
 
-        // Katameros-style Dual Dropdown Selector (Day + Hour)
+        // 1-Tap Holy Week Day Selector Pills (سبت لعازر → أحد القيامة)
+        SizedBox(
+          height: 36,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            itemCount: _paschaDays.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 6),
+            itemBuilder: (_, i) {
+              final sel = safeDay == i;
+              final shortLabel = i < _paschaShortDayLabels.length
+                  ? _paschaShortDayLabels[i]
+                  : '${_paschaDays[i]['day_name']}';
+              return ChoiceChip(
+                showCheckmark: false,
+                selected: sel,
+                selectedColor: p.crimson,
+                backgroundColor: p.surfaceElevated,
+                side: BorderSide(color: sel ? p.crimson : p.border),
+                visualDensity: VisualDensity.compact,
+                label: Text(
+                  shortLabel,
+                  style: GoogleFonts.cairo(
+                    fontSize: 11.2,
+                    fontWeight: FontWeight.w700,
+                    color: sel ? Colors.white : p.ink,
+                  ),
+                ),
+                onSelected: (_) {
+                  HapticFeedback.selectionClick();
+                  SpeechPronunciationService().stop();
+                  setState(() {
+                    _selectedPaschaDayIdx = i;
+                    _paschaPeriodFilter = 'all';
+                    _selectedPaschaHourIdx = -1;
+                    _thokCount = 0;
+                  });
+                },
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 6),
+
+        // Period Filter (كل السواعي / النهارية / الليلية) + Hour Jump Dropdown
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-          child: Row(
+          child: Column(
             children: [
-              Expanded(
-                flex: 5,
-                child: LiturgicalDropdownBox<int>(
-                  label: 'يوم البصخة',
+              if (hasDaySections && hasNightSections) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: _paschaPeriodPill(p, 'all', 'كل السواعي (${allSections.length})'),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _paschaPeriodPill(p, 'day', 'النهارية ☀️'),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: _paschaPeriodPill(p, 'night', 'الليلية 🌙'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+              ],
+              if (sections.isNotEmpty)
+                LiturgicalDropdownBox<int>(
+                  label: 'اختر الساعة (${sections.length})',
                   dense: true,
-                  value: safeDay,
-                  items: List.generate(_paschaDays.length, (i) {
-                    return DropdownMenuItem<int>(
-                      value: i,
+                  value: _selectedPaschaHourIdx.clamp(-1, sections.length - 1),
+                  items: [
+                    DropdownMenuItem<int>(
+                      value: -1,
                       child: Text(
-                        '${_paschaDays[i]['day_name']}',
+                        'كل السواعي المعروضة (${sections.length})',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.cairo(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: p.crimson,
+                          color: p.ink,
                         ),
                       ),
-                    );
-                  }),
-                  onChanged: (idx) {
-                    if (idx == null) return;
-                    HapticFeedback.selectionClick();
-                    SpeechPronunciationService().stop();
-                    setState(() {
-                      _selectedPaschaDayIdx = idx;
-                      _selectedPaschaHourIdx = -1;
-                      _thokCount = 0;
-                    });
-                  },
-                ),
-              ),
-              if (sections.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 6,
-                  child: LiturgicalDropdownBox<int>(
-                    label: 'الساعة (${sections.length})',
-                    dense: true,
-                    value: _selectedPaschaHourIdx.clamp(-1, sections.length - 1),
-                    items: [
-                      DropdownMenuItem<int>(
-                        value: -1,
+                    ),
+                    ...List.generate(sections.length, (sIdx) {
+                      final hrLabel =
+                          '${sections[sIdx]['hour'] ?? sections[sIdx]['title'] ?? 'ساعة ${sIdx + 1}'}';
+                      return DropdownMenuItem<int>(
+                        value: sIdx,
                         child: Text(
-                          'كل ساعات اليوم (${sections.length})',
+                          hrLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.cairo(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: p.ink,
+                            fontSize: 11.8,
+                            fontWeight: FontWeight.w700,
+                            color: p.accent,
                           ),
                         ),
-                      ),
-                      ...List.generate(sections.length, (sIdx) {
-                        final hrLabel =
-                            '${sections[sIdx]['hour'] ?? sections[sIdx]['title'] ?? 'ساعة ${sIdx + 1}'}';
-                        return DropdownMenuItem<int>(
-                          value: sIdx,
-                          child: Text(
-                            hrLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.cairo(
-                              fontSize: 11.8,
-                              fontWeight: FontWeight.w700,
-                              color: p.accent,
-                            ),
-                          ),
-                        );
-                      }),
-                    ],
-                    onChanged: (v) {
-                      if (v == null) return;
-                      HapticFeedback.selectionClick();
-                      setState(() => _selectedPaschaHourIdx = v);
-                    },
-                  ),
+                      );
+                    }),
+                  ],
+                  onChanged: (v) {
+                    if (v == null) return;
+                    HapticFeedback.selectionClick();
+                    setState(() => _selectedPaschaHourIdx = v);
+                  },
                 ),
-              ],
             ],
           ),
         ),

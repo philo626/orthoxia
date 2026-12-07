@@ -606,15 +606,40 @@ class ConfessionService {
     final db = _db;
     final uid = currentUid;
     if (db != null && uid != null) {
+      final safeName = SecurityGuardService.sanitizeText(
+        _storage.getUserName(),
+        maxLength: 80,
+        allowNewlines: false,
+      );
       try {
         await db.collection('users').doc(uid).set({
-          'displayName': _storage.getUserName(),
+          'displayName': safeName.isEmpty ? 'ابن الكنيسة' : safeName,
           'patronSaintId': _storage.getPatronSaintId(),
           'role': _storage.getUserRole(),
           'confessionFatherUid': priest.priestUid,
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
       } catch (_) {}
+
+      // Auto-enroll member into Abouna's scrollable confessees roster (`confession_children/{uid}`)
+      // WITHOUT overwriting any existing confession date or spiritual exercise set by Abouna!
+      if (priest.priestUid.isNotEmpty && priest.priestUid != uid) {
+        try {
+          await db
+              .collection('priests')
+              .doc(priest.priestUid)
+              .collection('confession_children')
+              .doc(uid)
+              .set({
+            'attendeeUid': uid,
+            'fullName': safeName.length >= 2 ? safeName : 'ابن الكنيسة',
+            'linkedAt': FieldValue.serverTimestamp(),
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        } catch (e) {
+          if (kDebugMode) debugPrint('auto-enroll confessor warning: $e');
+        }
+      }
     }
   }
 
@@ -1547,7 +1572,9 @@ class ConfessionService {
           .collection('confession_children')
           .doc(attendee.attendeeUid);
       final existing = await childRef.get();
-      final prevCount = (existing.data()?['confessedCount'] as num?)?.toInt() ?? 0;
+      final existingData = existing.data();
+      final prevCount = (existingData?['confessedCount'] as num?)?.toInt() ?? 0;
+      final prevHistory = _mergeExerciseHistory(existingData?['exerciseHistory'], todayIso, safeNote);
 
       await childRef.set({
         'attendeeUid': attendee.attendeeUid,
@@ -1556,6 +1583,7 @@ class ConfessionService {
         'nextIntervalDays': nextIntervalDays,
         'nextConfessionDateIso': nextDateIso,
         'followUpNote': safeNote,
+        'exerciseHistory': prevHistory,
         'confessedCount': prevCount + 1,
         'confessedInLastSession': true,
         'updatedAt': FieldValue.serverTimestamp(),
@@ -1569,6 +1597,32 @@ class ConfessionService {
       if (kDebugMode) debugPrint('markAttendeeConfessed err: $e');
       return (false, 'مش قادرين نحفظ علامة الصح دلوقتي. اتأكد من النت وحاول تاني.');
     }
+  }
+
+  List<Map<String, String>> _mergeExerciseHistory(
+    dynamic rawExisting,
+    String dateIso,
+    String newExercise,
+  ) {
+    final list = <Map<String, String>>[];
+    if (newExercise.trim().isNotEmpty) {
+      list.add({'dateIso': dateIso, 'exercise': newExercise.trim()});
+    }
+    if (rawExisting is List) {
+      for (final item in rawExisting) {
+        if (item is Map) {
+          final ex = '${item['exercise'] ?? ''}'.trim();
+          final dt = '${item['dateIso'] ?? ''}'.trim();
+          if (ex.isEmpty) continue;
+          if (list.isNotEmpty && list.first['exercise'] == ex && list.first['dateIso'] == dt) {
+            continue;
+          }
+          list.add({'dateIso': dt, 'exercise': ex});
+          if (list.length >= 8) break;
+        }
+      }
+    }
+    return list;
   }
 
   Future<void> unmarkAttendeeConfessed(String sessionId, String attendeeUid) async {
@@ -1597,6 +1651,7 @@ class ConfessionService {
     String? existingId,
     String attendeeUid = '',
     int prevCount = 0,
+    String? customLastDateIso,
   }) async {
     final db = _db;
     final uid = currentUid;
@@ -1608,27 +1663,37 @@ class ConfessionService {
       return (false, 'من فضلك اكتب اسم المعترف بشكل واضح.');
     }
     final safeNote = SecurityGuardService.sanitizeText(followUpNote, maxLength: 180);
-    final today = DateTime.now();
-    final todayIso = _isoFromDate(today);
+    final baseDate = (customLastDateIso != null && customLastDateIso.trim().isNotEmpty)
+        ? (DateTime.tryParse(customLastDateIso.trim()) ?? DateTime.now())
+        : DateTime.now();
+    final lastDateIso = _isoFromDate(baseDate);
     final nextDateIso = nextIntervalDays > 0
-        ? _isoFromDate(today.add(Duration(days: nextIntervalDays)))
+        ? _isoFromDate(baseDate.add(Duration(days: nextIntervalDays)))
         : '';
 
     try {
       final col = db.collection('priests').doc(uid).collection('confession_children');
       final docRef = (existingId != null && existingId.isNotEmpty) ? col.doc(existingId) : col.doc();
+      List<Map<String, String>> mergedHistory = _mergeExerciseHistory(null, lastDateIso, safeNote);
+      if (existingId != null && existingId.isNotEmpty) {
+        try {
+          final snap = await docRef.get();
+          mergedHistory = _mergeExerciseHistory(snap.data()?['exerciseHistory'], lastDateIso, safeNote);
+        } catch (_) {}
+      }
       await docRef.set({
         'attendeeUid': attendeeUid,
         'fullName': safeName,
-        'lastConfessionDateIso': todayIso,
+        'lastConfessionDateIso': lastDateIso,
         'nextIntervalDays': nextIntervalDays,
         'nextConfessionDateIso': nextDateIso,
         'followUpNote': safeNote,
+        'exerciseHistory': mergedHistory,
         'confessedCount': prevCount + 1,
         'confessedInLastSession': true,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      return (true, 'اتسجّل في جدول معترفين قدسك ✓ ($safeName)');
+      return (true, 'اتسجّل في قائمة أولاد قدسك ✓ ($safeName)');
     } catch (e) {
       if (kDebugMode) debugPrint('upsertConfessorRecord err: $e');
       return (false, 'تعذر الحفظ حالياً. اتأكد من الاتصال بالإنترنت.');
@@ -1644,7 +1709,7 @@ class ConfessionService {
     } catch (_) {}
   }
 
-  /// Live stream of Abouna's full Confessors Table («جدول معترفين قدس أبونا»)
+  /// Live stream of Abouna's full Confessors Table («أولادي المعترفين»)
   Stream<List<PriestConfessorRecord>> watchMyConfessorsTable() {
     final db = _db;
     final uid = currentUid;
@@ -1659,8 +1724,14 @@ class ConfessionService {
           .map((d) => PriestConfessorRecord.fromMap(d.id, d.data()))
           .toList();
       list.sort((a, b) {
-        if (a.isDueNow != b.isDueNow) return a.isDueNow ? -1 : 1;
-        return (b.updatedAt ?? DateTime(2000)).compareTo(a.updatedAt ?? DateTime(2000));
+        // Longest absence / overdue first so Abouna immediately spots who needs pastoral care
+        final aDays = a.daysSinceLastConfession ?? 9999;
+        final bDays = b.daysSinceLastConfession ?? 9999;
+        if (a.isOverdue30Days != b.isOverdue30Days) {
+          return a.isOverdue30Days ? -1 : 1;
+        }
+        if (aDays != bDays) return bDays.compareTo(aDays);
+        return a.fullName.compareTo(b.fullName);
       });
       return list;
     });

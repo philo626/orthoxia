@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import '../../core/services/coptic_calendar_service.dart';
 import '../../core/services/coptic_fast_service.dart';
 import '../../core/services/speech_pronunciation_service.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/sacred_section_banner.dart';
 import '../../providers/theme_provider.dart';
@@ -63,6 +65,8 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
   String _paschaPeriodFilter = 'all'; // 'all' | 'day' | 'night'
   int _selectedPaschaHourIdx = -1; // -1 = show all filtered hours, >= 0 = specific hour
   int _thokCount = 0; // Interactive 12x Thok Te Ti Gom counter
+  bool _churchModeActive = false;
+  AppThemeMode? _prevThemeBeforeChurchMode;
   String _feastFilter = 'movable'; // 'movable' | 'major' | 'minor' | 'saints'
 
   static const List<({int id, String label, String keyword, String tune})> _tasbehaDayDefs = [
@@ -165,6 +169,11 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
 
   @override
   void dispose() {
+    if (_churchModeActive) {
+      try {
+        WakelockPlus.disable();
+      } catch (_) {}
+    }
     SpeechPronunciationService().stop();
     _tabController.dispose();
     super.dispose();
@@ -334,12 +343,53 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
         centerTitle: true,
         title: Text(
           'التسبحة والبصخة والأعياد المتحركة',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: GoogleFonts.amiri(
             fontWeight: FontWeight.w700,
-            fontSize: 21,
+            fontSize: 20,
             color: p.ink,
           ),
         ),
+        actions: [
+          IconButton(
+            tooltip: _churchModeActive
+                ? 'إيقاف وضع الكنيسة (منع قفل الشاشة)'
+                : 'وضع الكنيسة (إبقاء الشاشة مضاءة وخافتة)',
+            icon: Icon(
+              _churchModeActive ? Icons.church_rounded : Icons.church_outlined,
+              color: _churchModeActive ? p.accent : p.inkMuted,
+            ),
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              final themeProv = context.read<ThemeProvider>();
+              setState(() => _churchModeActive = !_churchModeActive);
+              try {
+                if (_churchModeActive) {
+                  _prevThemeBeforeChurchMode = themeProv.mode;
+                  WakelockPlus.enable();
+                  themeProv.setThemeMode(AppThemeMode.amoledChurch);
+                } else {
+                  WakelockPlus.disable();
+                  themeProv.setThemeMode(
+                    _prevThemeBeforeChurchMode ?? AppThemeMode.lightParchment,
+                  );
+                }
+              } catch (_) {}
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  duration: const Duration(seconds: 2),
+                  content: Text(
+                    _churchModeActive
+                        ? 'تم تفعيل وضع الكنيسة: الشاشة هتفضل مضاءة وخافتة للصلاة ☦️'
+                        : 'تم إيقاف وضع الكنيسة',
+                    style: GoogleFonts.cairo(fontSize: 12.5),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
         bottom: tabBar,
       ),
       body: body,
@@ -1499,67 +1549,139 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                 );
               }
               if (idx == 1) {
+                final dayId = '${day['id'] ?? ''}';
+                final hasMyGoodSavior = dayId == 'maundy_thursday' ||
+                    dayId == 'good_friday' ||
+                    dayId == 'bright_saturday';
+                final thokArabic = hasMyGoodSavior
+                    ? 'لك القوة والمجد والبركة والعزة إلى الأبد آمين.\nيا ربي يسوع المسيح مخلصي الصالح، لك القوة والمجد والبركة والعزة إلى الأبد آمين.'
+                    : 'لك القوة والمجد والبركة والعزة إلى الأبد آمين.\nعمانوئيل إلهنا وملكنا، لك القوة والمجد والبركة والعزة إلى الأبد آمين.\nيا ربي يسوع المسيح، لك القوة والمجد والبركة والعزة إلى الأبد آمين.';
+                final thokArabized = hasMyGoodSavior
+                    ? 'ثوك تي تي جوم نيم بي أو أو نيم بي إسمو نيم بي أماهي شا إينيه آمين.\nبا تشويس إيسوس بي خريستوس باصوتير إن أغاثوس، ثوك تي تي جوم...'
+                    : 'ثوك تي تي جوم نيم بي أو أو نيم بي إسمو نيم بي أماهي شا إينيه آمين.\nإممانوئيل بين نوتي بين أورو، با تشويس إيسوس بي خريستوس.';
+                final thokCoptic = hasMyGoodSavior
+                    ? 'Ⲑⲱⲕ ⲧⲉ ϯϫⲟⲙ ⲛⲉⲙ ⲡⲓⲱ̀ⲟⲩ ⲛⲉⲙ ⲡⲓⲥ̀ⲙⲟⲩ ⲛⲉⲙ ⲡⲓⲁ̀ⲙⲁϩⲓ ϣⲁ ⲉ̀ⲛⲉϩ ⲁ̀ⲙⲏⲛ.\nⲠⲁϭⲟⲓⲥ Ⲓⲏⲥⲟⲩⲥ Ⲡⲓⲭ̀ⲣⲓⲥⲧⲟⲥ ⲡⲁⲥⲱⲧⲏⲣ ⲛ̀ⲁ̀ⲅⲁⲑⲟⲥ.'
+                    : 'Ⲑⲱⲕ ⲧⲉ ϯϫⲟⲙ ⲛⲉⲙ ⲡⲓⲱ̀ⲟⲩ ⲛⲉⲙ ⲡⲓⲥ̀ⲙⲟⲩ ⲛⲉⲙ ⲡⲓⲁ̀ⲙⲁϩⲓ ϣⲁ ⲉ̀ⲛⲉϩ ⲁ̀ⲙⲏⲛ.\nⲈⲙⲙⲁⲛⲟⲩⲏⲗ Ⲡⲉⲛⲛⲟⲩϯ Ⲡⲉⲛⲟⲩⲣⲟ • Ⲡⲁϭⲟⲓⲥ Ⲓⲏⲥⲟⲩⲥ Ⲡⲓⲭ̀ⲣⲓⲥⲧⲟⲥ.';
+
                 return Container(
                   margin: const EdgeInsets.only(bottom: 14),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: p.accentSoft,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: p.accent.withValues(alpha: 0.4)),
+                    border: Border.all(color: p.accent.withValues(alpha: 0.45)),
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'عدّاد تسبحة البصخة «ثوك تي تي جوم»',
-                              style: GoogleFonts.cairo(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: p.ink,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'تسبحة البصخة «ثوك تي تي جوم» كاملة',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: p.ink,
+                                  ),
+                                ),
+                                Text(
+                                  _thokCount >= 12
+                                      ? 'أتممت ١٢ مرة لهذه الساعة ✓'
+                                      : 'تُقال ١٢ مرة في كل ساعة${hasMyGoodSavior ? " (بإضافة «مخلصي الصالح»)" : ""}',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 11,
+                                    color: _thokCount >= 12 ? p.success : p.inkMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_thokCount > 0)
+                            IconButton(
+                              tooltip: 'تصفير',
+                              icon: Icon(Icons.refresh_rounded, size: 18, color: p.inkMuted),
+                              onPressed: () => setState(() => _thokCount = 0),
+                            ),
+                          GestureDetector(
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              setState(() {
+                                _thokCount = _thokCount >= 12 ? 0 : _thokCount + 1;
+                              });
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: _thokCount >= 12 ? p.success : p.accent,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                '$_thokCount / 12',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.onAccent,
+                                ),
                               ),
                             ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: p.surfaceElevated,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: p.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
                             Text(
-                              _thokCount >= 12
-                                  ? 'أتممت ١٢ مرة لهذه الساعة!'
-                                  : 'اضغط مع كل مرة (تُقال ١٢ مرة في كل ساعة)',
+                              thokArabic,
+                              style: GoogleFonts.amiri(
+                                fontSize: 17.5 * fontScale.clamp(0.85, 1.3),
+                                fontWeight: FontWeight.w700,
+                                color: p.ink,
+                                height: 1.65,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              thokArabized,
                               style: GoogleFonts.cairo(
-                                fontSize: 11,
-                                color: _thokCount >= 12 ? p.success : p.inkMuted,
+                                fontSize: 12 * fontScale.clamp(0.85, 1.25),
+                                fontWeight: FontWeight.w600,
+                                color: p.crimson,
+                                height: 1.55,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              thokCoptic,
+                              textDirection: TextDirection.ltr,
+                              style: TextStyle(
+                                fontFamily: 'Coptic',
+                                fontSize: 13.5 * fontScale.clamp(0.85, 1.25),
+                                color: p.accent,
+                                height: 1.5,
+                              ),
+                            ),
+                            const Divider(height: 16),
+                            Text(
+                              'ختام كل ساعة بصخة: الطلبة • كيرياليسون (١٢ مرة) • أبانا الذي في السموات... • الرب يباركنا ويحفظنا بسلام، آمين.',
+                              style: GoogleFonts.cairo(
+                                fontSize: 11.2,
+                                color: p.inkMuted,
+                                height: 1.5,
                               ),
                             ),
                           ],
-                        ),
-                      ),
-                      if (_thokCount > 0)
-                        IconButton(
-                          tooltip: 'تصفير',
-                          icon: Icon(Icons.refresh_rounded, size: 18, color: p.inkMuted),
-                          onPressed: () => setState(() => _thokCount = 0),
-                        ),
-                      GestureDetector(
-                        onTap: () {
-                          HapticFeedback.lightImpact();
-                          setState(() {
-                            _thokCount = _thokCount >= 12 ? 0 : _thokCount + 1;
-                          });
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: _thokCount >= 12 ? p.success : p.accent,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '$_thokCount / 12',
-                            style: GoogleFonts.cairo(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: p.onAccent,
-                            ),
-                          ),
                         ),
                       ),
                     ],

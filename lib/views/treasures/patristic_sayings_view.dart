@@ -6,11 +6,11 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/blessing_poster_studio_sheet.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../core/widgets/sapphire_home_widgets.dart';
 import '../../providers/theme_provider.dart';
+import '../home/widgets/share_verse_dialog.dart';
 
 /// Sacred Illuminated Encyclopedia of Bustan Al-Rohban & Patristic Sayings
 /// («بستان الرهبان وموسوعة أقوال الآباء والقديسين»):
@@ -342,10 +342,10 @@ class _PatristicSayingsViewState extends State<PatristicSayingsView> {
                           ),
                           onPressed: () {
                             Navigator.pop(ctx);
-                            BlessingPosterStudioSheet.show(
+                            ShareVerseDialog.show(
                               context,
-                              title: '${current['topic']}',
-                              bodyText: '${current['text']}',
+                              headerBadge: 'بستان الرهبان • ${current['topic']}',
+                              verseText: '${current['text']}',
                               reference: '${current['father']}',
                             );
                           },
@@ -1163,10 +1163,10 @@ class _PatristicSayingsViewState extends State<PatristicSayingsView> {
                     icon: Icon(Icons.ios_share_rounded,
                         size: 18, color: p.gold),
                     onPressed: () {
-                      BlessingPosterStudioSheet.show(
+                      ShareVerseDialog.show(
                         context,
-                        title: '${s['topic']}',
-                        bodyText: '${s['text']}',
+                        headerBadge: 'بستان الرهبان • ${s['topic']}',
+                        verseText: '${s['text']}',
                         reference: '${s['father']}',
                       );
                     },

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'coptic_calendar_service.dart';
+import 'coptic_fast_service.dart';
 import 'patron_saint_service.dart';
 import 'speech_pronunciation_service.dart';
 import 'storage_service.dart';
@@ -34,6 +35,7 @@ class NotificationService {
   static const int _dailyVerseBaseId = 1100; // 1100..1129 (30 distinct rolling days)
   static const int _patronSaintBaseId = 3100; // 3100..3113 (14 distinct rolling days)
   static const int _copticBriefingBaseId = 6100; // 6100..6113 (14 rolling days of Coptic Synaxarium & Fasting)
+  static const int _fastingEveBaseId = 6200; // 6200..6213 (8:00 PM eve-of-fasting reminders for next 14 days)
   static const int _familyPrayerNotificationId = 2001;
   static const int _copticBirthdayNotificationId = 5001;
   static const int _patronFeastNotificationId = 5002;
@@ -974,7 +976,46 @@ class NotificationService {
       }
     }
 
-    // 5. User's Next Coptic Birthday & Patron Saint's Next Coptic Feast Day!
+    // 5. Smart Evening Fasting Reminders (8:00 PM the night before Wed/Fri or any Canonical Fast!)
+    // Automatically skips Holy 50 Days, Nativity & Epiphany using exact Alexandrian Computus.
+    for (int d = 0; d < 14; d++) {
+      await _plugin.cancel(_fastingEveBaseId + d);
+    }
+    if (storage.isCopticMorningBriefingEnabled()) {
+      for (int d = 0; d < 14; d++) {
+        final eveDate = now.add(Duration(days: d));
+        final tomorrow = eveDate.add(const Duration(days: 1));
+        final tomorrowFast = CopticFastService.getTodayFastStatus(tomorrow);
+        if (!tomorrowFast.isFastingToday) continue;
+
+        final todayFast = CopticFastService.getTodayFastStatus(eveDate);
+        final isNewFastStart = !todayFast.isFastingToday || todayFast.title != tomorrowFast.title;
+        final isWedOrFri = tomorrow.weekday == DateTime.wednesday || tomorrow.weekday == DateTime.friday;
+        if (!isNewFastStart && !isWedOrFri) continue;
+
+        final at = tz.TZDateTime(tz.local, eveDate.year, eveDate.month, eveDate.day, 20, 0);
+        if (!at.isAfter(now)) continue;
+
+        final fishNote = tomorrowFast.fishAllowed ? 'مسموح بالسمك' : 'صوم نباتي بدون سمك';
+        final title = isNewFastStart
+            ? 'بكرة بداية ${tomorrowFast.title} ☦️'
+            : 'تذكير صوم بكرة (${tomorrow.weekday == DateTime.wednesday ? "الأربعاء" : "الجمعة"}) ☦️';
+        final body = '$fishNote — ${tomorrowFast.spiritualMessage}';
+
+        await _scheduleOneShot(
+          id: _fastingEveBaseId + d,
+          scheduled: at,
+          channelId: 'orthodoxia_coptic_fasting',
+          channelName: 'تنبيهات الأصوام القبطية',
+          channelDesc: 'تذكير مساء الثلاثاء والخميس وعشية بداية كل صوم كنسي',
+          title: title,
+          body: body,
+          payload: 'tasbeha_feasts',
+        );
+      }
+    }
+
+    // 6. User's Next Coptic Birthday & Patron Saint's Next Coptic Feast Day!
     await _syncCopticBirthdayAndPatronFeast(storage, now);
   }
 

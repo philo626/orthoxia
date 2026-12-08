@@ -13,8 +13,8 @@ import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_typography.dart';
-import '../../core/widgets/blessing_poster_studio_sheet.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import 'widgets/share_verse_dialog.dart';
 import '../../core/widgets/sacred_artwork_cards.dart';
 import '../../core/widgets/sacred_celebration_overlay.dart';
 import '../../core/widgets/saint_icon_avatar.dart';
@@ -1372,10 +1372,10 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
                 tooltip: 'شارك الآية كصورة',
                 onPressed: () {
                   HapticFeedback.lightImpact();
-                  BlessingPosterStudioSheet.show(
+                  ShareVerseDialog.show(
                     context,
-                    title: 'آية النهاردة',
-                    bodyText: verseText,
+                    headerBadge: 'آية النهاردة من أرثوذكسيا',
+                    verseText: verseText,
                     reference: verseRef,
                   );
                 },

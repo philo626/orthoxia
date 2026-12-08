@@ -216,13 +216,17 @@ class _OnlineTriviaArenaViewState extends State<OnlineTriviaArenaView>
       _roomCorrect = nextCorrect;
     });
 
-    await _service.updateMyRoomScore(
-      roomCode: room.roomCode,
-      score: nextScore,
-      answeredCount: _roomQIndex + 1,
-      correctCount: nextCorrect,
-      finished: isLast,
-    );
+    // Save 85-90% of Firestore writes: sync once at match end (plus a midpoint sync on 10+ Q matches).
+    final isMidpoint = qs.length >= 10 && (_roomQIndex + 1) == (qs.length ~/ 2);
+    if (isLast || isMidpoint) {
+      await _service.updateMyRoomScore(
+        roomCode: room.roomCode,
+        score: nextScore,
+        answeredCount: _roomQIndex + 1,
+        correctCount: nextCorrect,
+        finished: isLast,
+      );
+    }
   }
 
   void _nextRoomQuestion(List<TriviaQuestion> qs) {

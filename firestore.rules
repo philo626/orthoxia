@@ -604,6 +604,22 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 14. Shared Bible Reading Plan Groups («اقرأ مع صحابك / أسرة الخدمة»)
+    // Lookup by exact 6-char group code only (no public list); signed-in members can create/join & sync progress.
+    match /reading_plan_groups/{groupCode} {
+      allow get: if isSignedIn();
+      allow list, delete: if false;
+      allow create: if isSignedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && validString(request.resource.data.groupName, 1, 100)
+        && validString(request.resource.data.planTitle, 1, 120)
+        && request.resource.data.totalDays is int
+        && request.resource.data.totalDays >= 7
+        && request.resource.data.totalDays <= 1095;
+      allow update: if isSignedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']);
+    }
+
     // Deny everything else (including retired `admins` & `priest_invites` collections) by default
     match /{document=**} {
       allow read, write: if false;

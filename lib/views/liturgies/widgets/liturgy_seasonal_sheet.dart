@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/services/coptic_calendar_service.dart';
 import '../../../core/services/liturgy_seasonal_service.dart';
+import '../../../core/services/parish_patron_service.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/widgets/coptic_cross.dart';
 
@@ -43,6 +44,7 @@ class LiturgySeasonalSheet extends StatefulWidget {
 class _LiturgySeasonalSheetState extends State<LiturgySeasonalSheet> {
   List<Map<String, dynamic>> _occasions = [];
   Map<String, dynamic>? _activeLitany;
+  ParishPatron? _parishPatron;
   String _selectedKey = 'annual';
   bool _loading = true;
   bool _showReadingsTab = false;
@@ -57,10 +59,12 @@ class _LiturgySeasonalSheetState extends State<LiturgySeasonalSheet> {
     final coptic = CopticCalendarService.todayLiturgical();
     final occs = await LiturgySeasonalService.getAllOccasions();
     final litany = await LiturgySeasonalService.getActiveLitany(coptic);
+    final patron = await ParishPatronService.getSelectedPatron();
     if (!mounted) return;
     setState(() {
       _occasions = occs;
       _activeLitany = litany;
+      _parishPatron = patron;
       _selectedKey = LiturgySeasonalService.detectOccasionKey(coptic);
       _loading = false;
     });
@@ -250,6 +254,108 @@ class _LiturgySeasonalSheetState extends State<LiturgySeasonalSheet> {
                         ],
                       ),
                     ),
+
+                  // Parish Patron Saint Customization Card («شفيع كنيستي»)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(
+                      color: p.surfaceElevated,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: p.goldBorder),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(Icons.church_rounded, size: 17, color: p.gold),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                _parishPatron != null
+                                    ? 'شفيع كنيستي: ${_parishPatron!.nameAr}'
+                                    : 'اختار شفيع كنيستك (للذكصولوجية والهيتينيات)',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: p.ink,
+                                ),
+                              ),
+                            ),
+                            PopupMenuButton<ParishPatron>(
+                              onSelected: (chosen) async {
+                                HapticFeedback.selectionClick();
+                                await ParishPatronService.setSelectedPatron(chosen.id);
+                                if (mounted) setState(() => _parishPatron = chosen);
+                              },
+                              itemBuilder: (_) => ParishPatronService.catalog
+                                  .map((pat) => PopupMenuItem(
+                                        value: pat,
+                                        child: Text(
+                                          pat.nameAr,
+                                          style: GoogleFonts.cairo(fontSize: 12),
+                                        ),
+                                      ))
+                                  .toList(),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: p.goldSoft,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: p.goldBorder),
+                                ),
+                                child: Text(
+                                  _parishPatron == null ? 'اختيار' : 'تغيير',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: p.accent,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_parishPatron != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'ذكصولوجية شفيع كنيستك:',
+                            style: GoogleFonts.cairo(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: p.gold,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            _parishPatron!.doxologyAr,
+                            style: GoogleFonts.amiri(
+                              fontSize: 17,
+                              height: 1.7,
+                              color: p.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'ربع الهيتينيات في القداس: ${_parishPatron!.hitenAr}',
+                            style: GoogleFonts.cairo(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: p.accent,
+                            ),
+                          ),
+                          Text(
+                            _parishPatron!.hitenArabized,
+                            style: GoogleFonts.cairo(
+                              fontSize: 11,
+                              color: p.crimson,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
 
                   // Occasion Tune Header
                   if (activeOcc.isNotEmpty) ...[

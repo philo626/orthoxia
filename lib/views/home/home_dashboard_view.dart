@@ -26,6 +26,12 @@ import '../../providers/bible_provider.dart';
 import '../../providers/spiritual_tracker_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../bible/bible_reader_view.dart';
+import '../bible/bible_reading_plans_view.dart';
+import '../search/global_smart_search_view.dart';
+import '../spiritual/daily_quiet_time_view.dart';
+import '../spiritual/jesus_prayer_rope_view.dart';
+import '../spiritual/seasonal_challenges_view.dart';
+import '../spiritual/spiritual_pharmacy_view.dart';
 import '../community/church_resources_view.dart';
 import '../community/prayer_wall_view.dart';
 import '../community/trivia_game_view.dart';
@@ -1018,7 +1024,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
                                 label: 'خلوة ٥ دقايق',
                                 onTap: () => Navigator.push(
                                   context,
-                                  luxeRoute(const SpiritualPrescriptionView()),
+                                  luxeRoute(const DailyQuietTimeView()),
                                 ),
                               ),
                             ),
@@ -1035,6 +1041,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            _buildDailySpiritualHubGrid(p),
                             _buildUpcomingFeastStrip(p),
                             _buildAbounaExerciseStrip(p),
                             _buildBibleResumeStrip(p),
@@ -1181,7 +1188,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
               tooltip: 'دوّر في التطبيق',
               onTap: () => Navigator.push(
                 context,
-                luxeRoute(const GlobalSearchView()),
+                luxeRoute(const GlobalSmartSearchView()),
               ),
             ),
             const SizedBox(width: 8),
@@ -2396,6 +2403,121 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildDailySpiritualHubGrid(AppPalette p) {
+    final items = [
+      (
+        icon: Icons.favorite_outline_rounded,
+        title: 'حاسس بإيه دلوقتي؟',
+        subtitle: 'مزمور وآية لحالتك',
+        color: const Color(0xFF3A7BB8),
+        onTap: () => Navigator.push(context, luxeRoute(const SpiritualPharmacyView())),
+      ),
+      (
+        icon: Icons.radio_button_checked_rounded,
+        title: 'سبحة صلاة يسوع',
+        subtitle: 'تفاعلية بالاهتزاز',
+        color: p.gold,
+        onTap: () => Navigator.push(context, luxeRoute(const JesusPrayerRopeView())),
+      ),
+      (
+        icon: Icons.emoji_events_outlined,
+        title: 'تحديات المواسم',
+        subtitle: 'الصوم الكبير • كيهك',
+        color: const Color(0xFF8B5CF6),
+        onTap: () => Navigator.push(context, luxeRoute(const SeasonalChallengesView())),
+      ),
+      (
+        icon: Icons.auto_stories_outlined,
+        title: 'خطط الكتاب المقدس',
+        subtitle: 'صمّم خطتك ومع صحابك',
+        color: const Color(0xFF3E8E63),
+        onTap: () => Navigator.push(context, luxeRoute(const BibleReadingPlansView())),
+      ),
+    ];
+
+    Widget buildCard(({IconData icon, String title, String subtitle, Color color, VoidCallback onTap}) it) {
+      return Expanded(
+        child: PressScale(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            it.onTap();
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: it.color.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: it.color.withValues(alpha: p.isDark ? 0.20 : 0.12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(it.icon, size: 18, color: it.color),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        it.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.ui(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: p.ink,
+                        ),
+                      ),
+                      Text(
+                        it.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.ui(
+                          fontSize: 9.8,
+                          color: p.inkMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              buildCard(items[0]),
+              const SizedBox(width: 9),
+              buildCard(items[1]),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Row(
+            children: [
+              buildCard(items[2]),
+              const SizedBox(width: 9),
+              buildCard(items[3]),
+            ],
+          ),
+        ],
       ),
     );
   }

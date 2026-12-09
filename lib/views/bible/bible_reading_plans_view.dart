@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/services/shared_reading_plan_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
@@ -948,6 +949,363 @@ class _BibleReadingPlansViewState extends State<BibleReadingPlansView> {
     );
   }
 
+  void _openSharedGroupsSheet(BiblePlanSpec activePlan, int currentDaysDone) {
+    HapticFeedback.selectionClick();
+    final p = context.palette;
+    final svc = SharedReadingPlanService();
+    final groupNameCtrl = TextEditingController(text: 'مجموعة ${activePlan.title.split('(').first.trim()}');
+    final joinCodeCtrl = TextEditingController();
+    SharedPlanGroup? loadedGroup;
+    List<String> savedCodes = [];
+    bool busy = false;
+    String? statusMsg;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: p.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          if (savedCodes.isEmpty && loadedGroup == null && !busy && statusMsg == null) {
+            svc.getJoinedGroupCodes().then((codes) async {
+              if (!ctx.mounted) return;
+              if (codes.isNotEmpty) {
+                final g = await svc.fetchGroup(codes.first);
+                if (ctx.mounted) {
+                  setSheet(() {
+                    savedCodes = codes;
+                    loadedGroup = g;
+                  });
+                }
+              }
+            });
+          }
+
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.82,
+            minChildSize: 0.5,
+            maxChildSize: 0.94,
+            builder: (_, scrollCtrl) => ListView(
+              controller: scrollCtrl,
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: p.border,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Icon(Icons.groups_rounded, color: p.gold, size: 24),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'اقرأ مع صحابك أو أسرة الخدمة',
+                            style: GoogleFonts.amiri(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: p.ink,
+                            ),
+                          ),
+                          Text(
+                            'اعمل كود لمجموعتك أو انضم بكود صحابك وشجّعوا بعض يومياً',
+                            style: GoogleFonts.cairo(fontSize: 11, color: p.inkMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+
+                // Create Group Box
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: p.goldSoft,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: p.goldBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'إنشاء مجموعة جديدة على الخطة الحالية:',
+                        style: GoogleFonts.cairo(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.bold,
+                          color: p.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: groupNameCtrl,
+                        style: GoogleFonts.cairo(fontSize: 12.5, color: p.ink),
+                        decoration: InputDecoration(
+                          hintText: 'اسم المجموعة (مثلاً: شباب كنيسة العذراء)',
+                          filled: true,
+                          fillColor: p.surface,
+                          isDense: true,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: p.border),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      ElevatedButton.icon(
+                        onPressed: busy
+                            ? null
+                            : () async {
+                                setSheet(() {
+                                  busy = true;
+                                  statusMsg = null;
+                                });
+                                final code = await svc.createGroup(
+                                  groupName: groupNameCtrl.text,
+                                  planTitle: activePlan.title,
+                                  filterMode: activePlan.filterMode,
+                                  readingStyle: activePlan.readingStyle,
+                                  totalDays: activePlan.totalDays,
+                                  initialDaysDone: currentDaysDone,
+                                );
+                                if (code != null) {
+                                  await Clipboard.setData(ClipboardData(text: code));
+                                  final g = await svc.fetchGroup(code);
+                                  if (ctx.mounted) {
+                                    setSheet(() {
+                                      busy = false;
+                                      loadedGroup = g;
+                                      statusMsg = 'تم إنشاء المجموعة! الكود ($code) اتنسخ — ابعته لصحابك ☦️';
+                                    });
+                                  }
+                                } else if (ctx.mounted) {
+                                  setSheet(() {
+                                    busy = false;
+                                    statusMsg = 'تأكد إنك مسجّل دخول ومتصل بالإنترنت عشان تنشئ مجموعة.';
+                                  });
+                                }
+                              },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: p.accent,
+                          foregroundColor: p.onAccent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+                        label: Text(
+                          'أنشئ كود المجموعة وانسخه',
+                          style: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 14),
+
+                // Join Existing Group Box
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: joinCodeCtrl,
+                        textCapitalization: TextCapitalization.characters,
+                        style: GoogleFonts.cairo(fontSize: 12.5, color: p.ink),
+                        decoration: InputDecoration(
+                          hintText: 'اكتب كود مجموعة صحابك (ORTH-...)',
+                          filled: true,
+                          fillColor: p.surfaceSubtle,
+                          isDense: true,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: p.border),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton(
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              setSheet(() {
+                                busy = true;
+                                statusMsg = null;
+                              });
+                              final g = await svc.joinGroup(
+                                joinCodeCtrl.text,
+                                initialDaysDone: currentDaysDone,
+                              );
+                              if (ctx.mounted) {
+                                setSheet(() {
+                                  busy = false;
+                                  if (g != null) {
+                                    loadedGroup = g;
+                                    statusMsg = 'انضميت لمجموعة «${g.groupName}» بنجاح! 🎉';
+                                  } else {
+                                    statusMsg = 'الكود غير صحيح أو تأكد من الاتصال بالإنترنت.';
+                                  }
+                                });
+                              }
+                            },
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: p.accent,
+                        side: BorderSide(color: p.goldBorder),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text('انضمام',
+                          style: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+
+                if (statusMsg != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    statusMsg!,
+                    style: GoogleFonts.cairo(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: p.gold,
+                    ),
+                  ),
+                ],
+
+                if (loadedGroup != null) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: p.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: p.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    loadedGroup!.groupName,
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: p.ink,
+                                    ),
+                                  ),
+                                  Text(
+                                    'كود المشاركة: ${loadedGroup!.code} • ${loadedGroup!.members.length} أعضاء',
+                                    style: GoogleFonts.cairo(fontSize: 11, color: p.gold),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'نسخ الكود',
+                              icon: Icon(Icons.copy_rounded, size: 18, color: p.accent),
+                              onPressed: () {
+                                Clipboard.setData(ClipboardData(text: loadedGroup!.code));
+                                setSheet(() => statusMsg = 'تم نسخ كود المجموعة ${loadedGroup!.code} ✅');
+                              },
+                            ),
+                          ],
+                        ),
+                        const Divider(height: 18),
+                        for (final m in loadedGroup!.members)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 15,
+                                  backgroundColor: p.goldSoft,
+                                  child: Text(
+                                    m.name.isNotEmpty ? m.name[0] : '✝',
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: p.gold,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        m.name,
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: p.ink,
+                                        ),
+                                      ),
+                                      Text(
+                                        'أتم ${m.daysDone} من ${loadedGroup!.totalDays} يوم • ${m.cheers} تشجيع',
+                                        style: GoogleFonts.cairo(fontSize: 10.5, color: p.inkMuted),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: () async {
+                                    HapticFeedback.lightImpact();
+                                    await svc.sendCheer(loadedGroup!.code, m.uid);
+                                    final refreshed = await svc.fetchGroup(loadedGroup!.code);
+                                    if (ctx.mounted && refreshed != null) {
+                                      setSheet(() {
+                                        loadedGroup = refreshed;
+                                        statusMsg = 'بعتّ تشجيع «ربنا يقوّيك! ☦️» لـ ${m.name}';
+                                      });
+                                    }
+                                  },
+                                  child: Text(
+                                    'شجّعه ☦️',
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: p.accent,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -1003,8 +1361,13 @@ class _BibleReadingPlansViewState extends State<BibleReadingPlansView> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'اقرأ مع صحابك أو أسرة الخدمة',
+            icon: Icon(Icons.groups_rounded, color: p.gold),
+            onPressed: () => _openSharedGroupsSheet(plan, doneSet.length),
+          ),
           Padding(
-            padding: const EdgeInsets.only(left: 10),
+            padding: const EdgeInsets.only(left: 8),
             child: TextButton.icon(
               onPressed: () => _openSmartPlanDesigner(bible.allBooks),
               icon: Icon(Icons.auto_awesome_rounded, size: 17, color: p.gold),

@@ -2133,7 +2133,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
             subtitle: 'خيط صلاة يسوع • ٤١ كيرياليسون • عداد المطانيات الهادئ',
             imageAsset: 'assets/images/home_prayer_rope.jpg',
             icon: Icons.spa_rounded,
-            badge: 'مسبحة الصلاة القبطية',
+            badge: 'صلاة يسوع القبطية',
             minHeight: 114,
             onTap: () => Navigator.push(
               context,
@@ -2418,8 +2418,8 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
       ),
       (
         icon: Icons.radio_button_checked_rounded,
-        title: 'سبحة صلاة يسوع',
-        subtitle: 'تفاعلية بالاهتزاز',
+        title: 'صلاة يسوع',
+        subtitle: 'عُقد صلاة تفاعلية',
         color: p.gold,
         onTap: () => Navigator.push(context, luxeRoute(const JesusPrayerRopeView())),
       ),

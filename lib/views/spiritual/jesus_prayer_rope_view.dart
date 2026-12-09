@@ -90,7 +90,7 @@ class _JesusPrayerRopeViewState extends State<JesusPrayerRopeView> {
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
           content: Text(
-            'أتممت دورة $_target حبة بصلاة يسوع! ربنا يقبل صلاتك ☦️',
+            'أتممت دورة $_target عُقدة بصلاة يسوع! ربنا يقبل صلاتك ☦️',
             style: GoogleFonts.cairo(fontSize: 12),
           ),
         ),
@@ -139,7 +139,7 @@ class _JesusPrayerRopeViewState extends State<JesusPrayerRopeView> {
         backgroundColor: p.canvas,
         foregroundColor: p.ink,
         title: Text(
-          'سبحة صلاة يسوع',
+          'صلاة يسوع السهمية',
           style: GoogleFonts.amiri(
             fontSize: 23,
             fontWeight: FontWeight.bold,
@@ -204,7 +204,7 @@ class _JesusPrayerRopeViewState extends State<JesusPrayerRopeView> {
                       backgroundColor: p.surface,
                       side: BorderSide(color: _target == t ? p.accent : p.border),
                       label: Text(
-                        '$t حبة',
+                        '$t عُقدة',
                         style: GoogleFonts.cairo(
                           fontSize: 11.5,
                           fontWeight: FontWeight.bold,

@@ -675,10 +675,15 @@ class NotificationService {
     return (title: title, body: body, spokenText: spokenText);
   }
 
-  static String agpeyaVoiceChannelId(String hourId) =>
-      'orthodoxia_agpeya_v3_bell';
+  static String agpeyaVoiceChannelId(String hourId) {
+    final safe = agpeyaAlarmCatalog.containsKey(hourId) ? hourId : 'prime';
+    return 'orthodoxia_agpeya_v4_$safe';
+  }
 
-  static String agpeyaRawSoundName(String hourId) => 'alarm_church_bell';
+  static String agpeyaRawSoundName(String hourId) {
+    final safe = agpeyaAlarmCatalog.containsKey(hourId) ? hourId : 'prime';
+    return 'alarm_$safe';
+  }
 
   AndroidNotificationDetails _buildAndroidDetails({
     required String channelId,
@@ -775,18 +780,24 @@ class NotificationService {
               playSound: true,
             ),
           );
-          await androidImpl.createNotificationChannel(
-            const AndroidNotificationChannel(
-              'orthodoxia_agpeya_v3_bell',
-              'منبّه مواعيد الصلاة (جرس الكنيسة الهادئ)',
-              description:
-                  'نغمة جرس كنيسة دافئ وهادئ لتذكيرك بمواعيد صلوات الأجبية حتى والموبايل مقفول',
-              importance: Importance.high,
-              enableVibration: true,
-              playSound: true,
-              sound: RawResourceAndroidNotificationSound('alarm_church_bell'),
-            ),
-          );
+          for (final entry in agpeyaAlarmCatalog.entries) {
+            final hourKey = entry.key;
+            final slot = entry.value;
+            await androidImpl.createNotificationChannel(
+              AndroidNotificationChannel(
+                agpeyaVoiceChannelId(hourKey),
+                'منبّه صلاة ${slot.hourNameAr} (صوت مصري)',
+                description:
+                    'تذكير صوتي دافئ بالعامية المصرية لموعد صلاة ${slot.hourNameAr} حتى والموبايل مقفول',
+                importance: Importance.high,
+                enableVibration: true,
+                playSound: true,
+                sound: RawResourceAndroidNotificationSound(
+                  agpeyaRawSoundName(hourKey),
+                ),
+              ),
+            );
+          }
           await androidImpl.createNotificationChannel(
             const AndroidNotificationChannel(
               'orthodoxia_daily_verse',

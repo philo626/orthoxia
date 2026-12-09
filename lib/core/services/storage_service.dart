@@ -285,7 +285,7 @@ class StorageService {
       await _prefs?.setBool('prayer_personal_name_opt_in_v1', val);
 
   bool isPrayerVoiceGreetingEnabled() =>
-      _prefs?.getBool('prayer_voice_greeting_v1') ?? false;
+      _prefs?.getBool('prayer_voice_greeting_v1') ?? true;
   Future<void> setPrayerVoiceGreetingEnabled(bool val) async =>
       await _prefs?.setBool('prayer_voice_greeting_v1', val);
 

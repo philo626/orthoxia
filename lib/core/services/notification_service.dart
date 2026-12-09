@@ -7,7 +7,6 @@ import 'package:timezone/timezone.dart' as tz;
 import 'coptic_calendar_service.dart';
 import 'coptic_fast_service.dart';
 import 'patron_saint_service.dart';
-import 'speech_pronunciation_service.dart';
 import 'storage_service.dart';
 
 class DailyBibleVerse {
@@ -676,12 +675,23 @@ class NotificationService {
     return (title: title, body: body, spokenText: spokenText);
   }
 
+  static String agpeyaVoiceChannelId(String hourId) {
+    final safe = agpeyaAlarmCatalog.containsKey(hourId) ? hourId : 'prime';
+    return 'orthodoxia_agpeya_v2_$safe';
+  }
+
+  static String agpeyaRawSoundName(String hourId) {
+    final safe = agpeyaAlarmCatalog.containsKey(hourId) ? hourId : 'prime';
+    return 'alarm_$safe';
+  }
+
   AndroidNotificationDetails _buildAndroidDetails({
     required String channelId,
     required String channelName,
     required String channelDesc,
     required String body,
     String? title,
+    String? rawSoundName,
     NotificationVisibility visibility = NotificationVisibility.public,
   }) {
     return AndroidNotificationDetails(
@@ -694,6 +704,10 @@ class NotificationService {
       importance: Importance.high,
       priority: Priority.high,
       visibility: visibility,
+      playSound: true,
+      sound: rawSoundName != null
+          ? RawResourceAndroidNotificationSound(rawSoundName)
+          : null,
       styleInformation: BigTextStyleInformation(
         body,
         contentTitle: title,
@@ -766,6 +780,24 @@ class NotificationService {
               playSound: true,
             ),
           );
+          for (final entry in agpeyaAlarmCatalog.entries) {
+            final hourKey = entry.key;
+            final slot = entry.value;
+            await androidImpl.createNotificationChannel(
+              AndroidNotificationChannel(
+                agpeyaVoiceChannelId(hourKey),
+                'منبّه صلاة ${slot.hourNameAr} (بصوت مصري)',
+                description:
+                    'تذكير صوتي دافئ بالعامية المصرية لموعد صلاة ${slot.hourNameAr} حتى والموبايل مقفول',
+                importance: Importance.high,
+                enableVibration: true,
+                playSound: true,
+                sound: RawResourceAndroidNotificationSound(
+                  agpeyaRawSoundName(hourKey),
+                ),
+              ),
+            );
+          }
           await androidImpl.createNotificationChannel(
             const AndroidNotificationChannel(
               'orthodoxia_daily_verse',
@@ -809,15 +841,6 @@ class NotificationService {
     final payload = response.payload ?? '';
     if (payload.startsWith('agpeya:')) {
       final hourId = payload.substring('agpeya:'.length);
-      final storage = StorageService();
-      if (storage.isPrayerVoiceGreetingEnabled()) {
-        final copy = buildPersonalizedPrayerCopy(
-          hourId: hourId,
-          userName: storage.getUserName(),
-          optInName: storage.isPersonalizedPrayerAlarmOptIn(),
-        );
-        SpeechPronunciationService().speakText(copy.spokenText, label: 'تذكير الصلاة');
-      }
       onPrayerNotificationTapped?.call(hourId);
     }
   }
@@ -1166,6 +1189,7 @@ class NotificationService {
     final customTimes = storage.getCustomAgpeyaTimes();
     final userName = storage.getUserName();
     final optInName = storage.isPersonalizedPrayerAlarmOptIn();
+    final useVoiceAlarm = storage.isPrayerVoiceGreetingEnabled();
 
     for (final entry in agpeyaAlarmCatalog.entries) {
       final hourKey = entry.key;
@@ -1183,12 +1207,17 @@ class NotificationService {
           id: slot.id,
           hour: hour,
           minute: minute,
-          channelId: 'orthodoxia_agpeya_alarms',
-          channelName: 'منبّه مواعيد الصلاة (الأجبية)',
+          channelId: useVoiceAlarm
+              ? agpeyaVoiceChannelId(hourKey)
+              : 'orthodoxia_agpeya_alarms',
+          channelName: useVoiceAlarm
+              ? 'منبّه صلاة ${slot.hourNameAr} (بصوت مصري)'
+              : 'منبّه مواعيد الصلاة (الأجبية)',
           channelDesc: 'تذكير يومي شخصي بمواعيد صلوات السواعي المختارة',
           title: copy.title,
           body: copy.body,
           payload: 'agpeya:$hourKey',
+          rawSoundName: useVoiceAlarm ? agpeyaRawSoundName(hourKey) : null,
         );
       } else {
         await _plugin.cancel(slot.id);
@@ -1243,6 +1272,7 @@ class NotificationService {
     required String title,
     required String body,
     String? payload,
+    String? rawSoundName,
   }) async {
     try {
       final now = tz.TZDateTime.now(tz.local);
@@ -1258,6 +1288,7 @@ class NotificationService {
           channelDesc: channelDesc,
           title: title,
           body: body,
+          rawSoundName: rawSoundName,
         ),
         iOS: const DarwinNotificationDetails(),
       );
@@ -1437,7 +1468,7 @@ class NotificationService {
   }
 
   /// Sends an immediate preview of the user's personalized prayer reminder with the app logo
-  /// (and optional spoken voice greeting if requested!).
+  /// and plays the warm Egyptian male voice notification sound directly from Android!
   Future<void> sendTestPrayerReminderNow({
     String hourId = 'prime',
     String? overrideName,
@@ -1446,14 +1477,12 @@ class NotificationService {
   }) async {
     await init();
     final storage = StorageService();
+    final slot = agpeyaAlarmCatalog[hourId] ?? agpeyaAlarmCatalog['prime']!;
     final copy = buildPersonalizedPrayerCopy(
       hourId: hourId,
       userName: overrideName ?? storage.getUserName(),
       optInName: overrideOptInName ?? storage.isPersonalizedPrayerAlarmOptIn(),
     );
-    if (speakNow) {
-      SpeechPronunciationService().speakText(copy.spokenText, label: 'تذكير الصلاة');
-    }
     if (!_initialized) return;
     try {
       await _plugin.show(
@@ -1462,10 +1491,16 @@ class NotificationService {
         copy.body,
         NotificationDetails(
           android: _buildAndroidDetails(
-            channelId: 'orthodoxia_agpeya_alarms',
-            channelName: 'منبّه مواعيد الصلاة (الأجبية)',
+            channelId: speakNow
+                ? agpeyaVoiceChannelId(hourId)
+                : 'orthodoxia_agpeya_alarms',
+            channelName: speakNow
+                ? 'منبّه صلاة ${slot.hourNameAr} (بصوت مصري)'
+                : 'منبّه مواعيد الصلاة (الأجبية)',
             channelDesc: 'تذكير يومي شخصي بمواعيد صلوات السواعي المختارة',
+            title: copy.title,
             body: copy.body,
+            rawSoundName: speakNow ? agpeyaRawSoundName(hourId) : null,
           ),
           iOS: const DarwinNotificationDetails(),
         ),

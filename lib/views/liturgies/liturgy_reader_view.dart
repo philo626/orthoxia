@@ -173,7 +173,7 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
   bool _sectionBySection = true; // Default fast section mode (zero-lag instant milestone jumps)
   bool _showArabic = true;
   bool _showArabized = true;
-  bool _showCoptic = true;
+  bool _showCoptic = false;
   bool _showEnglish = false;
   bool _seniorMode = false;
   bool _showSilentPrayers = false;
@@ -1242,9 +1242,9 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
       ),
       body: Column(
         children: [
-          // BAR 1: Modern Orsozoxi-style Unified Section Jump Bar + Context Shortcut (Agpeya / Season)
+          // BAR 1: 4 Canonical Stages of the Divine Liturgy + Quick Index Jump (Coptic Reader Style)
           Container(
-            padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+            padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
             decoration: BoxDecoration(
               color: p.surface,
               border: Border(
@@ -1254,126 +1254,99 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
             ),
             child: Row(
               children: [
-                // Clean Current-Section Jump Selector (replaces cluttered 2 rows + blocking FAB!)
                 Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      _showLiturgicalIndexSheet(liturgy);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: p.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: p.goldBorder),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.format_list_numbered_rtl_rounded, size: 15, color: p.accent),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              liturgy.sections[_activeMilestoneIdx.clamp(0, liturgy.sections.length - 1)].title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.cairo(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: p.ink,
-                              ),
-                            ),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final stage in [
+                          (0, '١. الحمل', 0),
+                          (1, '٢. الكلمة', 2.clamp(0, liturgy.sections.length - 1)),
+                          (2, '٣. المؤمنين', 5.clamp(0, liturgy.sections.length - 1)),
+                          (3, '٤. التناول', (liturgy.sections.length - 1).clamp(0, liturgy.sections.length - 1)),
+                        ]) ...[
+                          Builder(
+                            builder: (_) {
+                              final currentPhase = _phaseForSectionIndex(
+                                _activeMilestoneIdx,
+                                liturgy.sections.length,
+                              );
+                              final isActive = currentPhase == stage.$1;
+                              return Padding(
+                                padding: const EdgeInsets.only(left: 5),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(11),
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    _jumpToSection(stage.$3, liturgy.sections.length);
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isActive ? p.accent : p.surfaceSubtle,
+                                      borderRadius: BorderRadius.circular(11),
+                                      border: Border.all(
+                                        color: isActive ? p.accent : p.border,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      stage.$2,
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: isActive ? p.onAccent : p.ink,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'فهرس القداس',
-                            style: GoogleFonts.cairo(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.bold,
-                              color: p.accent,
-                            ),
-                          ),
-                          Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: p.accent),
                         ],
-                      ),
+                      ],
                     ),
                   ),
                 ),
-                const SizedBox(width: 7),
-                // Context-smart 1-tap shortcut: Agpeya during Offering of the Lamb, else Season selector
-                if (_activeMilestoneIdx == 0)
-                  InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.push(context, luxeRoute(const AgpeyaView()));
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: p.goldSoft,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: p.goldBorder),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.menu_book_rounded, size: 14, color: p.gold),
-                          const SizedBox(width: 4),
-                          Text(
-                            'الأجبية',
-                            style: GoogleFonts.cairo(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.bold,
-                              color: p.ink,
-                            ),
-                          ),
-                        ],
-                      ),
+                const SizedBox(width: 6),
+                InkWell(
+                  borderRadius: BorderRadius.circular(11),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    _showLiturgicalIndexSheet(liturgy);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
+                    decoration: BoxDecoration(
+                      color: p.goldSoft,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: p.goldBorder),
                     ),
-                  )
-                else
-                  PopupMenuButton<String>(
-                    initialValue: _activeSeasonKey,
-                    onSelected: _selectLiturgicalSeason,
-                    itemBuilder: (_) => _liturgicalSeasons
-                        .map((s) => PopupMenuItem(
-                              value: s.key,
-                              child: Text(
-                                '${s.label} • ${s.tune}',
-                                style: GoogleFonts.cairo(fontSize: 12),
-                              ),
-                            ))
-                        .toList(),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: p.goldSoft,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: p.goldBorder),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'طقس ${_liturgicalSeasons.firstWhere((s) => s.key == _activeSeasonKey).label}',
-                            style: GoogleFonts.cairo(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: p.ink,
-                            ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.format_list_numbered_rtl_rounded,
+                            size: 14, color: p.gold),
+                        const SizedBox(width: 4),
+                        Text(
+                          'فهرس القداس',
+                          style: GoogleFonts.cairo(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: p.ink,
                           ),
-                          Icon(Icons.arrow_drop_down_rounded, size: 16, color: p.gold),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
+                ),
               ],
             ),
           ),
 
-          // BAR 2: Single Calm Eye-Comfortable Toggle Strip (ع | م | ق | EN | خط كبير | طقس | ص.ك | القِسَم)
+          // BAR 2: Instant Role Filter (الكل | الشعب | الكاهن | الشماس) + Clean Language Toggles
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
@@ -1384,14 +1357,34 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _langTogglePill(p, 'ع', _showArabic, () {
+                  for (final role in const [
+                    ('all', 'الكل'),
+                    ('people', 'الشعب'),
+                    ('priest', 'الكاهن'),
+                    ('deacon', 'الشماس'),
+                  ]) ...[
+                    _roleQuickPill(
+                      p,
+                      label: role.$2,
+                      active: _activeRoleFilter == role.$1,
+                      onTap: () => setState(() => _activeRoleFilter = role.$1),
+                    ),
+                    const SizedBox(width: 5),
+                  ],
+                  Container(
+                    width: 1,
+                    height: 18,
+                    margin: const EdgeInsets.symmetric(horizontal: 5),
+                    color: p.border,
+                  ),
+                  _langTogglePill(p, 'عربي', _showArabic, () {
                     if (_showArabic && !_showArabized && !_showCoptic && !_showEnglish) {
                       return;
                     }
                     setState(() => _showArabic = !_showArabic);
                   }),
                   const SizedBox(width: 5),
-                  _langTogglePill(p, 'م', _showArabized && !_seniorMode, () {
+                  _langTogglePill(p, 'معرّب', _showArabized && !_seniorMode, () {
                     setState(() {
                       _seniorMode = false;
                       _showArabized = !_showArabized;
@@ -1399,7 +1392,7 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                     _saveReaderModePrefs();
                   }),
                   const SizedBox(width: 5),
-                  _langTogglePill(p, 'ق', _showCoptic && !_seniorMode, () {
+                  _langTogglePill(p, 'قبطي', _showCoptic && !_seniorMode, () {
                     setState(() {
                       _seniorMode = false;
                       _showCoptic = !_showCoptic;
@@ -1412,25 +1405,45 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                     _saveReaderModePrefs();
                   }),
                   const SizedBox(width: 5),
-                  _langTogglePill(p, 'خط كبير', _seniorMode, () {
-                    setState(() {
-                      _seniorMode = !_seniorMode;
-                      if (_seniorMode) {
-                        _showArabic = true;
-                      }
-                    });
-                    _saveReaderModePrefs();
-                  }),
-                  const SizedBox(width: 5),
                   _langTogglePill(p, 'طقس', _showRubrics, () {
                     setState(() => _showRubrics = !_showRubrics);
                     _saveReaderModePrefs();
                   }),
                   const SizedBox(width: 5),
-                  _langTogglePill(p, 'ص.ك', _showSilentPrayers, () {
-                    setState(() => _showSilentPrayers = !_showSilentPrayers);
+                  _langTogglePill(p, 'خط كبير', _seniorMode, () {
+                    setState(() {
+                      _seniorMode = !_seniorMode;
+                      if (_seniorMode) _showArabic = true;
+                    });
+                    _saveReaderModePrefs();
                   }),
                   const SizedBox(width: 6),
+                  if (_activeMilestoneIdx == 0) ...[
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        Navigator.push(context, luxeRoute(const AgpeyaView()));
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                        decoration: BoxDecoration(
+                          color: p.goldSoft,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: p.goldBorder),
+                        ),
+                        child: Text(
+                          'الأجبية',
+                          style: GoogleFonts.cairo(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: p.accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                  ],
                   InkWell(
                     borderRadius: BorderRadius.circular(10),
                     onTap: () {
@@ -1446,31 +1459,6 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                       ),
                       child: Text(
                         'القِسَم',
-                        style: GoogleFonts.cairo(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
-                          color: p.accent,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _sectionBySection = !_sectionBySection);
-                      if (_scrollController.hasClients) _scrollController.jumpTo(0);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: p.border),
-                      ),
-                      child: Text(
-                        _sectionBySection ? 'عرض كامل' : 'محطة بمحطة',
                         style: GoogleFonts.cairo(
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
@@ -2086,14 +2074,85 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
     );
   }
 
+  /// Detects major canonical liturgical transitions inside long sections so the reader
+  /// automatically renders crisp printed-Kholagy sub-header dividers (ending the "wall of text" feel!).
+  String? _detectLiturgicalSubHeader(LiturgyVerse v) {
+    final t = v.arabic.trim();
+    if (t.isEmpty || v.role == 'rubric' || v.role == 'priest_silent') return null;
+    if (t.startsWith('فلنشكر صانع الخيرات')) return 'صلاة الشكر';
+    if (t.startsWith('أيها السيد الرب يسوع المسيح الابن الوحيد') && t.contains('خبز')) {
+      return 'أوشية القرابين';
+    }
+    if (t.startsWith('قدوس الله، قدوس القوي') || t.startsWith('أجيوس')) return 'لحن أجيوس (التقديسات الثلاث)';
+    if (t.startsWith('صلوا من أجل الإنجيل')) return 'أوشية الإنجيل المقدس';
+    if (t.startsWith('بالحقيقة نؤمن بإله واحد')) return 'قانون الإيمان الأرثوذكسي';
+    if (t.startsWith('يا الله العظيم الأبدي') || t.startsWith('أيها الكائن السيد الرب')) {
+      return 'صلاة الصلح المقدسة';
+    }
+    if (t.startsWith('الرب مع جميعكم')) return 'بدء الأنافورا (قداس المؤمنين)';
+    if (t.startsWith('مستحق وعادل')) return 'بداية القداس (مستحق وعادل)';
+    if (t.startsWith('قدوس قدوس قدوس رب الصباؤوت')) return 'التسبحة الشاروبيمية';
+    if (t.startsWith('أخذ خبزاً على يديه الطاهرتين')) return 'كلمات التأسيس (التقديس)';
+    if (t.startsWith('اسجدوا لله بخوف ورعدة')) return 'حلول الروح القدس (الاستدعاء)';
+    if (t.startsWith('اذكر يا رب سلام كنيستك')) return 'الأواشي الصغار';
+    if (t.startsWith('لأن هذا يا رب هو أمر ابنك الوحيد')) return 'مجمع الآباء القديسين';
+    if (t.startsWith('هؤلاء وكل أحد يا رب')) return 'الترحيم (تذكار الراقدين)';
+    if (t.startsWith('القدسات للقديسين')) return 'القدسات للقديسين';
+    if (t.startsWith('آمين آمين آمين. أؤمن أؤمن أؤمن')) return 'الاعتراف الأخير';
+    if (t.startsWith('سبحوا الله في جميع قديسيه')) return 'مزمور ١٥٠ (التوزيع والتناول)';
+    return null;
+  }
+
+  Widget _buildSubHeaderDivider(AppPalette p, String label) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 8),
+      child: Row(
+        children: [
+          Expanded(child: Divider(color: p.goldBorder, thickness: 0.9)),
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            decoration: BoxDecoration(
+              color: p.goldSoft,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: p.goldBorder),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CopticCross(size: 11, color: p.gold),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: GoogleFonts.cairo(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: p.isDark ? p.gold : p.crimson,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: Divider(color: p.goldBorder, thickness: 0.9)),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFlowingLiturgicalLine(
     AppPalette p,
     LiturgyVerse verse,
     _LiturgyStyles styles,
   ) {
     if (verse.role == 'rubric') {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+      return Container(
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: p.crimson.withValues(alpha: p.isDark ? 0.10 : 0.06),
+          borderRadius: BorderRadius.circular(10),
+          border: Border(right: BorderSide(color: p.crimson, width: 2.5)),
+        ),
         child: Text(verse.arabic, style: styles.rubric),
       );
     }
@@ -2104,10 +2163,16 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
     final bool isPeople = verse.role == 'people';
 
     final Color roleColor = isSilent
-        ? const Color(0xFF7D61A8)
+        ? const Color(0xFF8B6BC2)
         : (isPriest
             ? p.crimson
-            : (isDeacon ? const Color(0xFF3E6D96) : (p.isDark ? p.gold : p.accent)));
+            : (isDeacon ? const Color(0xFF3A7BB8) : (p.isDark ? p.gold : p.accent)));
+
+    final IconData roleIcon = isSilent
+        ? Icons.lock_outline_rounded
+        : (isPriest
+            ? Icons.church_outlined
+            : (isDeacon ? Icons.record_voice_over_outlined : Icons.groups_outlined));
 
     final String roleLabel = verse.roleArabic.isNotEmpty
         ? verse.roleArabic
@@ -2116,162 +2181,227 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
     final matchedHymnKw = _matchLiturgicalHymnKeyword(verse);
     final hasArabized = verse.arabized.isNotEmpty;
     final hasCoptic = verse.coptic.isNotEmpty && verse.coptic != verse.arabized;
+    final subHeader = _detectLiturgicalSubHeader(verse);
 
-    final Color? blockBg = isSilent
+    final Color blockBg = isSilent
         ? p.surfaceSubtle
-        : (isPeople && _layoutMode == 'kholagy_book'
-            ? p.goldSoft.withValues(alpha: p.isDark ? 0.55 : 0.65)
-            : null);
+        : (isPeople
+            ? p.goldSoft.withValues(alpha: p.isDark ? 0.55 : 0.70)
+            : (isDeacon
+                ? const Color(0xFF3A7BB8).withValues(alpha: p.isDark ? 0.08 : 0.05)
+                : p.surface));
 
-    return GestureDetector(
+    final card = GestureDetector(
       onLongPress: () => _copyVerseText(verse.arabic),
       child: Container(
-        padding: EdgeInsets.fromLTRB(
-          isPeople || isSilent ? 14 : 6,
-          11,
-          isPeople || isSilent ? 14 : 6,
-          12,
-        ),
-        margin: EdgeInsets.symmetric(vertical: isPeople || isSilent ? 5 : 1),
+        margin: const EdgeInsets.symmetric(vertical: 5),
         decoration: BoxDecoration(
           color: blockBg,
-          borderRadius: isPeople || isSilent ? BorderRadius.circular(14) : null,
-          border: isSilent
-              ? Border.all(color: p.border)
-              : isPeople && _layoutMode == 'kholagy_book'
-                  ? Border.all(color: p.goldBorder.withValues(alpha: 0.7))
-                  : Border(
-                      bottom: BorderSide(color: p.border.withValues(alpha: 0.65), width: 0.7),
-                    ),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isPeople
+                ? p.goldBorder.withValues(alpha: 0.85)
+                : p.border.withValues(alpha: 0.75),
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(13),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(14, 11, 13, 12),
+            decoration: BoxDecoration(
+              border: Border(
+                right: BorderSide(color: roleColor, width: 4),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: roleColor.withValues(alpha: p.isDark ? 0.16 : 0.10),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    roleLabel,
-                    style: styles.roleBadge.copyWith(color: roleColor),
-                  ),
-                ),
-                const Spacer(),
-                if (matchedHymnKw != null)
-                  GestureDetector(
-                    onTap: () => _openMatchedHymn(matchedHymnKw),
-                    child: Container(
+                Row(
+                  children: [
+                    Container(
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                       decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: p.goldBorder),
+                        color: roleColor.withValues(alpha: p.isDark ? 0.18 : 0.11),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.music_note_rounded, size: 13, color: p.accent),
-                          const SizedBox(width: 4),
-                          Text('سماع اللحن', style: styles.hymnChip),
+                          Icon(roleIcon, size: 12.5, color: roleColor),
+                          const SizedBox(width: 5),
+                          Text(
+                            roleLabel,
+                            style: styles.roleBadge.copyWith(color: roleColor),
+                          ),
                         ],
                       ),
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 7),
-
-            // Mode A: Parallel 2-Column Coptic Reader Style (NO IntrinsicHeight — zero double-layout lag!)
-            if (!_seniorMode &&
-                _layoutMode == 'coptic_reader' &&
-                ((_showArabized && hasArabized) || (_showCoptic && hasCoptic))) ...[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (_showArabic)
-                    Expanded(
-                      flex: 11,
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 10),
-                        child: Text(
-                          verse.arabic,
-                          style: isPeople ? styles.arabicBold : styles.arabic,
+                    const Spacer(),
+                    if (matchedHymnKw != null)
+                      GestureDetector(
+                        onTap: () => _openMatchedHymn(matchedHymnKw),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: p.surface,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: p.goldBorder),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.music_note_rounded, size: 13, color: p.accent),
+                              const SizedBox(width: 4),
+                              Text('سماع اللحن', style: styles.hymnChip),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  Expanded(
-                    flex: 9,
-                    child: Container(
-                      padding: _showArabic ? const EdgeInsets.only(right: 10) : EdgeInsets.zero,
-                      decoration: _showArabic
-                          ? BoxDecoration(
-                              border: Border(
-                                right: BorderSide(color: p.border, width: 1),
-                              ),
-                            )
-                          : null,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (_showArabized && hasArabized)
-                            Text(verse.arabized, style: styles.arabized),
-                          if (_showCoptic && hasCoptic) ...[
-                            if (_showArabized && hasArabized) const SizedBox(height: 6),
-                            Text(
-                              verse.coptic,
-                              textDirection: TextDirection.ltr,
-                              textAlign: TextAlign.left,
-                              style: styles.coptic,
+                  ],
+                ),
+                const SizedBox(height: 8),
+
+                // Mode A: Parallel 2-Column Coptic Reader Style
+                if (!_seniorMode &&
+                    _layoutMode == 'coptic_reader' &&
+                    ((_showArabized && hasArabized) || (_showCoptic && hasCoptic))) ...[
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_showArabic)
+                        Expanded(
+                          flex: 11,
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 10),
+                            child: Text(
+                              verse.arabic,
+                              style: isPeople ? styles.arabicBold : styles.arabic,
                             ),
-                          ],
-                        ],
+                          ),
+                        ),
+                      Expanded(
+                        flex: 9,
+                        child: Container(
+                          padding: _showArabic ? const EdgeInsets.only(right: 10) : EdgeInsets.zero,
+                          decoration: _showArabic
+                              ? BoxDecoration(
+                                  border: Border(
+                                    right: BorderSide(color: p.border, width: 1),
+                                  ),
+                                )
+                              : null,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (_showArabized && hasArabized)
+                                Text(verse.arabized, style: styles.arabized),
+                              if (_showCoptic && hasCoptic) ...[
+                                if (_showArabized && hasArabized) const SizedBox(height: 6),
+                                Text(
+                                  verse.coptic,
+                                  textDirection: TextDirection.ltr,
+                                  textAlign: TextAlign.left,
+                                  style: styles.coptic,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
+                  if (_showEnglish && verse.english.trim().isNotEmpty) ...[
+                    const SizedBox(height: 7),
+                    Divider(color: p.border.withValues(alpha: 0.5), height: 1),
+                    const SizedBox(height: 6),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(verse.english, style: styles.english),
+                    ),
+                  ],
+                ] else ...[
+                  if (_showArabic)
+                    Text(
+                      verse.arabic,
+                      style: isPeople ? styles.arabicBold : styles.arabic,
+                    ),
+                  if (_showEnglish && verse.english.trim().isNotEmpty) ...[
+                    const SizedBox(height: 7),
+                    Divider(color: p.border.withValues(alpha: 0.45), height: 1),
+                    const SizedBox(height: 6),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(verse.english, style: styles.english),
+                    ),
+                  ],
+                  if (!_seniorMode && _showArabized && _layoutMode != 'arabic' && hasArabized) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: p.surfaceSubtle.withValues(alpha: p.isDark ? 0.6 : 0.75),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Text(verse.arabized, style: styles.arabized),
+                    ),
+                  ],
+                  if (!_seniorMode &&
+                      _showCoptic &&
+                      (_layoutMode == 'tri' || _layoutMode == 'kholagy_book') &&
+                      hasCoptic) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      verse.coptic,
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.left,
+                      style: styles.coptic,
+                    ),
+                  ],
                 ],
-              ),
-              if (_showEnglish && verse.english.trim().isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(verse.english, style: styles.english),
-                ),
               ],
-            ] else ...[
-              if (_showArabic)
-                Text(
-                  verse.arabic,
-                  style: isPeople ? styles.arabicBold : styles.arabic,
-                ),
-              if (_showEnglish && verse.english.trim().isNotEmpty) ...[
-                const SizedBox(height: 5),
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(verse.english, style: styles.english),
-                ),
-              ],
-              if (!_seniorMode && _showArabized && _layoutMode != 'arabic' && hasArabized) ...[
-                const SizedBox(height: 5),
-                Text(verse.arabized, style: styles.arabized),
-              ],
-              if (!_seniorMode &&
-                  _showCoptic &&
-                  (_layoutMode == 'tri' || _layoutMode == 'kholagy_book') &&
-                  hasCoptic) ...[
-                const SizedBox(height: 5),
-                Text(
-                  verse.coptic,
-                  textDirection: TextDirection.ltr,
-                  textAlign: TextAlign.left,
-                  style: styles.coptic,
-                ),
-              ],
-            ],
-          ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (subHeader != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildSubHeaderDivider(p, subHeader),
+          card,
+        ],
+      );
+    }
+    return card;
+  }
+
+  Widget _roleQuickPill(
+    AppPalette p, {
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+        decoration: BoxDecoration(
+          color: active ? p.gold : p.surface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: active ? p.gold : p.border),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.cairo(
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            color: active ? Colors.black : p.ink,
+          ),
         ),
       ),
     );

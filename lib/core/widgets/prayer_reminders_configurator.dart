@@ -255,7 +255,7 @@ class _PrayerRemindersConfiguratorState
                 secondary: Icon(Icons.record_voice_over_rounded,
                     color: _optInVoiceGreeting ? p.accent : p.inkMuted, size: 20),
                 title: Text(
-                  'نغمة تذكير بصوت مصري دافئ (والموبايل مقفول)',
+                  'نغمة جرس الكنيسة الهادئ ⛪',
                   style: GoogleFonts.cairo(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
@@ -263,7 +263,7 @@ class _PrayerRemindersConfiguratorState
                   ),
                 ),
                 subtitle: Text(
-                  'صوت راجل بالعامية المصرية يفكّرك بوقت كل صلاة تلقائياً حتى من غير ما تفتح الإشعار',
+                  'دقة جرس كنيسة دافئ تفكّرك بوقت الصلاة تلقائياً والموبايل مقفول (ولو قفلته يرجع لنغمة موبايلك العادية)',
                   style: GoogleFonts.cairo(fontSize: 10.5, color: p.inkMuted),
                 ),
                 value: _optInVoiceGreeting,

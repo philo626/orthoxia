@@ -16,6 +16,7 @@ import '../../models/liturgy_model.dart';
 import '../../providers/church_mode_provider.dart';
 import '../../providers/liturgy_provider.dart';
 import '../../providers/theme_provider.dart';
+import 'widgets/liturgy_seasonal_sheet.dart';
 import '../hymns/hymn_detail_view.dart';
 import '../liturgical/agpeya_view.dart';
 import '../liturgical/fractions_library_view.dart';
@@ -1143,6 +1144,17 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'متغيرات المناسبات الـ ١٢ والأوشية وقراءات النهاردة',
+            icon: Icon(Icons.auto_awesome_rounded, size: 20, color: p.gold),
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              LiturgySeasonalSheet.show(
+                context,
+                dailyReadings: _dailyReadings,
+              );
+            },
+          ),
           GestureDetector(
             onTap: () {
               HapticFeedback.selectionClick();

@@ -10,6 +10,7 @@ import '../../core/widgets/luxe_widgets.dart';
 import '../../providers/liturgy_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../liturgies/liturgy_reader_view.dart';
+import '../liturgies/widgets/liturgy_seasonal_sheet.dart';
 
 /// Complete Raising of Incense (رفع بخور عشية وباكر) Reader — Modern Calm Sanctuary Style:
 /// - Orsozoxi-clear canonical section jump selector + Prev/Next navigation
@@ -116,6 +117,15 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'أرباع الناقوس الموسمية والأوشية (١٢ مناسبة)',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.auto_awesome_rounded, size: 19, color: p.gold),
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              LiturgySeasonalSheet.show(context, focusCymbalsOnly: true);
+            },
+          ),
           // Vespers / Matins sleek toggle
           Container(
             margin: const EdgeInsets.symmetric(vertical: 10),

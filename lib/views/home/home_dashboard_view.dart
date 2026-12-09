@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/services/app_release_helper.dart';
 import '../../core/services/coptic_calendar_service.dart';
 import '../../core/services/coptic_fast_service.dart';
+import '../../core/services/home_widget_sync_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/patron_saint_service.dart';
 import '../../core/services/reading_state_service.dart';
@@ -138,6 +139,13 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
       final releaseHelper = AppReleaseHelper();
       _updateNotice = await releaseHelper.checkForSoftUpdate();
       _showReviewCard = await releaseHelper.recordActiveDayAndCheckReview();
+      if (mounted) {
+        final tp = context.read<SpiritualTrackerProvider>();
+        HomeWidgetSyncService().syncToHomeWidget(
+          streakDays: tp.activeStreakDays,
+          prayedToday: tp.todayLog.hasAnyActivity,
+        );
+      }
     } catch (_) {
     } finally {
       if (mounted) {

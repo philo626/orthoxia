@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+import 'package:encrypt/encrypt.dart' as enc;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../core/services/home_widget_sync_service.dart';
@@ -814,5 +818,108 @@ class SpiritualTrackerProvider with ChangeNotifier {
   String get encouragingVerse {
     final daily = getDailyEncouragement();
     return '${daily.verse} (${daily.reference})';
+  }
+
+  // ===========================================================================
+  // AES-256-GCM ENCRYPTED BACKUP & RESTORE («نسخة احتياطية مشفّرة لنوتتك»)
+  // ===========================================================================
+
+  static const String _backupPrefix = 'ORTHODOXIA_NOTEBOOK_V1:';
+
+  enc.Key _derivePassphraseKey(String passphrase, List<int> salt) {
+    // Pure-Dart deterministic 32-byte key stretching (zero external transitive import)
+    final src = <int>[...utf8.encode(passphrase.trim()), ...salt];
+    final out = Uint8List(32);
+    int state = 0x9E3779B9;
+    for (int round = 0; round < 64; round++) {
+      for (int i = 0; i < src.length; i++) {
+        state = ((state * 31) ^ src[i] ^ (round * 17)) & 0xFFFFFFFF;
+        out[(i + round) & 31] ^= (state & 0xFF);
+        out[(i + round + 13) & 31] =
+            (out[(i + round + 13) & 31] + ((state >> 8) & 0xFF)) & 0xFF;
+      }
+    }
+    return enc.Key(out);
+  }
+
+  /// Exports all spiritual logs & personal prayer requests encrypted with AES-256-GCM
+  /// under the user's chosen [passphrase] so they can safely transfer to a new phone.
+  String exportEncryptedBackup(String passphrase) {
+    if (passphrase.trim().length < 4) {
+      throw ArgumentError('كلمة السر لازم تكون ٤ حروف أو أرقام على الأقل');
+    }
+    final payload = jsonEncode({
+      'v': 1,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'logs': _logs.map((l) => l.toJson()).toList(),
+      'prayers': _prayerRequests.map((r) => r.toJson()).toList(),
+    });
+
+    final rng = Random.secure();
+    final salt = List<int>.generate(16, (_) => rng.nextInt(256));
+    final ivBytes = List<int>.generate(12, (_) => rng.nextInt(256));
+    final key = _derivePassphraseKey(passphrase, salt);
+    final encrypter = enc.Encrypter(enc.AES(key, mode: enc.AESMode.gcm));
+    final encrypted = encrypter.encrypt(payload, iv: enc.IV(Uint8List.fromList(ivBytes)));
+
+    final envelope = jsonEncode({
+      's': base64Encode(salt),
+      'iv': base64Encode(ivBytes),
+      'ct': encrypted.base64,
+    });
+    return '$_backupPrefix${base64Encode(utf8.encode(envelope))}';
+  }
+
+  /// Decrypts and merges an encrypted backup string produced by [exportEncryptedBackup].
+  Future<(bool, String)> importEncryptedBackup(String rawBackup, String passphrase) async {
+    final clean = rawBackup.trim();
+    if (!clean.startsWith(_backupPrefix)) {
+      return (false, 'النص ده مش نسخة احتياطية صالحة من أرثوذكسيا.');
+    }
+    if (passphrase.trim().length < 4) {
+      return (false, 'من فضلك اكتب كلمة السر اللي حفظت بيها النسخة.');
+    }
+    try {
+      final b64Env = clean.substring(_backupPrefix.length).trim();
+      final env = jsonDecode(utf8.decode(base64Decode(b64Env))) as Map<String, dynamic>;
+      final salt = base64Decode('${env['s']}');
+      final ivBytes = base64Decode('${env['iv']}');
+      final ct = '${env['ct']}';
+
+      final key = _derivePassphraseKey(passphrase, salt);
+      final encrypter = enc.Encrypter(enc.AES(key, mode: enc.AESMode.gcm));
+      final plain = encrypter.decrypt64(ct, iv: enc.IV(Uint8List.fromList(ivBytes)));
+      final data = jsonDecode(plain) as Map<String, dynamic>;
+
+      final importedLogs = (data['logs'] as List? ?? [])
+          .map((e) => SpiritualLog.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+      final importedPrayers = (data['prayers'] as List? ?? [])
+          .map((e) => PersonalPrayerRequest.fromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+
+      // Merge logs by date (keeping imported entries for any date not already logged or merging)
+      final logMap = {for (final l in _logs) l.date: l};
+      for (final l in importedLogs) {
+        logMap[l.date] = l;
+      }
+      _logs = logMap.values.toList()..sort((a, b) => a.date.compareTo(b.date));
+      await _storage.saveSpiritualLogs(_logs);
+
+      final prayerMap = {for (final r in _prayerRequests) r.id: r};
+      for (final r in importedPrayers) {
+        prayerMap[r.id] = r;
+      }
+      _prayerRequests = prayerMap.values.toList();
+      await _storage.savePersonalPrayerRequests(_prayerRequests);
+
+      notifyListeners();
+      return (
+        true,
+        'تم استرجاع النسخة المشفّرة بنجاح ✓ (${importedLogs.length} يوم • ${importedPrayers.length} طلبة صلاة)',
+      );
+    } catch (_) {
+      return (false, 'كلمة السر غلط أو كود النسخة الاحتياطية ناقص.');
+    }
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../core/services/coptic_calendar_service.dart';
 import '../../core/services/security_guard_service.dart';
 import '../../core/services/storage_service.dart';
@@ -179,6 +180,193 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
       _reflectionCtrl.text = targetLog.reflectionNote;
       _noteJustSaved = false;
     });
+  }
+
+  void _openEncryptedBackupSheet(
+    BuildContext context,
+    SpiritualTrackerProvider trackerProv,
+  ) {
+    final p = context.palette;
+    final passCtrl = TextEditingController();
+    final restoreCtrl = TextEditingController();
+    bool isRestoreMode = false;
+    String? statusMsg;
+    bool isError = false;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: p.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            14,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: p.border,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Icon(Icons.shield_rounded, color: p.gold, size: 22),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'نسخة احتياطية مشفّرة لنوتتك 🔐',
+                          style: AppTypography.sacred(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: p.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'احفظ كل صلواتك ومذكراتك وطلباتك في كود مشفّر (AES-256) عشان لو غيّرت موبايلك متضيعش حاجة.',
+                    style: AppTypography.ui(fontSize: 12, color: p.inkSecondary, height: 1.5),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _vaultTabPill(
+                          p: p,
+                          label: 'حفظ نسخة جديدة',
+                          selected: !isRestoreMode,
+                          onTap: () => setSheet(() {
+                            isRestoreMode = false;
+                            statusMsg = null;
+                          }),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _vaultTabPill(
+                          p: p,
+                          label: 'استرجاع نسخة سابقة',
+                          selected: isRestoreMode,
+                          onTap: () => setSheet(() {
+                            isRestoreMode = true;
+                            statusMsg = null;
+                          }),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: passCtrl,
+                    obscureText: true,
+                    style: AppTypography.ui(color: p.ink, fontSize: 13.5),
+                    decoration: const InputDecoration(
+                      hintText: 'كلمة سر التشفير (٤ حروف أو أرقام على الأقل)',
+                      prefixIcon: Icon(Icons.key_rounded, size: 19),
+                    ),
+                  ),
+                  if (isRestoreMode) ...[
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: restoreCtrl,
+                      maxLines: 3,
+                      style: AppTypography.ui(color: p.ink, fontSize: 12),
+                      decoration: const InputDecoration(
+                        hintText: 'الصق هنا كود النسخة الاحتياطية (ORTHODOXIA_NOTEBOOK_V1:...)',
+                      ),
+                    ),
+                  ],
+                  if (statusMsg != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      statusMsg!,
+                      style: AppTypography.ui(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: isError ? p.danger : p.sage,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  ElevatedButton.icon(
+                    onPressed: () async {
+                      HapticFeedback.mediumImpact();
+                      if (!isRestoreMode) {
+                        try {
+                          final code = trackerProv.exportEncryptedBackup(passCtrl.text);
+                          await Clipboard.setData(ClipboardData(text: code));
+                          if (!ctx.mounted) return;
+                          Navigator.pop(ctx);
+                          await SharePlus.instance.share(
+                            ShareParams(
+                              text: code,
+                              subject: 'نسخة احتياطية مشفّرة — نوتتي الروحية (أرثوذكسيا)',
+                            ),
+                          );
+                        } catch (e) {
+                          setSheet(() {
+                            isError = true;
+                            statusMsg = 'اكتب كلمة سر ٤ حروف أو أرقام على الأقل.';
+                          });
+                        }
+                      } else {
+                        final (ok, msg) = await trackerProv.importEncryptedBackup(
+                          restoreCtrl.text,
+                          passCtrl.text,
+                        );
+                        setSheet(() {
+                          isError = !ok;
+                          statusMsg = msg;
+                        });
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: p.gold,
+                      foregroundColor: const Color(0xFF0A1224),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                    icon: Icon(
+                      isRestoreMode ? Icons.restore_rounded : Icons.share_rounded,
+                      size: 19,
+                    ),
+                    label: Text(
+                      isRestoreMode
+                          ? 'فك التشفير واسترجاع النوتة ✓'
+                          : 'تشفير ومشاركة / حفظ النسخة الاحتياطية 🔐',
+                      style: AppTypography.ui(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0A1224),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _openAddPrayerRequestSheet(
@@ -707,6 +895,11 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
               ],
             ),
             actions: [
+              IconButton(
+                tooltip: 'نسخة احتياطية مشفّرة (حفظ / استرجاع)',
+                onPressed: () => _openEncryptedBackupSheet(context, trackerProv),
+                icon: Icon(Icons.shield_outlined, size: 20, color: p.gold),
+              ),
               IconButton(
                 tooltip: 'ملخص آخر ٣٠ يوماً قبل الاعتراف',
                 onPressed: () {

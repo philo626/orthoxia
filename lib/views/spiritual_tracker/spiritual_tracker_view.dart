@@ -1059,12 +1059,17 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                                     trackerProv.logForDate(_selectedDateIso);
                                 final updatedScore = trackerProv
                                     .progressScoreForLog(updatedLog);
+                                final isFullRule = updatedScore >= 1.0;
                                 SacredCelebrationOverlay.show(
                                   context,
-                                  title: updatedScore >= 1.0
-                                      ? 'أتممت قانونك اليوم ☦'
-                                      : 'الرب يتقبل صلاتك ☦',
+                                  title: isFullRule
+                                      ? 'أتممت قانونك اليوم! 👑'
+                                      : 'الرب يتقبل صلاتك ☦️',
                                   subtitle: 'صلاة ${h.label}',
+                                  badgeIcon: isFullRule
+                                      ? Icons.emoji_events_rounded
+                                      : Icons.church_rounded,
+                                  isGrandMilestone: isFullRule,
                                 );
                               } else {
                                 HapticFeedback.selectionClick();
@@ -1091,8 +1096,10 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                           if (!wasDone) {
                             SacredCelebrationOverlay.show(
                               context,
-                              title: 'بارك الرب قراءتك ☦',
-                              subtitle: 'سراج لرجلي كلامك ونور لسبيلي',
+                              title: 'بارك الرب قراءتك اليوم ☦️',
+                              subtitle: 'ورد الكتاب المقدس',
+                              verse: '«سِرَاجٌ لِرِجْلِي كَلاَمُكَ وَنُورٌ لِسَبِيلِي»',
+                              badgeIcon: Icons.menu_book_rounded,
                             );
                           } else {
                             HapticFeedback.selectionClick();
@@ -1154,8 +1161,19 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                             : 'دقايق هادية من قلبك مع ربنا',
                         done: activeLog.personalPrayerMinutes > 0,
                         onTap: () {
-                          HapticFeedback.lightImpact();
+                          final wasDone = activeLog.personalPrayerMinutes > 0;
                           trackerProv.toggleHeartPrayerForDate(_selectedDateIso);
+                          if (!wasDone) {
+                            SacredCelebrationOverlay.show(
+                              context,
+                              title: 'أجمل وقت هو وقتك مع ربنا 🕊️',
+                              subtitle: 'خلوة وصلاة خاصة',
+                              verse: '«أَبُوكَ الَّذِي يَرَى فِي الْخَفَاءِ يُجَازِيكَ عَلاَنِيَةً»',
+                              badgeIcon: Icons.self_improvement_rounded,
+                            );
+                          } else {
+                            HapticFeedback.lightImpact();
+                          }
                         },
                       ),
                       const SizedBox(height: 10),
@@ -1171,8 +1189,19 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                             : 'يا ربي يسوع المسيح ارحمني',
                         done: activeLog.metanoiasCount > 0,
                         onTap: () {
-                          HapticFeedback.lightImpact();
+                          final wasDone = activeLog.metanoiasCount > 0;
                           trackerProv.toggleMetanoiasForDate(_selectedDateIso);
+                          if (!wasDone) {
+                            SacredCelebrationOverlay.show(
+                              context,
+                              title: 'الرب يقبل اتضاعك وصلاتك ☦️',
+                              subtitle: 'صلاة يسوع والمطانيات',
+                              verse: '«يَا رَبِّي يَسُوعَ الْمَسِيحِ ابْنَ اللهِ، ارْحَمْنِي أَنَا الْخَاطِئَ»',
+                              badgeIcon: Icons.spa_rounded,
+                            );
+                          } else {
+                            HapticFeedback.lightImpact();
+                          }
                         },
                       ),
                       const SizedBox(height: 10),
@@ -1187,8 +1216,19 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                             activeLog.keptFasting ? 'تم بسلام ✓' : 'حسب طقس اليوم',
                         done: activeLog.keptFasting,
                         onTap: () {
-                          HapticFeedback.lightImpact();
+                          final wasDone = activeLog.keptFasting;
                           trackerProv.toggleFastingForDate(_selectedDateIso);
+                          if (!wasDone) {
+                            SacredCelebrationOverlay.show(
+                              context,
+                              title: 'صوم مقبول بنعمة ربنا ✨',
+                              subtitle: 'الصوم وضبط النفس',
+                              verse: '«لَيْسَ بِالْخُبْزِ وَحْدَهُ يَحْيَا الإِنْسَانُ، بَلْ بِكُلِّ كَلِمَةٍ تَخْرُجُ مِنْ فَمِ اللهِ»',
+                              badgeIcon: Icons.restaurant_rounded,
+                            );
+                          } else {
+                            HapticFeedback.lightImpact();
+                          }
                         },
                       ),
                       const SizedBox(height: 10),
@@ -1204,8 +1244,20 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                             : 'اضغط لو حضرت قداس وتناولت',
                         done: activeLog.tookCommunion,
                         onTap: () {
-                          HapticFeedback.lightImpact();
+                          final wasDone = activeLog.tookCommunion;
                           trackerProv.toggleCommunionForDate(_selectedDateIso);
+                          if (!wasDone) {
+                            SacredCelebrationOverlay.show(
+                              context,
+                              title: 'مبروك نعمة التناول المقدس 👑',
+                              subtitle: 'الأسرار الإلهية المقدسة',
+                              verse: '«مَنْ يَأْكُلُ جَسَدِي وَيَشْرَبُ دَمِي يَثْبُتُ فِيَّ وَأَنَا فِيهِ»',
+                              badgeIcon: Icons.church_rounded,
+                              isGrandMilestone: true,
+                            );
+                          } else {
+                            HapticFeedback.lightImpact();
+                          }
                         },
                       ),
                       const SizedBox(height: 10),
@@ -1221,8 +1273,19 @@ class _SpiritualTrackerViewState extends State<SpiritualTrackerView> {
                             : 'كلمة طيبة أو مساعدة بسيطة',
                         done: activeLog.actsOfCharity,
                         onTap: () {
-                          HapticFeedback.lightImpact();
+                          final wasDone = activeLog.actsOfCharity;
                           trackerProv.toggleCharityForDate(_selectedDateIso);
+                          if (!wasDone) {
+                            SacredCelebrationOverlay.show(
+                              context,
+                              title: 'فرّحت قلب المسيح النهاردة ❤️',
+                              subtitle: 'عمل محبة وخير',
+                              verse: '«بِمَا أَنَّكُمْ فَعَلْتُمُوهُ بِأَحَدِ إِخْوَتِي هؤُلاَءِ الأَصَاغِرِ، فَبِي فَعَلْتُمْ»',
+                              badgeIcon: Icons.volunteer_activism_rounded,
+                            );
+                          } else {
+                            HapticFeedback.lightImpact();
+                          }
                         },
                       ),
                       const SizedBox(height: 10),

@@ -9,6 +9,7 @@ import '../../core/services/shared_reading_plan_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/sacred_celebration_overlay.dart';
 import '../../models/bible_model.dart';
 import '../../providers/bible_provider.dart';
 import 'bible_reader_view.dart';
@@ -197,13 +198,20 @@ class _BibleReadingPlansViewState extends State<BibleReadingPlansView> {
     await prefs.setString(_kSelectedPlanKey, _selectedPlanId);
   }
 
-  Future<void> _toggleDayDone(String planId, int dayNum) async {
+  Future<void> _toggleDayDone(
+    String planId,
+    int dayNum, {
+    String? planTitle,
+    int? totalDays,
+    bool celebrate = false,
+  }) async {
     HapticFeedback.mediumImpact();
     final set = _completedDaysByPlan.putIfAbsent(planId, () => <int>{});
-    if (set.contains(dayNum)) {
-      set.remove(dayNum);
-    } else {
+    final added = !set.contains(dayNum);
+    if (added) {
       set.add(dayNum);
+    } else {
+      set.remove(dayNum);
     }
     setState(() {});
     final prefs = await SharedPreferences.getInstance();
@@ -211,6 +219,20 @@ class _BibleReadingPlansViewState extends State<BibleReadingPlansView> {
       'bible_plan_done_$planId',
       set.map((e) => '$e').toList(),
     );
+
+    if (added && celebrate && mounted) {
+      final finished = totalDays != null && set.length >= totalDays;
+      SacredCelebrationOverlay.show(
+        context,
+        title: finished ? 'أتممت ختمة الكتاب بنعمة ربنا! 👑' : 'بارك الرب قراءتك اليوم ☦️',
+        subtitle: planTitle != null
+            ? 'اليوم $dayNum • ${set.length} من ${totalDays ?? dayNum} يوماً'
+            : 'أتممت ورد اليوم $dayNum',
+        verse: '«سِرَاجٌ لِرِجْلِي كَلاَمُكَ وَنُورٌ لِسَبِيلِي»',
+        badgeIcon: finished ? Icons.emoji_events_rounded : Icons.menu_book_rounded,
+        isGrandMilestone: finished || set.length % 7 == 0,
+      );
+    }
   }
 
   static List<BibleBook> _filterBooks(String filterMode, List<BibleBook> allBooks) {
@@ -1349,408 +1371,799 @@ class _BibleReadingPlansViewState extends State<BibleReadingPlansView> {
 
     return Scaffold(
       backgroundColor: p.canvas,
-      appBar: AppBar(
-        backgroundColor: p.canvas,
-        foregroundColor: p.ink,
-        title: Text(
-          'خطط قراءة الكتاب المقدس',
-          style: GoogleFonts.amiri(
-            fontSize: 22,
-            fontWeight: FontWeight.bold,
-            color: p.ink,
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'اقرأ مع صحابك أو أسرة الخدمة',
-            icon: Icon(Icons.groups_rounded, color: p.gold),
-            onPressed: () => _openSharedGroupsSheet(plan, doneSet.length),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: TextButton.icon(
-              onPressed: () => _openSmartPlanDesigner(bible.allBooks),
-              icon: Icon(Icons.auto_awesome_rounded, size: 17, color: p.gold),
-              label: Text(
-                'صمّم خطتك',
-                style: GoogleFonts.cairo(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: p.accent,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (p.isDark)
+            Container(
+              decoration: const BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(0, -0.65),
+                  radius: 1.15,
+                  colors: [
+                    Color(0xFF1F315D),
+                    Color(0xFF111C38),
+                    Color(0xFF0A1020),
+                  ],
                 ),
               ),
             ),
-          ),
-        ],
-      ),
-      body: _loading || bible.isLoading
-          ? Center(child: CircularProgressIndicator(color: p.accent))
-          : CustomScrollView(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // CTA Banner: Smart Custom Plan Designer
-                        InkWell(
-                          borderRadius: BorderRadius.circular(18),
-                          onTap: () => _openSmartPlanDesigner(bible.allBooks),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  p.accent.withValues(alpha: p.isDark ? 0.25 : 0.14),
-                                  p.goldSoft,
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: p.goldBorder),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(9),
-                                  decoration: BoxDecoration(
-                                    color: p.surface,
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(color: p.goldBorder),
-                                  ),
-                                  child: Icon(Icons.tune_rounded, color: p.gold, size: 20),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'صمّم خطتك على مقاس وقتك ✨',
-                                        style: GoogleFonts.cairo(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.bold,
-                                          color: p.ink,
-                                        ),
-                                      ),
-                                      Text(
-                                        'اختار عايز تختمه في قد إيه أو تقرأ كام دقيقة في اليوم ونرشحلك الأفضل',
-                                        style: GoogleFonts.cairo(
-                                          fontSize: 11,
-                                          color: p.inkSecondary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Icon(Icons.chevron_left_rounded, color: p.accent),
-                              ],
-                            ),
+          SafeArea(
+            child: _loading || bible.isLoading
+                ? Center(child: CircularProgressIndicator(color: p.accent))
+                : CustomScrollView(
+                    slivers: [
+                      SliverAppBar(
+                        backgroundColor: Colors.transparent,
+                        foregroundColor: p.ink,
+                        pinned: true,
+                        elevation: 0,
+                        scrolledUnderElevation: 0,
+                        title: Text(
+                          'خطط قراءة الكتاب المقدس',
+                          style: GoogleFonts.amiri(
+                            fontSize: 23,
+                            fontWeight: FontWeight.bold,
+                            color: p.ink,
                           ),
                         ),
+                      ),
 
-                        const SizedBox(height: 12),
-
-                        // Plan Selector Pills (Custom + Canonical)
-                        SizedBox(
-                          height: 40,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: plans.length,
-                            separatorBuilder: (_, _) => const SizedBox(width: 8),
-                            itemBuilder: (_, idx) {
-                              final pl = plans[idx];
-                              final sel = pl.id == plan.id;
-                              return ChoiceChip(
-                                showCheckmark: false,
-                                selected: sel,
-                                selectedColor: p.accent,
-                                backgroundColor: p.surface,
-                                side: BorderSide(color: sel ? p.accent : p.border),
-                                label: Text(
-                                  pl.isCustom
-                                      ? '⭐ ${pl.title.split('(').first.trim()}'
-                                      : pl.title.split('(').first.trim(),
-                                  style: GoogleFonts.cairo(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: sel ? p.onAccent : p.ink,
-                                  ),
-                                ),
-                                onSelected: (_) => _selectPlan(pl.id),
-                              );
-                            },
-                          ),
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        // Active Plan Hero Progress Card
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: p.surface,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: p.goldBorder),
-                          ),
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              // 1. Dual Royal Action Spotlight Row (Smart Designer + Read With Friends)
                               Row(
                                 children: [
-                                  CopticCross(size: 20, color: p.gold),
-                                  const SizedBox(width: 10),
                                   Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          plan.title,
-                                          style: GoogleFonts.amiri(
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.bold,
-                                            color: p.ink,
+                                    child: PressScale(
+                                      onTap: () => _openSmartPlanDesigner(bible.allBooks),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(13),
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            begin: Alignment.topRight,
+                                            end: Alignment.bottomLeft,
+                                            colors: p.isDark
+                                                ? [
+                                                    const Color(0xFF283A6A),
+                                                    const Color(0xFF172445),
+                                                  ]
+                                                : [
+                                                    const Color(0xFFFFFCF3),
+                                                    const Color(0xFFF6ECD7),
+                                                  ],
+                                          ),
+                                          borderRadius: BorderRadius.circular(18),
+                                          border: Border.all(
+                                            color: const Color(0xFFEAC774).withValues(alpha: 0.72),
+                                            width: 1.2,
                                           ),
                                         ),
-                                        Text(
-                                          plan.subtitle,
-                                          style: GoogleFonts.cairo(
-                                            fontSize: 11,
-                                            color: p.inkSecondary,
-                                          ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Container(
+                                              width: 34,
+                                              height: 34,
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFEAC774).withValues(alpha: 0.18),
+                                                borderRadius: BorderRadius.circular(10),
+                                              ),
+                                              child: const Icon(
+                                                Icons.auto_awesome_rounded,
+                                                color: Color(0xFFEAC774),
+                                                size: 19,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            Text(
+                                              'صمّم خطتك الذكية',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.cairo(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: p.ink,
+                                              ),
+                                            ),
+                                            Text(
+                                              'حسب المدة أو الدقائق يومياً',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.cairo(
+                                                fontSize: 10,
+                                                color: p.inkSecondary,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (plan.isCustom)
-                                    IconButton(
-                                      tooltip: 'حذف هذه الخطة المخصصة',
-                                      icon: Icon(Icons.delete_outline_rounded,
-                                          size: 20, color: p.crimson),
-                                      onPressed: () => _deleteCustomPlan(plan),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'أتممت ${doneSet.length} من ${plan.totalDays} يوماً',
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: p.gold,
-                                    ),
-                                  ),
-                                  Text(
-                                    'الختم المتوقع: ${_formatArabicDate(projectedFinish)}',
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: p.inkMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: LinearProgressIndicator(
-                                  value: ratio,
-                                  minHeight: 7,
-                                  backgroundColor: p.surfaceSubtle,
-                                  valueColor: AlwaysStoppedAnimation<Color>(p.accent),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              if (todayChunk.isNotEmpty)
-                                ElevatedButton.icon(
-                                  onPressed: () {
-                                    bible.setCurrentBookAndChapter(
-                                      todayChunk.first.book,
-                                      todayChunk.first.chapter,
-                                    );
-                                    Navigator.push(
-                                      context,
-                                      luxeRoute(const BibleReaderView()),
-                                    );
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: p.accent,
-                                    foregroundColor: p.onAccent,
-                                    padding: const EdgeInsets.symmetric(vertical: 12),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(13),
-                                    ),
-                                  ),
-                                  icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                                  label: Text(
-                                    'ابدأ ورد اليوم $nextDay (${_summarizeChunk(todayChunk)})',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 14),
-
-                        // Day Filter Bar
-                        Row(
-                          children: [
-                            for (final f in const [
-                              ('upcoming', 'الأيام القادمة'),
-                              ('all', 'كل الأيام'),
-                              ('done', 'المكتملة'),
-                            ])
-                              Padding(
-                                padding: const EdgeInsets.only(left: 8),
-                                child: ChoiceChip(
-                                  showCheckmark: false,
-                                  selected: _dayFilter == f.$1,
-                                  selectedColor: p.goldSoft,
-                                  backgroundColor: p.surface,
-                                  side: BorderSide(
-                                    color: _dayFilter == f.$1 ? p.gold : p.border,
-                                  ),
-                                  label: Text(
-                                    f.$2,
-                                    style: GoogleFonts.cairo(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: _dayFilter == f.$1 ? p.ink : p.inkMuted,
-                                    ),
-                                  ),
-                                  onSelected: (_) => setState(() => _dayFilter = f.$1),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                if (visibleDays.isEmpty)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Center(
-                        child: Text(
-                          'مفيش أيام مكتملة لسه — ابدأ أول ورد النهاردة!',
-                          style: GoogleFonts.cairo(fontSize: 13, color: p.inkMuted),
-                        ),
-                      ),
-                    ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 36),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final dayNum = visibleDays[index];
-                          final chunk = _chaptersForDay(plan, bible.allBooks, dayNum);
-                          final isDone = doneSet.contains(dayNum);
-                          final isTodayTarget = dayNum == nextDay;
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            decoration: BoxDecoration(
-                              color: isTodayTarget ? p.goldSoft : p.surface,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: isDone
-                                    ? p.sage
-                                    : (isTodayTarget ? p.gold : p.border),
-                              ),
-                            ),
-                            child: Material(
-                              type: MaterialType.transparency,
-                              borderRadius: BorderRadius.circular(14),
-                              child: ListTile(
-                                dense: true,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                onTap: () {
-                                  if (chunk.isNotEmpty) {
-                                    bible.setCurrentBookAndChapter(
-                                      chunk.first.book,
-                                      chunk.first.chapter,
-                                    );
-                                    Navigator.push(
-                                      context,
-                                      luxeRoute(const BibleReaderView()),
-                                    );
-                                  }
-                                },
-                                leading: GestureDetector(
-                                  onTap: () => _toggleDayDone(plan.id, dayNum),
-                                  child: Container(
-                                    width: 34,
-                                    height: 34,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: isDone ? p.sage : p.surfaceSubtle,
-                                      border: Border.all(
-                                        color: isDone ? p.sage : p.border,
                                       ),
                                     ),
-                                    child: isDone
-                                        ? const Icon(Icons.check_rounded,
-                                            size: 18, color: Colors.white)
-                                        : Text(
-                                            '$dayNum',
-                                            style: GoogleFonts.cairo(
-                                              fontSize: 11,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: PressScale(
+                                      onTap: () => _openSharedGroupsSheet(plan, doneSet.length),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(13),
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            begin: Alignment.topRight,
+                                            end: Alignment.bottomLeft,
+                                            colors: p.isDark
+                                                ? [
+                                                    const Color(0xFF1C2D56),
+                                                    const Color(0xFF111C38),
+                                                  ]
+                                                : [
+                                                    Colors.white,
+                                                    const Color(0xFFEEF3FA),
+                                                  ],
+                                          ),
+                                          borderRadius: BorderRadius.circular(18),
+                                          border: Border.all(
+                                            color: const Color(0xFF5B9BF0).withValues(alpha: 0.52),
+                                            width: 1.15,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Container(
+                                              width: 34,
+                                              height: 34,
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF5B9BF0).withValues(alpha: 0.18),
+                                                borderRadius: BorderRadius.circular(10),
+                                              ),
+                                              child: const Icon(
+                                                Icons.groups_rounded,
+                                                color: Color(0xFF5B9BF0),
+                                                size: 19,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            Text(
+                                              'اقرأ مع صحابك',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.cairo(
+                                                fontSize: 12.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: p.ink,
+                                              ),
+                                            ),
+                                            Text(
+                                              'مجموعات تشجيع أونلاين',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.cairo(
+                                                fontSize: 10,
+                                                color: p.inkSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+
+                              const SizedBox(height: 14),
+
+                              // 2. Illuminated Horizontal Plan Showcase Deck (Replaces raw ChoiceChips!)
+                              Row(
+                                children: [
+                                  CopticCross(size: 12, color: p.gold),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'اختر خطتك الجاهزة أو المخصصة:',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.cairo(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: p.ink,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 9),
+                              SizedBox(
+                                height: 96,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: plans.length,
+                                  separatorBuilder: (_, _) => const SizedBox(width: 10),
+                                  itemBuilder: (_, idx) {
+                                    final pl = plans[idx];
+                                    final sel = pl.id == plan.id;
+                                    final plDone =
+                                        (_completedDaysByPlan[pl.id] ?? const <int>{}).length;
+                                    final plPct = (plDone / math.max(1, pl.totalDays) * 100).round();
+                                    return PressScale(
+                                      onTap: () => _selectPlan(pl.id),
+                                      child: AnimatedContainer(
+                                        duration: const Duration(milliseconds: 220),
+                                        width: 186,
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          gradient: sel
+                                              ? LinearGradient(
+                                                  begin: Alignment.topRight,
+                                                  end: Alignment.bottomLeft,
+                                                  colors: p.isDark
+                                                      ? [
+                                                          const Color(0xFF263B70),
+                                                          const Color(0xFF162447),
+                                                        ]
+                                                      : [
+                                                          const Color(0xFFFFFBF0),
+                                                          const Color(0xFFF3E7CB),
+                                                        ],
+                                                )
+                                              : null,
+                                          color: sel ? null : p.surface,
+                                          borderRadius: BorderRadius.circular(18),
+                                          border: Border.all(
+                                            color: sel ? const Color(0xFFEAC774) : p.border,
+                                            width: sel ? 1.5 : 1.0,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                      horizontal: 7, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: sel
+                                                        ? const Color(0xFFEAC774).withValues(alpha: 0.22)
+                                                        : p.surfaceSubtle,
+                                                    borderRadius: BorderRadius.circular(8),
+                                                  ),
+                                                  child: Text(
+                                                    pl.isCustom
+                                                        ? '⭐ ${pl.totalDays} يوم'
+                                                        : '${pl.totalDays} يوماً',
+                                                    style: GoogleFonts.cairo(
+                                                      fontSize: 9.8,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: sel ? p.gold : p.inkMuted,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const Spacer(),
+                                                if (sel)
+                                                  const Icon(
+                                                    Icons.check_circle_rounded,
+                                                    size: 16,
+                                                    color: Color(0xFFEAC774),
+                                                  )
+                                                else
+                                                  Text(
+                                                    '$plPct%',
+                                                    style: GoogleFonts.cairo(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: p.inkMuted,
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                            const Spacer(),
+                                            Text(
+                                              pl.title,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.cairo(
+                                                fontSize: 11.8,
+                                                fontWeight: FontWeight.bold,
+                                                height: 1.28,
+                                                color: p.ink,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+
+                              const SizedBox(height: 14),
+
+                              // 3. Active Plan Illuminated Hero Dashboard (Circular Golden Ring + Today's Ward)
+                              Container(
+                                padding: const EdgeInsets.all(17),
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topRight,
+                                    end: Alignment.bottomLeft,
+                                    colors: p.isDark
+                                        ? [
+                                            const Color(0xFF1E2F5A),
+                                            const Color(0xFF121C36),
+                                          ]
+                                        : [
+                                            Colors.white,
+                                            const Color(0xFFF8F2E6),
+                                          ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(22),
+                                  border: Border.all(color: p.goldBorder, width: 1.3),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: p.gold.withValues(alpha: p.isDark ? 0.14 : 0.08),
+                                      blurRadius: 18,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        SizedBox(
+                                          width: 72,
+                                          height: 72,
+                                          child: Stack(
+                                            alignment: Alignment.center,
+                                            children: [
+                                              CustomPaint(
+                                                size: const Size(72, 72),
+                                                painter: _PlanArcRingPainter(
+                                                  progress: ratio,
+                                                  gold: const Color(0xFFEAC774),
+                                                  track: p.border,
+                                                ),
+                                              ),
+                                              Text(
+                                                '${(ratio * 100).round()}%',
+                                                style: GoogleFonts.cairo(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: p.gold,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(width: 13),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                plan.title,
+                                                style: GoogleFonts.amiri(
+                                                  fontSize: 20,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: p.ink,
+                                                  height: 1.2,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                'أتممت ${doneSet.length} من ${plan.totalDays} يوماً',
+                                                style: GoogleFonts.cairo(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: p.gold,
+                                                ),
+                                              ),
+                                              Text(
+                                                'الختم المتوقع: ${_formatArabicDate(projectedFinish)}',
+                                                style: GoogleFonts.cairo(
+                                                  fontSize: 10.8,
+                                                  color: p.inkSecondary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (plan.isCustom)
+                                          IconButton(
+                                            tooltip: 'حذف هذه الخطة المخصصة',
+                                            icon: Icon(Icons.delete_outline_rounded,
+                                                size: 20, color: p.crimson),
+                                            onPressed: () => _deleteCustomPlan(plan),
+                                          ),
+                                      ],
+                                    ),
+
+                                    const SizedBox(height: 14),
+
+                                    // Today's Ward Spotlight Box
+                                    Container(
+                                      padding: const EdgeInsets.all(13),
+                                      decoration: BoxDecoration(
+                                        color: p.isDark
+                                            ? const Color(0xFF0C1429).withValues(alpha: 0.72)
+                                            : p.goldSoft,
+                                        borderRadius: BorderRadius.circular(15),
+                                        border: Border.all(
+                                          color: p.goldBorder.withValues(alpha: 0.65),
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              CopticCross(size: 13, color: p.gold),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  'ورد اليوم $nextDay (${todayChunk.length} إصحاح • ~${(todayChunk.length * 3.5).round()} د)',
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: GoogleFonts.cairo(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: p.gold,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            _summarizeChunk(todayChunk),
+                                            style: GoogleFonts.amiri(
+                                              fontSize: 19,
                                               fontWeight: FontWeight.bold,
                                               color: p.ink,
                                             ),
                                           ),
-                                  ),
-                                ),
-                                title: Text(
-                                  'اليوم $dayNum • ${_summarizeChunk(chunk)}',
-                                  style: GoogleFonts.cairo(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: p.ink,
-                                    decoration: isDone
-                                        ? TextDecoration.lineThrough
-                                        : TextDecoration.none,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  chunk.isEmpty
-                                      ? 'يوم مراجعة وتأمل • اضغط على الدائرة لإتمام اليوم'
-                                      : '${chunk.length} إصحاح (~${(chunk.length * 3.5).round()} د) • اضغط للقراءة أو على الدائرة لإتمام اليوم',
-                                  style: GoogleFonts.cairo(
-                                    fontSize: 10.5,
-                                    color: p.inkMuted,
-                                  ),
-                                ),
-                                trailing: Icon(
-                                  Icons.chevron_left_rounded,
-                                  size: 18,
-                                  color: p.inkMuted,
+                                          const SizedBox(height: 10),
+                                          Row(
+                                            children: [
+                                              if (todayChunk.isNotEmpty)
+                                                Expanded(
+                                                  flex: 3,
+                                                  child: ElevatedButton.icon(
+                                                    onPressed: () {
+                                                      bible.setCurrentBookAndChapter(
+                                                        todayChunk.first.book,
+                                                        todayChunk.first.chapter,
+                                                      );
+                                                      Navigator.push(
+                                                        context,
+                                                        luxeRoute(const BibleReaderView()),
+                                                      );
+                                                    },
+                                                    style: ElevatedButton.styleFrom(
+                                                      backgroundColor: const Color(0xFFEAC774),
+                                                      foregroundColor: const Color(0xFF0A1020),
+                                                      padding:
+                                                          const EdgeInsets.symmetric(vertical: 11),
+                                                      shape: RoundedRectangleBorder(
+                                                        borderRadius: BorderRadius.circular(12),
+                                                      ),
+                                                    ),
+                                                    icon: const Icon(Icons.menu_book_rounded,
+                                                        size: 17),
+                                                    label: Text(
+                                                      'اقرأ الآن',
+                                                      style: GoogleFonts.cairo(
+                                                        fontSize: 12.5,
+                                                        fontWeight: FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              if (todayChunk.isNotEmpty)
+                                                const SizedBox(width: 8),
+                                              Expanded(
+                                                flex: 2,
+                                                child: OutlinedButton.icon(
+                                                  onPressed: () => _toggleDayDone(
+                                                    plan.id,
+                                                    nextDay,
+                                                    planTitle: plan.title,
+                                                    totalDays: plan.totalDays,
+                                                    celebrate: true,
+                                                  ),
+                                                  style: OutlinedButton.styleFrom(
+                                                    foregroundColor: p.gold,
+                                                    side: BorderSide(color: p.goldBorder),
+                                                    padding:
+                                                        const EdgeInsets.symmetric(vertical: 11),
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius: BorderRadius.circular(12),
+                                                    ),
+                                                  ),
+                                                  icon: const Icon(Icons.check_rounded, size: 17),
+                                                  label: Text(
+                                                    'أتممته',
+                                                    style: GoogleFonts.cairo(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ),
-                          );
-                        },
-                        childCount: visibleDays.length,
+
+                              const SizedBox(height: 14),
+
+                              // 4. Sleek Segmented Day Filter Bar
+                              Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: p.surface,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: p.border),
+                                ),
+                                child: Row(
+                                  children: [
+                                    for (final f in const [
+                                      ('upcoming', 'الأيام القادمة'),
+                                      ('all', 'كل الأيام'),
+                                      ('done', 'المكتملة'),
+                                    ])
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: () {
+                                            HapticFeedback.selectionClick();
+                                            setState(() => _dayFilter = f.$1);
+                                          },
+                                          child: AnimatedContainer(
+                                            duration: const Duration(milliseconds: 200),
+                                            padding: const EdgeInsets.symmetric(vertical: 7),
+                                            decoration: BoxDecoration(
+                                              color: _dayFilter == f.$1
+                                                  ? p.goldSoft
+                                                  : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(10),
+                                              border: _dayFilter == f.$1
+                                                  ? Border.all(color: p.goldBorder)
+                                                  : null,
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Text(
+                                              f.$2,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GoogleFonts.cairo(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: _dayFilter == f.$1
+                                                    ? p.gold
+                                                    : p.inkMuted,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
+
+                      if (visibleDays.isEmpty)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.all(32),
+                            child: Center(
+                              child: Text(
+                                'مفيش أيام مكتملة لسه — ابدأ أول ورد النهاردة! ☦️',
+                                style: GoogleFonts.cairo(fontSize: 13, color: p.inkMuted),
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 36),
+                          sliver: SliverList(
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) {
+                                final dayNum = visibleDays[index];
+                                final chunk = _chaptersForDay(plan, bible.allBooks, dayNum);
+                                final isDone = doneSet.contains(dayNum);
+                                final isTodayTarget = dayNum == nextDay;
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 9),
+                                  decoration: BoxDecoration(
+                                    gradient: isTodayTarget
+                                        ? LinearGradient(
+                                            colors: p.isDark
+                                                ? [
+                                                    const Color(0xFF213462),
+                                                    const Color(0xFF141F3D),
+                                                  ]
+                                                : [
+                                                    const Color(0xFFFFFBF0),
+                                                    const Color(0xFFF6EDD6),
+                                                  ],
+                                          )
+                                        : null,
+                                    color: isTodayTarget ? null : p.surface,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: isDone
+                                          ? p.sage
+                                          : (isTodayTarget ? p.gold : p.border),
+                                      width: isTodayTarget ? 1.3 : 1.0,
+                                    ),
+                                  ),
+                                  child: Material(
+                                    type: MaterialType.transparency,
+                                    borderRadius: BorderRadius.circular(16),
+                                    child: ListTile(
+                                      contentPadding: const EdgeInsets.symmetric(
+                                          horizontal: 13, vertical: 3),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      onTap: () {
+                                        if (chunk.isNotEmpty) {
+                                          bible.setCurrentBookAndChapter(
+                                            chunk.first.book,
+                                            chunk.first.chapter,
+                                          );
+                                          Navigator.push(
+                                            context,
+                                            luxeRoute(const BibleReaderView()),
+                                          );
+                                        }
+                                      },
+                                      leading: GestureDetector(
+                                        onTap: () => _toggleDayDone(
+                                          plan.id,
+                                          dayNum,
+                                          planTitle: plan.title,
+                                          totalDays: plan.totalDays,
+                                          celebrate: true,
+                                        ),
+                                        child: AnimatedContainer(
+                                          duration: const Duration(milliseconds: 220),
+                                          width: 38,
+                                          height: 38,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            gradient: isDone
+                                                ? LinearGradient(
+                                                    colors: [p.sage, const Color(0xFF3E8E63)],
+                                                  )
+                                                : null,
+                                            color: isDone
+                                                ? null
+                                                : (isTodayTarget
+                                                    ? const Color(0xFFEAC774)
+                                                        .withValues(alpha: 0.20)
+                                                    : p.surfaceSubtle),
+                                            border: Border.all(
+                                              color: isDone
+                                                  ? p.sage
+                                                  : (isTodayTarget ? p.gold : p.border),
+                                              width: 1.4,
+                                            ),
+                                          ),
+                                          child: isDone
+                                              ? const Icon(Icons.check_rounded,
+                                                  size: 19, color: Colors.white)
+                                              : Text(
+                                                  '$dayNum',
+                                                  style: GoogleFonts.cairo(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: isTodayTarget ? p.gold : p.ink,
+                                                  ),
+                                                ),
+                                        ),
+                                      ),
+                                      title: Text(
+                                        'اليوم $dayNum • ${_summarizeChunk(chunk)}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                          color: p.ink,
+                                          decoration: isDone
+                                              ? TextDecoration.lineThrough
+                                              : TextDecoration.none,
+                                        ),
+                                      ),
+                                      subtitle: Text(
+                                        chunk.isEmpty
+                                            ? 'يوم مراجعة وتأمل • اضغط على الدائرة لإتمام اليوم'
+                                            : '${chunk.length} إصحاح (~${(chunk.length * 3.5).round()} د) • اضغط للقراءة أو على الدائرة للتأكيد',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 10.5,
+                                          color: p.inkMuted,
+                                        ),
+                                      ),
+                                      trailing: Icon(
+                                        Icons.chevron_left_rounded,
+                                        size: 18,
+                                        color: isTodayTarget ? p.gold : p.inkMuted,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                              childCount: visibleDays.length,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
+          ),
+        ],
+      ),
     );
   }
+}
+
+class _PlanArcRingPainter extends CustomPainter {
+  final double progress;
+  final Color gold;
+  final Color track;
+
+  const _PlanArcRingPainter({
+    required this.progress,
+    required this.gold,
+    required this.track,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final r = size.width / 2 - 5;
+
+    final trackPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5.5
+      ..color = track.withValues(alpha: 0.45);
+    canvas.drawCircle(center, r, trackPaint);
+
+    if (progress > 0) {
+      final arcPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6
+        ..strokeCap = StrokeCap.round
+        ..shader = SweepGradient(
+          startAngle: -math.pi / 2,
+          endAngle: 3 * math.pi / 2,
+          colors: [const Color(0xFF5B9BF0), gold, const Color(0xFFFFF4D6)],
+        ).createShader(Rect.fromCircle(center: center, radius: r));
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: r),
+        -math.pi / 2,
+        2 * math.pi * progress.clamp(0.0, 1.0),
+        false,
+        arcPaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PlanArcRingPainter old) => old.progress != progress;
 }

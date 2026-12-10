@@ -5,23 +5,33 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:orthodox_app/core/services/storage_service.dart';
 import 'package:orthodox_app/core/theme/app_theme.dart';
+import 'package:orthodox_app/core/widgets/sacred_celebration_overlay.dart';
 import 'package:orthodox_app/providers/audio_provider.dart';
 import 'package:orthodox_app/providers/bible_provider.dart';
 import 'package:orthodox_app/providers/books_provider.dart';
 import 'package:orthodox_app/providers/church_mode_provider.dart';
 import 'package:orthodox_app/providers/liturgy_provider.dart';
+import 'package:orthodox_app/providers/spiritual_tracker_provider.dart';
 import 'package:orthodox_app/providers/theme_provider.dart';
+import 'package:orthodox_app/views/bible/bible_reading_plans_view.dart';
 import 'package:orthodox_app/views/books/scripture_library_hub_view.dart';
 import 'package:orthodox_app/views/hymns/hymns_library_view.dart';
 import 'package:orthodox_app/views/liturgical/liturgical_hub_view.dart';
 import 'package:orthodox_app/views/liturgies/liturgy_reader_view.dart';
 import 'package:orthodox_app/views/onboarding/royal_welcome_gateway_view.dart';
+import 'package:orthodox_app/views/spiritual/daily_quiet_time_view.dart';
+import 'package:orthodox_app/views/spiritual/jesus_prayer_rope_view.dart';
+import 'package:orthodox_app/views/spiritual/seasonal_challenges_view.dart';
+import 'package:orthodox_app/views/spiritual/spiritual_pharmacy_view.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
 
-  Widget wrapWithProviders(Widget child) {
+  Widget wrapWithProviders(
+    Widget child, {
+    AppThemeMode mode = AppThemeMode.darkGold,
+  }) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
@@ -30,9 +40,11 @@ void main() {
         ChangeNotifierProvider(create: (_) => BibleProvider()),
         ChangeNotifierProvider(create: (_) => BooksProvider()),
         ChangeNotifierProvider(create: (_) => LiturgyProvider()),
+        ChangeNotifierProvider(create: (_) => SpiritualTrackerProvider()),
       ],
       child: MaterialApp(
-        theme: AppTheme.getTheme(AppThemeMode.darkGold),
+        key: ValueKey('${child.runtimeType}_$mode'),
+        theme: AppTheme.getTheme(mode),
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: child,
@@ -62,7 +74,6 @@ void main() {
       expect(find.text('بوابة قدس الأب الكاهن'), findsOneWidget);
       expect(find.text('إنشاء حساب جديد'), findsOneWidget);
 
-      // Tap Priest Gateway card and verify zero errors
       await tester.tap(find.text('بوابة قدس الأب الكاهن'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull);
@@ -75,7 +86,7 @@ void main() {
       });
 
       tester.view.physicalSize = const Size(1080, 2340);
-      tester.view.devicePixelRatio = 3.0; // 360x780dp
+      tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -108,7 +119,6 @@ void main() {
       expect(find.text('التالي'), findsOneWidget);
       expect(find.text('السابق'), findsOneWidget);
 
-      // Advance to section 2 via pinned bottom bar
       await tester.tap(find.text('التالي'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull);
@@ -121,7 +131,7 @@ void main() {
       });
 
       tester.view.physicalSize = const Size(1080, 2340);
-      tester.view.devicePixelRatio = 3.0; // 360x780dp
+      tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
@@ -135,6 +145,91 @@ void main() {
         expect(find.byType(TabBar), findsNothing, reason: '${screen.runtimeType} must not have a hanging top TabBar');
         expect(tester.takeException(), isNull, reason: '${screen.runtimeType} threw layout exception');
       }
+    });
+
+    testWidgets('All 6 Redesigned Spiritual Masterpieces render cleanly on 360dp with zero overflow', (tester) async {
+      await tester.runAsync(() async {
+        SharedPreferences.setMockInitialValues({});
+        await StorageService().init();
+      });
+
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3.0; // 360x780dp
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      // 1. SpiritualPharmacyView (10 moods + guided breathing sheet)
+      await tester.pumpWidget(wrapWithProviders(const SpiritualPharmacyView()));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('حاسس بإيه دلوقتي؟'), findsOneWidget);
+      expect(find.text('قلق وخوف'), findsOneWidget);
+      await tester.tap(find.text('قلق وخوف'));
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(find.textContaining('مزمور ٩١'), findsAtLeastNWidgets(1));
+      expect(tester.takeException(), isNull);
+
+      // 2. JesusPrayerRopeView (3D tactile prayer rope + tap)
+      await tester.pumpWidget(wrapWithProviders(const JesusPrayerRopeView()));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('صلاة يسوع السهمية'), findsOneWidget);
+      await tester.tap(find.text('0 / 33'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('1 / 33'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // 3. SeasonalChallengesView (Illuminated passport carousel, zero ChoiceChips)
+      await tester.pumpWidget(wrapWithProviders(const SeasonalChallengesView()));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('تحديات المواسم الكنسية'), findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      // 4. BibleReadingPlansView (Dual spotlight + illuminated deck + ring)
+      await tester.pumpWidget(wrapWithProviders(const BibleReadingPlansView()));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('خطط قراءة الكتاب المقدس'), findsOneWidget);
+      expect(find.text('صمّم خطتك الذكية'), findsOneWidget);
+      expect(find.text('اقرأ مع صحابك'), findsOneWidget);
+      expect(find.textContaining('الكتاب المقدس كاملاً في سنة'), findsAtLeastNWidgets(1));
+      expect(tester.takeException(), isNull);
+
+      // 5. DailyQuietTimeView (4-step guided sanctuary)
+      await tester.pumpWidget(wrapWithProviders(const DailyQuietTimeView()));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('خلوتي اليومية في ٥ دقايق'), findsOneWidget);
+      for (int s = 0; s < 3; s++) {
+        await tester.tap(find.text('الخطوة التالية'));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(tester.takeException(), isNull);
+      }
+
+      // 6. SacredCelebrationOverlay (Illuminated Blessing Burst)
+      await tester.pumpWidget(
+        wrapWithProviders(
+          Builder(
+            builder: (ctx) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => SacredCelebrationOverlay.show(
+                    ctx,
+                    title: 'الرب يتقبل صلاتك ☦️',
+                    subtitle: 'صلاة باكر',
+                    isGrandMilestone: true,
+                  ),
+                  child: const Text('celebrate'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('celebrate'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('الرب يتقبل صلاتك ☦️'), findsOneWidget);
+      expect(find.text('صلاة باكر'), findsOneWidget);
+      SacredCelebrationOverlay.dismiss();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
     });
   });
 }

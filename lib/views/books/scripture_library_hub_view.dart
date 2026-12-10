@@ -127,8 +127,8 @@ class _ScriptureLibraryHubViewState extends State<ScriptureLibraryHubView> {
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [
-                              const Color(0xFF071024).withValues(alpha: 0.55),
-                              const Color(0xFF071024).withValues(alpha: 0.94),
+                              const Color(0xFF16274D).withValues(alpha: 0.54),
+                              const Color(0xFF0A1020).withValues(alpha: 0.94),
                             ],
                           ),
                         ),

@@ -106,11 +106,28 @@ class _RoyalWelcomeGatewayViewState extends State<RoyalWelcomeGatewayView>
     final domeHeight = (media.size.height * 0.36).clamp(210.0, 320.0);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF081022),
+      backgroundColor: const Color(0xFF0A1020),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // 1. Top Luminous Breathing Neo-Coptic Cathedral Dome fading seamlessly into Midnight Sapphire
+          // 0. Unified Signature Royal Sapphire Blue Base (exact match to SplashView & AuthView)
+          Container(
+            decoration: const BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(0, -0.35),
+                radius: 1.15,
+                colors: [
+                  Color(0xFF1F315D),
+                  Color(0xFF142142),
+                  Color(0xFF111C38),
+                  Color(0xFF0A1020),
+                ],
+                stops: [0.0, 0.35, 0.68, 1.0],
+              ),
+            ),
+          ),
+
+          // 1. Top Luminous Breathing Neo-Coptic Cathedral Dome fading seamlessly into Royal Sapphire Blue
           Positioned(
             top: 0,
             left: 0,
@@ -134,18 +151,18 @@ class _RoyalWelcomeGatewayViewState extends State<RoyalWelcomeGatewayView>
             ),
           ),
 
-          // 2. Seamless Deep Royal Sapphire Gradient Fade over Dome
+          // 2. Seamless Royal Sapphire Blue Gradient Fade over Dome (matching AuthView)
           Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                stops: const [0.0, 0.24, 0.38, 1.0],
+                stops: const [0.0, 0.24, 0.42, 1.0],
                 colors: [
-                  const Color(0xFF070F20).withValues(alpha: 0.38),
-                  const Color(0xFF081124).withValues(alpha: 0.62),
-                  const Color(0xFF081022),
-                  const Color(0xFF060B18),
+                  const Color(0xFF16274D).withValues(alpha: 0.44),
+                  const Color(0xFF142142).withValues(alpha: 0.72),
+                  const Color(0xFF111C38).withValues(alpha: 0.96),
+                  const Color(0xFF0A1020),
                 ],
               ),
             ),
@@ -313,10 +330,17 @@ class _RoyalWelcomeGatewayViewState extends State<RoyalWelcomeGatewayView>
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 14, vertical: 12),
                                         decoration: BoxDecoration(
-                                          color: Colors.white.withValues(alpha: 0.06),
+                                          gradient: LinearGradient(
+                                            begin: Alignment.topRight,
+                                            end: Alignment.bottomLeft,
+                                            colors: [
+                                              const Color(0xFF1A2A4F).withValues(alpha: 0.78),
+                                              const Color(0xFF111C38).withValues(alpha: 0.88),
+                                            ],
+                                          ),
                                           borderRadius: BorderRadius.circular(18),
                                           border: Border.all(
-                                            color: Colors.white.withValues(alpha: 0.14),
+                                            color: const Color(0xFF334B7A).withValues(alpha: 0.85),
                                           ),
                                         ),
                                         child: Row(
@@ -475,9 +499,9 @@ class _RoyalWelcomeGatewayViewState extends State<RoyalWelcomeGatewayView>
                                       begin: Alignment(sweep - 0.5, -1),
                                       end: Alignment(sweep + 0.5, 1),
                                       colors: const [
-                                        Color(0xFFC5963B),
-                                        Color(0xFFF6DC97),
-                                        Color(0xFFC5963B),
+                                        Color(0xFFD6A84C),
+                                        Color(0xFFF1D489),
+                                        Color(0xFFE3BC63),
                                       ],
                                     ),
                                     boxShadow: [
@@ -543,15 +567,25 @@ class _RoyalWelcomeGatewayViewState extends State<RoyalWelcomeGatewayView>
         duration: const Duration(milliseconds: 240),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         decoration: BoxDecoration(
-          color: selected
-              ? const Color(0xFFEAC774).withValues(alpha: 0.14)
-              : Colors.white.withValues(alpha: 0.05),
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: selected
+                ? [
+                    const Color(0xFF213462).withValues(alpha: 0.94),
+                    const Color(0xFF162445).withValues(alpha: 0.96),
+                  ]
+                : [
+                    const Color(0xFF172442).withValues(alpha: 0.86),
+                    const Color(0xFF101930).withValues(alpha: 0.92),
+                  ],
+          ),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: selected
                 ? const Color(0xFFEAC774)
-                : Colors.white.withValues(alpha: 0.15),
-            width: selected ? 1.5 : 1.0,
+                : const Color(0xFF2B3E69),
+            width: selected ? 1.55 : 1.0,
           ),
           boxShadow: selected
               ? [

@@ -364,8 +364,8 @@ class _LiturgicalHubViewState extends State<LiturgicalHubView> {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      const Color(0xFF071024).withValues(alpha: 0.38),
-                      const Color(0xFF071024).withValues(alpha: 0.90),
+                      const Color(0xFF16274D).withValues(alpha: 0.44),
+                      const Color(0xFF0A1020).withValues(alpha: 0.92),
                     ],
                   ),
                 ),

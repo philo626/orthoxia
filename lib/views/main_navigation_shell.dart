@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../core/services/confession_service.dart';
+import '../core/services/notification_router.dart';
 import '../core/services/notification_service.dart';
 import '../core/services/storage_service.dart';
 import '../core/theme/app_palette.dart';
@@ -34,15 +35,30 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     if (StorageService().isPriestRole()) {
       ConfessionService().startPriestRealtimeAlertListener();
     }
-    NotificationService.onPrayerNotificationTapped = (_) {
-      if (mounted) {
-        _navigateToTab(1, subTab: 1);
+    NotificationService.onNotificationTapped = _handleNotificationPayload;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pending = NotificationService.consumePendingPayload();
+      if (pending != null && mounted) {
+        _handleNotificationPayload(pending);
       }
-    };
+    });
+  }
+
+  void _handleNotificationPayload(String payload) {
+    if (!mounted) return;
+    NotificationRouter.handlePayload(
+      context,
+      payload,
+      onSelectTab: (tab) => _navigateToTab(tab),
+      isPriestShell: false,
+    );
   }
 
   @override
   void dispose() {
+    if (NotificationService.onNotificationTapped == _handleNotificationPayload) {
+      NotificationService.onNotificationTapped = null;
+    }
     NotificationService.onPrayerNotificationTapped = null;
     ConfessionService().stopPriestRealtimeAlertListener();
     _liturgicalSubTab.dispose();

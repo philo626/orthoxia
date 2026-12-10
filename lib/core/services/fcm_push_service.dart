@@ -128,6 +128,22 @@ class FcmPushService {
         unawaited(_saveTokenToFirestore(newToken));
       });
 
+      // Handle taps on FCM notifications (both background-resume & cold-launch)
+      void routeFcmMessage(RemoteMessage msg) {
+        final type = '${msg.data['type'] ?? ''}';
+        if (type == 'priest_attendance' || type == 'priest_altar_request') {
+          NotificationService.dispatchPayload('priest_service');
+        } else if (type.isNotEmpty || msg.data.containsKey('sessionId')) {
+          NotificationService.dispatchPayload('confession_queue');
+        }
+      }
+
+      FirebaseMessaging.onMessageOpenedApp.listen(routeFcmMessage);
+      final initialMsg = await messaging.getInitialMessage();
+      if (initialMsg != null) {
+        routeFcmMessage(initialMsg);
+      }
+
       _initialized = true;
 
       // Immediately register token if already signed in

@@ -50,6 +50,39 @@ class NotificationService {
   /// Optional callback fired when user taps an Agpeya prayer notification (`hourId` = prime/terce/...).
   static void Function(String hourId)? onPrayerNotificationTapped;
 
+  /// Unified deep-link callback fired whenever ANY notification (Agpeya hour, Daily Verse,
+  /// Synaxarium, Fasting/Feast, Patron Saint, Coptic Birthday, or Confession alert) is tapped.
+  static void Function(String payload)? onNotificationTapped;
+
+  /// Queued payload when the app was cold-launched by tapping a notification before the
+  /// main navigation shell mounted. Consumed automatically once the shell initializes.
+  static String? _pendingPayload;
+
+  static String? consumePendingPayload() {
+    final p = _pendingPayload;
+    _pendingPayload = null;
+    return p;
+  }
+
+  static void dispatchPayload(String rawPayload) {
+    final payload = rawPayload.trim();
+    if (payload.isEmpty) return;
+
+    if (onNotificationTapped != null) {
+      _pendingPayload = null;
+      onNotificationTapped!.call(payload);
+    } else {
+      _pendingPayload = payload;
+    }
+
+    if (payload.startsWith('agpeya:')) {
+      final hourId = payload.substring('agpeya:'.length).trim();
+      if (hourId.isNotEmpty) {
+        onPrayerNotificationTapped?.call(hourId);
+      }
+    }
+  }
+
   static const Map<
       String,
       ({
@@ -839,9 +872,8 @@ class NotificationService {
 
   void _handleNotificationResponse(NotificationResponse response) {
     final payload = response.payload ?? '';
-    if (payload.startsWith('agpeya:')) {
-      final hourId = payload.substring('agpeya:'.length);
-      onPrayerNotificationTapped?.call(hourId);
+    if (payload.isNotEmpty) {
+      dispatchPayload(payload);
     }
   }
 
@@ -916,6 +948,7 @@ class NotificationService {
             channelDesc: 'إشعار يومي بآية متجددة ورسالة تشجيع مختلفة كل يوم',
             title: 'آية يومك (${verse.reference}) ☦️',
             body: bodyText,
+            payload: 'daily_verse',
           );
         }
 
@@ -938,6 +971,7 @@ class NotificationService {
               channelDesc: 'أقوال وتعاليم شفيعك المختار يومياً',
               title: 'رسالة شفيعك: ${saint.shortName}',
               body: '«${saintQuote.quote}»',
+              payload: 'patron_saint',
             );
           }
         }
@@ -955,6 +989,7 @@ class NotificationService {
         channelDesc: 'تذكير لطيف واختياري لموعد صلاة العائلة',
         title: 'وقت صلاة العائلة ☦️',
         body: '«حيثما اجتمع اثنان أو ثلاثة باسمي فهناك أكون في وسطهم» — دقائق صلاة تملأ البيت سلاماً.',
+        payload: 'family_prayer',
       );
     } else {
       await _plugin.cancel(_familyPrayerNotificationId);
@@ -1129,6 +1164,7 @@ class NotificationService {
           title: 'كل سنة وأنت طيب — عيد ميلادك القبطي النهاردة ☦✨',
           body:
               'النهاردة ${copticBirth.day} ${copticBirth.monthName} — نفس اليوم القبطي اللي اتولدت فيه! افتح «اتولدت إمتى؟» وتأمل في قديسين يوم ميلادك.',
+          payload: 'coptic_birthday',
         );
       }
     }
@@ -1174,6 +1210,7 @@ class NotificationService {
           title: 'النهاردة عيد شفيعك: ${saint.shortName} ☦',
           body:
               'كل سنة وأنت بخير في تذكار ${saint.name} (${saint.feastDate}) — اطلب شفاعته اليوم وتأمل في سيرته.',
+          payload: 'patron_saint',
         );
       }
     }
@@ -1435,6 +1472,7 @@ class NotificationService {
           ),
           iOS: const DarwinNotificationDetails(),
         ),
+        payload: 'confession_queue',
       );
     } catch (_) {}
   }
@@ -1463,6 +1501,7 @@ class NotificationService {
           ),
           iOS: const DarwinNotificationDetails(),
         ),
+        payload: 'priest_service',
       );
     } catch (_) {}
   }

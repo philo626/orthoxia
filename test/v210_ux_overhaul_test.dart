@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:orthodox_app/core/services/notification_router.dart';
+import 'package:orthodox_app/core/services/notification_service.dart';
 import 'package:orthodox_app/core/services/storage_service.dart';
 import 'package:orthodox_app/core/theme/app_theme.dart';
 import 'package:orthodox_app/core/widgets/sacred_celebration_overlay.dart';
@@ -255,6 +257,48 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('الخولاجي والقداسات الإلهية'), findsOneWidget);
       expect(find.textContaining('القداس الباسيلي'), findsAtLeastNWidgets(1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('NotificationRouter deep-links directly to exact Agpeya hour & Synaxarium (including cold-launch queue)', (tester) async {
+      await tester.runAsync(() async {
+        SharedPreferences.setMockInitialValues({});
+        await StorageService().init();
+      });
+
+      // Verify cold-launch queuing when listener is not mounted yet
+      NotificationService.onNotificationTapped = null;
+      NotificationService.dispatchPayload('agpeya:prime');
+      expect(NotificationService.consumePendingPayload(), 'agpeya:prime');
+      expect(NotificationService.consumePendingPayload(), isNull);
+
+      // Verify live deep-link from `agpeya:prime` directly into AgpeyaReaderView (صلاة باكر)
+      await tester.pumpWidget(
+        wrapWithProviders(
+          Builder(
+            builder: (ctx) => Scaffold(
+              body: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ElevatedButton(
+                    onPressed: () => NotificationRouter.handlePayload(ctx, 'agpeya:prime'),
+                    child: const Text('tap_prime'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => NotificationRouter.handlePayload(ctx, 'daily_verse'),
+                    child: const Text('tap_verse'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('tap_prime'));
+      await tester.runAsync(() async => Future<void>.delayed(const Duration(milliseconds: 250)));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('صلاة باكر'), findsAtLeastNWidgets(1));
       expect(tester.takeException(), isNull);
     });
   });

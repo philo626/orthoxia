@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/services/confession_service.dart';
+import '../../core/services/notification_router.dart';
+import '../../core/services/notification_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../books/scripture_library_hub_view.dart';
 import '../confession/priest_dashboard_view.dart';
@@ -36,10 +38,30 @@ class _PriestNavigationShellState extends State<PriestNavigationShell> {
     super.initState();
     _currentIndex = widget.initialIndex.clamp(0, 4);
     ConfessionService().startPriestRealtimeAlertListener();
+    NotificationService.onNotificationTapped = _handleNotificationPayload;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pending = NotificationService.consumePendingPayload();
+      if (pending != null && mounted) {
+        _handleNotificationPayload(pending);
+      }
+    });
+  }
+
+  void _handleNotificationPayload(String payload) {
+    if (!mounted) return;
+    NotificationRouter.handlePayload(
+      context,
+      payload,
+      onSelectTab: (tab) => _navigateToTab(tab),
+      isPriestShell: true,
+    );
   }
 
   @override
   void dispose() {
+    if (NotificationService.onNotificationTapped == _handleNotificationPayload) {
+      NotificationService.onNotificationTapped = null;
+    }
     ConfessionService().stopPriestRealtimeAlertListener();
     _altarSubTab.dispose();
     _pastoralSubTab.dispose();

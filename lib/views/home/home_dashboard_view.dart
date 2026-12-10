@@ -48,6 +48,7 @@ import '../liturgical/remember_them_view.dart';
 import '../liturgical/tasbeha_pascha_view.dart';
 import '../liturgies/learn_response_view.dart';
 import '../onboarding/auth_view.dart';
+import '../onboarding/cinematic_intro_view.dart';
 import '../prayer_rope/coptic_prayer_rope_view.dart';
 import '../priest/priest_navigation_shell.dart';
 import '../profile/profile_settings_view.dart';
@@ -1182,6 +1183,16 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            _glassCircleIcon(
+              p: p,
+              icon: Icons.play_circle_outline_rounded,
+              tooltip: 'العرض السينمائي لفكرة أرثوذكسيا',
+              onTap: () => Navigator.push(
+                context,
+                luxeRoute(const CinematicIntroView()),
+              ),
+            ),
+            const SizedBox(width: 8),
             _glassCircleIcon(
               p: p,
               icon: Icons.search_rounded,

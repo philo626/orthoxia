@@ -11,96 +11,94 @@
         android:id="@+id/widget_bg_image"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:alpha="0.42"
         android:contentDescription="أرثوذكسيا"
         android:scaleType="centerCrop"
         android:src="@drawable/widget_sanctuary_bg" />
 
+    <!-- Midnight Royal Sapphire dark scrim guaranteeing crystal-clear Arabic contrast -->
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription=""
+        android:src="@drawable/widget_scrim" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:layoutDirection="rtl"
         android:orientation="vertical"
         android:paddingStart="16dp"
-        android:paddingTop="14dp"
+        android:paddingTop="13dp"
         android:paddingEnd="16dp"
-        android:paddingBottom="14dp">
+        android:paddingBottom="13dp">
 
-        <TextView
-            android:id="@+id/widget_coptic_badge"
+        <!-- Top Row: Coptic Calendar Badge + Streak Pill -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="تقويم الكنيسة القبطية الأرثوذكسية ☦"
-            android:textColor="#F3CA6A"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:layoutDirection="rtl"
+            android:orientation="horizontal">
 
+            <TextView
+                android:id="@+id/widget_coptic_badge"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="right"
+                android:maxLines="1"
+                android:text="أرثوذكسيا • الكنيسة في قلب يومك"
+                android:textColor="#F3D17C"
+                android:textDirection="rtl"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_streak_value"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="ابدأ النهاردة 🔥"
+                android:textColor="#FFE08A"
+                android:textDirection="rtl"
+                android:textSize="11.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Comforting Headline -->
         <TextView
             android:id="@+id/widget_headline"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="6dp"
             android:ellipsize="end"
+            android:gravity="right"
             android:maxLines="1"
-            android:shadowColor="#CC000000"
-            android:shadowDx="0"
-            android:shadowDy="2"
-            android:shadowRadius="4"
             android:text="وسط الدوشة... اطلب سلامه"
-            android:textColor="#FAF4E8"
-            android:textSize="17sp"
+            android:textColor="#FFFFFF"
+            android:textDirection="rtl"
+            android:textSize="15.5sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/widget_arrow_prayer"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="قول في سرك: يا رب املأ قلبي سلام"
-            android:textColor="#E7D8BC"
-            android:textSize="12sp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
-
-        <TextView
-            android:id="@+id/widget_streak_caption"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="خطوة بخطوة مع ربنا • وصلت لـ"
-            android:textColor="#D9CBB2"
-            android:textSize="11sp" />
-
-        <TextView
-            android:id="@+id/widget_streak_value"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:shadowColor="#AA000000"
-            android:shadowDx="0"
-            android:shadowDy="2"
-            android:shadowRadius="6"
-            android:text="ابدأ النهاردة 🔥"
-            android:textColor="#F3CA6A"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
+        <!-- Hero Daily Verse (Clean, Spacious, Unclipped RTL) -->
         <TextView
             android:id="@+id/widget_verse"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_height="0dp"
+            android:layout_marginTop="6dp"
+            android:layout_weight="1"
             android:ellipsize="end"
-            android:gravity="center"
-            android:maxLines="2"
-            android:text="«قريب هو الرب لكل الذين يدعونه بالحق» — صلاة سهمية في سرك توصله في ثانية"
-            android:textColor="#F7F1E5"
-            android:textSize="12.5sp"
+            android:gravity="center_vertical|right"
+            android:lineSpacingExtra="3dp"
+            android:maxLines="3"
+            android:text="«قريب هو الرب لكل الذين يدعونه بالحق»"
+            android:textColor="#FAF5E9"
+            android:textDirection="rtl"
+            android:textSize="13.5sp"
             android:textStyle="bold" />
 
         <TextView
@@ -108,27 +106,47 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:gravity="center"
-            android:text="— مزمور ١٤٥ : ١٨ —"
-            android:textColor="#CBBBA0"
-            android:textSize="10.5sp" />
+            android:gravity="right"
+            android:maxLines="1"
+            android:text="مزمور ١٤٥ : ١٨"
+            android:textColor="#E6C174"
+            android:textDirection="rtl"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <!-- Arrow Prayer + Weekly Progress Bar -->
+        <TextView
+            android:id="@+id/widget_arrow_prayer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:gravity="right"
+            android:maxLines="1"
+            android:text="قول في سرك: يا رب املأ قلبي سلام"
+            android:textColor="#D7E0F2"
+            android:textDirection="rtl"
+            android:textSize="11.5sp" />
 
         <TextView
             android:id="@+id/widget_milestone"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:gravity="right"
+            android:maxLines="1"
             android:text="ابدأ أول يوم في نوتتك الروحية النهاردة"
-            android:textColor="#E7D9BE"
-            android:textSize="10.5sp" />
+            android:textColor="#A7B5CF"
+            android:textDirection="rtl"
+            android:textSize="10sp" />
 
         <ProgressBar
             android:id="@+id/widget_progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:layout_marginTop="5dp"
+            android:layout_height="5dp"
+            android:layout_marginTop="6dp"
             android:max="100"
             android:progress="15"
             android:progressDrawable="@drawable/widget_progress_gold" />

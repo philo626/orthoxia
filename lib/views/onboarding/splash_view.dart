@@ -8,6 +8,7 @@ import '../../core/widgets/coptic_cross.dart';
 import '../main_navigation_shell.dart';
 import '../priest/priest_navigation_shell.dart';
 import 'auth_view.dart';
+import 'cinematic_intro_view.dart';
 import 'walkthrough_view.dart';
 
 class SplashView extends StatefulWidget {
@@ -68,10 +69,17 @@ class _SplashViewState extends State<SplashView> with TickerProviderStateMixin {
       next = const MainNavigationShell();
     }
 
+    final introSeen = await CinematicIntroView.hasBeenSeen();
+    if (!mounted) return;
+
+    final Widget destination = introSeen
+        ? next
+        : CinematicIntroView(nextBuilder: (_) => next);
+
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 620),
-        pageBuilder: (_, _, _) => next,
+        pageBuilder: (_, _, _) => destination,
         transitionsBuilder: (_, anim, _, child) => FadeTransition(
           opacity: CurvedAnimation(parent: anim, curve: Curves.easeOutCubic),
           child: child,

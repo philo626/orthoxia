@@ -1429,64 +1429,251 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
     return fullTitle.length > 14 ? fullTitle.substring(0, 14) : fullTitle;
   }
 
+  String _artworkForSection(String title) {
+    if (title.contains('تقدمة الحمل') || title.contains('تقديم الحمل')) {
+      return 'assets/images/liturgy_offering_lamb.jpg';
+    }
+    if (title.contains('تحليل الخدام') || title.contains('البخور')) {
+      return 'assets/images/thumb_gregory.jpg';
+    }
+    if (title.contains('البولس') || title.contains('الموعوظين') || title.contains('قداس الكلمة')) {
+      return 'assets/images/bible_cover.jpg';
+    }
+    if (title.contains('السنكسار')) {
+      return 'assets/images/home_church_history.jpg';
+    }
+    if (title.contains('أجيوس') || title.contains('الإنجيل')) {
+      return 'assets/images/thumb_cyril.jpg';
+    }
+    if (title.contains('الصلح')) {
+      return 'assets/images/christ_pantocrator.jpg';
+    }
+    if (title.contains('الأنافورا') || title.contains('الشاروبيمية') || title.contains('التقديس')) {
+      return 'assets/images/liturgy_anaphora_cherubim.jpg';
+    }
+    if (title.contains('أواشي') || title.contains('المجمع') || title.contains('الترحيم')) {
+      return 'assets/images/home_cathedral_dome.jpg';
+    }
+    if (title.contains('القسمة') || title.contains('الخضوع') || title.contains('الاعتراف')) {
+      return 'assets/images/liturgy_communion_chalice.jpg';
+    }
+    if (title.contains('التناول') || title.contains('مزمور ١٥٠')) {
+      return 'assets/images/thumb_basil.jpg';
+    }
+    return 'assets/images/liturgy_anaphora_cherubim.jpg';
+  }
+
+  String _stageBadgeForSection(String title) {
+    if (title.contains('الحمل') || title.contains('تحليل الخدام')) {
+      return 'المرحلة ١ • تقديم الحمل ورفع البخور';
+    }
+    if (title.contains('البولس') ||
+        title.contains('السنكسار') ||
+        title.contains('أجيوس') ||
+        title.contains('الإنجيل')) {
+      return 'المرحلة ٢ • قداس الكلمة والقراءات اليومية';
+    }
+    if (title.contains('الصلح') ||
+        title.contains('الأنافورا') ||
+        title.contains('الشاروبيمية') ||
+        title.contains('المجمع') ||
+        title.contains('أواشي')) {
+      return 'المرحلة ٣ • قداس المؤمنين والأنافورا';
+    }
+    return 'المرحلة ٤ • القسمة والتناول المقدس';
+  }
+
+  void _showStageArtworkLightbox(String artAsset, String title) {
+    HapticFeedback.selectionClick();
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: const Color(0xFF0A1020),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: const BorderSide(color: Color(0xFFEAC774), width: 1.3),
+        ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(21),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Image.asset(artAsset, fit: BoxFit.cover),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                child: Row(
+                  children: [
+                    const CopticCross(size: 16, color: Color(0xFFEAC774)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: GoogleFonts.amiri(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSectionHeader(
     AppPalette p,
     LiturgySection sec,
     int sIdx,
     _LiturgyStyles styles,
   ) {
+    final artAsset = _artworkForSection(sec.title);
+    final stageBadge = _stageBadgeForSection(sec.title);
+
     return Padding(
-      padding: EdgeInsets.only(top: sIdx == 0 || _sectionBySection ? 4 : 22, bottom: 12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        decoration: BoxDecoration(
-          color: p.goldSoft,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: p.goldBorder, width: 1.1),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+      padding: EdgeInsets.only(top: sIdx == 0 || _sectionBySection ? 4 : 22, bottom: 14),
+      child: GestureDetector(
+        onTap: () => _showStageArtworkLightbox(artAsset, sec.title),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: p.goldBorder, width: 1.3),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: p.isDark ? 0.35 : 0.10),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(19),
+            child: Stack(
               children: [
-                CopticCross(size: 14, color: p.isDark ? p.gold : p.accent),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    sec.title,
-                    textAlign: TextAlign.center,
-                    style: styles.sectionTitle,
+                Positioned.fill(
+                  child: Image.asset(
+                    artAsset,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.center,
                   ),
                 ),
-                const SizedBox(width: 8),
-                CopticCross(size: 14, color: p.isDark ? p.gold : p.accent),
+                Positioned.fill(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0.0, 0.42, 1.0],
+                        colors: [
+                          const Color(0xFF0A1020).withValues(alpha: 0.28),
+                          const Color(0xFF101B34).withValues(alpha: 0.74),
+                          const Color(0xFF0A1020).withValues(alpha: 0.95),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 15),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // Stage Pill + Zoom Icon
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 11,
+                                vertical: 3.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0A1020).withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: const Color(0xFFEAC774).withValues(alpha: 0.65),
+                                ),
+                              ),
+                              child: Text(
+                                stageBadge,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.cairo(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFFF6DC97),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 52),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const CopticCross(size: 14, color: Color(0xFFEAC774)),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              sec.title,
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.amiri(
+                                fontSize: 21,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                                height: 1.28,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const CopticCross(size: 14, color: Color(0xFFEAC774)),
+                        ],
+                      ),
+                      if (_showEnglish && sec.titleEn.trim().isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            sec.titleEn,
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.crimsonPro(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.bold,
+                              color: const Color(0xFFF3D591),
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (_showRubrics && sec.tafseer.isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Text(
+                          sec.tafseer,
+                          textAlign: TextAlign.center,
+                          style: GoogleFonts.cairo(
+                            fontSize: 11.2,
+                            color: const Color(0xFFD5DFEE),
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ],
             ),
-            if (_showEnglish && sec.titleEn.trim().isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: Text(
-                  sec.titleEn,
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.crimsonPro(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: p.ink,
-                  ),
-                ),
-              ),
-            ],
-            if (_showRubrics && sec.tafseer.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                sec.tafseer,
-                textAlign: TextAlign.center,
-                style: styles.sectionSubtitle,
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );
@@ -1582,11 +1769,23 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
       margin: const EdgeInsets.symmetric(vertical: 10),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: p.isDark
+              ? [
+                  isGospel ? const Color(0xFF1F2F5A) : const Color(0xFF162342),
+                  const Color(0xFF101930),
+                ]
+              : [
+                  Colors.white,
+                  isGospel ? const Color(0xFFFBF5E7) : const Color(0xFFF5F7FB),
+                ],
+        ),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isGospel ? p.goldBorder : p.border,
-          width: isGospel ? 1.4 : 1,
+          color: isGospel ? const Color(0xFFEAC774) : p.goldBorder,
+          width: isGospel ? 1.45 : 1.1,
         ),
       ),
       child: Column(

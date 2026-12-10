@@ -17,6 +17,7 @@ import 'package:orthodox_app/views/bible/bible_reading_plans_view.dart';
 import 'package:orthodox_app/views/books/scripture_library_hub_view.dart';
 import 'package:orthodox_app/views/hymns/hymns_library_view.dart';
 import 'package:orthodox_app/views/liturgical/liturgical_hub_view.dart';
+import 'package:orthodox_app/views/liturgies/liturgies_hub_view.dart';
 import 'package:orthodox_app/views/liturgies/liturgy_reader_view.dart';
 import 'package:orthodox_app/views/onboarding/royal_welcome_gateway_view.dart';
 import 'package:orthodox_app/views/spiritual/daily_quiet_time_view.dart';
@@ -229,6 +230,31 @@ void main() {
       expect(find.text('صلاة باكر'), findsOneWidget);
       SacredCelebrationOverlay.dismiss();
       await tester.pump(const Duration(milliseconds: 100));
+      // 7. LiturgiesHubView (Illustrated 3 Canonical Liturgies + Hero Sanctuary)
+      final litProv = LiturgyProvider();
+      await tester.runAsync(() async {
+        await litProv.loadLiturgies();
+      });
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => ThemeProvider()),
+            ChangeNotifierProvider(create: (_) => ChurchModeProvider()),
+            ChangeNotifierProvider.value(value: litProv),
+          ],
+          child: MaterialApp(
+            key: const ValueKey('liturgies_hub_360'),
+            theme: AppTheme.getTheme(AppThemeMode.darkGold),
+            home: const Directionality(
+              textDirection: TextDirection.rtl,
+              child: LiturgiesHubView(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('الخولاجي والقداسات الإلهية'), findsOneWidget);
+      expect(find.textContaining('القداس الباسيلي'), findsAtLeastNWidgets(1));
       expect(tester.takeException(), isNull);
     });
   });

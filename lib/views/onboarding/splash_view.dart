@@ -7,9 +7,7 @@ import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../main_navigation_shell.dart';
 import '../priest/priest_navigation_shell.dart';
-import 'auth_view.dart';
-import 'cinematic_intro_view.dart';
-import 'walkthrough_view.dart';
+import 'royal_welcome_gateway_view.dart';
 
 class SplashView extends StatefulWidget {
   const SplashView({super.key});
@@ -59,27 +57,18 @@ class _SplashViewState extends State<SplashView> with TickerProviderStateMixin {
     if (!mounted) return;
 
     final Widget next;
-    if (!_storage.isAuthV2Completed() && !_storage.isWalkthroughCompleted()) {
-      next = const WalkthroughView();
-    } else if (!_storage.isAuthV2Completed()) {
-      next = const AuthView();
+    if (!_storage.isAuthV2Completed()) {
+      next = const RoyalWelcomeGatewayView();
     } else if (_storage.isPriestRole()) {
       next = const PriestNavigationShell();
     } else {
       next = const MainNavigationShell();
     }
 
-    final introSeen = await CinematicIntroView.hasBeenSeen();
-    if (!mounted) return;
-
-    final Widget destination = introSeen
-        ? next
-        : CinematicIntroView(nextBuilder: (_) => next);
-
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 620),
-        pageBuilder: (_, _, _) => destination,
+        transitionDuration: const Duration(milliseconds: 560),
+        pageBuilder: (_, _, _) => next,
         transitionsBuilder: (_, anim, _, child) => FadeTransition(
           opacity: CurvedAnimation(parent: anim, curve: Curves.easeOutCubic),
           child: child,
@@ -194,13 +183,28 @@ class _SplashViewState extends State<SplashView> with TickerProviderStateMixin {
                       children: [
                         CopticCross(size: 16, color: p.gold),
                         const SizedBox(width: 10),
-                        Text(
-                          'أرثوذكسيا',
-                          style: GoogleFonts.amiri(
-                            fontSize: 40,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFFF9F1E1),
-                            height: 1.1,
+                        ShaderMask(
+                          shaderCallback: (bounds) => const LinearGradient(
+                            colors: [
+                              Color(0xFFFFF4D6),
+                              Color(0xFFEAC774),
+                              Color(0xFFFFF4D6),
+                            ],
+                          ).createShader(bounds),
+                          child: Text(
+                            'أرثوذكسيا',
+                            style: GoogleFonts.amiri(
+                              fontSize: 44,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              height: 1.08,
+                              shadows: [
+                                Shadow(
+                                  color: const Color(0xFFEAC774).withValues(alpha: 0.45),
+                                  blurRadius: 16,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(width: 10),

@@ -288,6 +288,86 @@ class _HymnsLibraryViewState extends State<HymnsLibraryView> {
     );
   }
 
+  void _openCategoryFilterSheet(AppPalette p) {
+    HapticFeedback.selectionClick();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: p.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: p.border,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Icon(Icons.music_note_rounded, color: p.gold, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  'اختار موسم أو تصنيف الألحان',
+                  style: AppTypography.sacred(
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                    color: p.ink,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _categories.map((cat) {
+                final sel = _selectedCategory == cat.id;
+                final cnt = _countForCategory(cat.id);
+                return ChoiceChip(
+                  showCheckmark: false,
+                  selected: sel,
+                  selectedColor: p.gold,
+                  backgroundColor: p.surfaceElevated,
+                  side: BorderSide(color: sel ? p.gold : p.border),
+                  avatar: Icon(
+                    cat.icon,
+                    size: 15,
+                    color: sel ? const Color(0xFF0A1224) : p.gold,
+                  ),
+                  label: Text(
+                    '${cat.name} (${toArabicDigits('$cnt')})',
+                    style: AppTypography.ui(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: sel ? const Color(0xFF0A1224) : p.ink,
+                    ),
+                  ),
+                  onSelected: (_) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _selectedCategory = cat.id);
+                    Navigator.pop(ctx);
+                  },
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -473,49 +553,100 @@ class _HymnsLibraryViewState extends State<HymnsLibraryView> {
               ),
             ),
 
-            // 5. Categories Chips with Icons & Live Counts
+            // 5. Clean Compact Filter Row (Single Season Picker Sheet + Favorites + Offline — ZERO 10-chip ribbon!)
             SliverToBoxAdapter(
-              child: SizedBox(
-                height: 40,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: _categories.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 7),
-                  itemBuilder: (context, index) {
-                    final cat = _categories[index];
-                    final isSelected = _selectedCategory == cat.id;
-                    final cnt = _countForCategory(cat.id);
-                    return ChoiceChip(
-                      showCheckmark: false,
-                      avatar: Icon(
-                        cat.icon,
-                        size: 15,
-                        color: isSelected
-                            ? const Color(0xFF0A1224)
-                            : p.gold,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(13),
+                        onTap: () => _openCategoryFilterSheet(p),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: p.surfaceElevated,
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(
+                              color: _selectedCategory != 'all' &&
+                                      _selectedCategory != 'favorites' &&
+                                      _selectedCategory != 'offline'
+                                  ? p.gold
+                                  : p.border,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.filter_list_rounded, size: 17, color: p.gold),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  'الموسم: ${_categories.firstWhere((c) => c.id == _selectedCategory, orElse: () => _categories.first).name}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.ui(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.ink,
+                                  ),
+                                ),
+                              ),
+                              Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: p.gold),
+                            ],
+                          ),
+                        ),
                       ),
+                    ),
+                    const SizedBox(width: 7),
+                    ChoiceChip(
+                      showCheckmark: false,
+                      selected: _selectedCategory == 'favorites',
+                      selectedColor: p.gold,
+                      backgroundColor: p.surfaceElevated,
+                      side: BorderSide(
+                          color: _selectedCategory == 'favorites' ? p.gold : p.border),
                       label: Text(
-                        '${cat.name} (${toArabicDigits('$cnt')})',
+                        '♥',
                         style: AppTypography.ui(
-                          fontSize: 11.2,
-                          fontWeight: FontWeight.w700,
-                          color: isSelected
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: _selectedCategory == 'favorites'
+                              ? const Color(0xFF0A1224)
+                              : p.crimson,
+                        ),
+                      ),
+                      onSelected: (_) {
+                        HapticFeedback.selectionClick();
+                        setState(() => _selectedCategory =
+                            _selectedCategory == 'favorites' ? 'all' : 'favorites');
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      showCheckmark: false,
+                      selected: _selectedCategory == 'offline',
+                      selectedColor: p.gold,
+                      backgroundColor: p.surfaceElevated,
+                      side: BorderSide(
+                          color: _selectedCategory == 'offline' ? p.gold : p.border),
+                      label: Text(
+                        'بدون نت',
+                        style: AppTypography.ui(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: _selectedCategory == 'offline'
                               ? const Color(0xFF0A1224)
                               : p.ink,
                         ),
                       ),
-                      selected: isSelected,
-                      selectedColor: p.gold,
-                      backgroundColor: p.surfaceElevated,
-                      side: BorderSide(
-                          color: isSelected ? p.gold : p.border),
                       onSelected: (_) {
                         HapticFeedback.selectionClick();
-                        setState(() => _selectedCategory = cat.id);
+                        setState(() => _selectedCategory =
+                            _selectedCategory == 'offline' ? 'all' : 'offline');
                       },
-                    );
-                  },
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -29,7 +29,14 @@ import '../profile/privacy_policy_view.dart';
 import 'password_reset_otp_sheet.dart';
 
 class AuthView extends StatefulWidget {
-  const AuthView({super.key});
+  final String? initialRole;
+  final bool initialIsLogin;
+
+  const AuthView({
+    super.key,
+    this.initialRole,
+    this.initialIsLogin = true,
+  });
 
   @override
   State<AuthView> createState() => _AuthViewState();
@@ -98,7 +105,8 @@ class _AuthViewState extends State<AuthView> with TickerProviderStateMixin {
   void initState() {
     super.initState();
     _selectedSaintId = _storage.getPatronSaintId();
-    _selectedRole = _storage.getUserRole();
+    _selectedRole = widget.initialRole ?? _storage.getUserRole();
+    _isLogin = widget.initialIsLogin;
     _priestTitlePrefix = _storage.getPriestTitlePrefix();
     final savedDiocese = _storage.getPriestDiocese();
     if (CopticDiocesesCatalog.dioceses.contains(savedDiocese)) {

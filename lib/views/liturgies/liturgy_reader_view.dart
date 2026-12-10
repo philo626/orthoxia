@@ -185,67 +185,11 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
   bool _isLoadingReadings = true;
   int _activeMilestoneIdx = 0;
 
-  // Orsozoxi-style Liturgical Season Selector (auto-detected from Coptic calendar, 1-tap override)
-  String _activeSeasonKey = 'annual'; // 'annual' | 'lent' | 'joyful' | 'kiahk' | 'palm'
-
-  static const List<({String key, String label, String tune, String fracHint})> _liturgicalSeasons = [
-    (key: 'annual', label: 'سنوي', tune: 'الطقس السنوي (آدام / واطس)', fracHint: 'سنوية'),
-    (key: 'lent', label: 'صيامي', tune: 'طقس الصوم الكبير ويونان', fracHint: 'الصوم'),
-    (key: 'joyful', label: 'فرايحي', tune: 'الطقس الفرايحي (الأعياد والخماسين)', fracHint: 'القيامة'),
-    (key: 'kiahk', label: 'كيهكي', tune: 'طقس شهر كيهك والميلاد', fracHint: 'الميلاد'),
-    (key: 'palm', label: 'شعانيني', tune: 'الطقس الشعانيني (الشعانين والصليب)', fracHint: 'الشعانين'),
-  ];
-
-  static String _detectSeasonKey(CopticDate cDate) {
-    final seasonName = cDate.seasonName;
-    // 1. Joyful feasts first (Nativity 29 Kiahk, Epiphany 11 Toba, Resurrection, Pentecost, Major Feasts)
-    if ((cDate.month == 4 && cDate.day == 29) ||
-        (cDate.month == 5 && cDate.day == 11) ||
-        seasonName.contains('القيامة') ||
-        seasonName.contains('الخماسين') ||
-        seasonName.contains('عيد')) {
-      return 'joyful';
-    }
-    // 2. Kiahk tune ONLY during Kiahk month (1..28 Kiahk), NOT during Hathor Nativity Fast!
-    if (cDate.month == 4 && cDate.day <= 28) {
-      return 'kiahk';
-    }
-    // 3. Palm Sunday & Feast of the Cross
-    if (seasonName.contains('الشعانين') || seasonName.contains('الصليب')) {
-      return 'palm';
-    }
-    // 4. Great Lent, Jonah's Fast, and Holy Week (Annual tune is used during Nativity/Apostles/Virgin Mary fasts)
-    if (seasonName.contains('الكبير') ||
-        seasonName.contains('نينوى') ||
-        seasonName.contains('البصخة')) {
-      return 'lent';
-    }
-    return 'annual';
-  }
-
   static int _phaseForSectionIndex(int idx, int total) {
     if (idx <= 1) return 0; // ١. تقديم الحمل ورفع البخور
     if (idx <= 4) return 1; // ٢. قداس الكلمة (الموعوظين)
     if (idx <= total - 3) return 2; // ٣. قداس المؤمنين (الأنافورا والقسمة)
     return 3; // ٤. التوزيع والختام
-  }
-
-  void _selectLiturgicalSeason(String key) {
-    HapticFeedback.selectionClick();
-    setState(() {
-      _activeSeasonKey = key;
-      if (_seasonalFractions.isNotEmpty) {
-        final meta = _liturgicalSeasons.firstWhere((s) => s.key == key);
-        if (key == 'annual') {
-          _selectedSeasonalFraction = null;
-        } else {
-          final found = _seasonalFractions.where(
-            (f) => '${f['title']}'.contains(meta.fracHint),
-          );
-          if (found.isNotEmpty) _selectedSeasonalFraction = found.first;
-        }
-      }
-    });
   }
 
   // Auto-scroll
@@ -268,7 +212,6 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
     super.initState();
     _activeMilestoneIdx = widget.initialSectionIndex.clamp(0, 99);
     _copticToday = CopticCalendarService.todayLiturgical();
-    _activeSeasonKey = _detectSeasonKey(_copticToday);
     _isAfterVespers = CopticCalendarService.isAfterVespers();
     if (_sharedFractionsCache != null) {
       _seasonalFractions = _sharedFractionsCache!;
@@ -818,7 +761,7 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => Padding(
+        builder: (ctx, setSheet) => SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -939,11 +882,25 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 activeThumbColor: p.accent,
-                title: Text('وضع المذبح المعتم (AMOLED)',
+                title: Text('وضع الكنيسة الليلي (AMOLED ومنع القفل)',
                     style: GoogleFonts.cairo(fontSize: 13.5, color: p.ink)),
                 value: churchMode.isChurchMode,
+                onChanged: (v) {
+                  churchMode.setChurchMode(v);
+                  context.read<ThemeProvider>().setThemeMode(
+                        v ? AppThemeMode.amoledChurch : AppThemeMode.darkGold,
+                      );
+                  setSheet(() {});
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeThumbColor: p.accent,
+                title: Text('تمرير تلقائي هادئ أثناء القداس',
+                    style: GoogleFonts.cairo(fontSize: 13.5, color: p.ink)),
+                value: _isAutoScrolling,
                 onChanged: (_) {
-                  churchMode.toggleChurchMode();
+                  _toggleAutoScroll();
                   setSheet(() {});
                 },
               ),
@@ -1146,7 +1103,8 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
         actions: [
           IconButton(
             tooltip: 'متغيرات المناسبات الـ ١٢ والأوشية وقراءات النهاردة',
-            icon: Icon(Icons.auto_awesome_rounded, size: 20, color: p.gold),
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.auto_awesome_rounded, size: 19, color: p.gold),
             onPressed: () {
               HapticFeedback.selectionClick();
               LiturgySeasonalSheet.show(
@@ -1163,8 +1121,8 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
               setState(() => _layoutMode = next);
             },
             child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              margin: const EdgeInsets.symmetric(vertical: 11),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               decoration: BoxDecoration(
                 color: p.goldSoft,
                 borderRadius: BorderRadius.circular(14),
@@ -1180,61 +1138,24 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                             ? 'ثلاثي'
                             : 'عربي',
                 style: GoogleFonts.cairo(
-                  fontSize: 11,
+                  fontSize: 10.5,
                   fontWeight: FontWeight.bold,
                   color: p.isDark ? p.gold : p.accent,
                 ),
               ),
             ),
           ),
-          IconButton(
-            tooltip: 'وضع الكنيسة الليلي',
-            icon: Builder(
-              builder: (context) {
-                final churchProv = context.watch<ChurchModeProvider>();
-                final themeProv = context.watch<ThemeProvider>();
-                final isChurchNight =
-                    churchProv.isChurchMode || themeProv.mode == AppThemeMode.amoledChurch;
-                return Icon(
-                  isChurchNight ? Icons.dark_mode_rounded : Icons.nights_stay_outlined,
-                  color: isChurchNight ? p.accent : p.inkMuted,
-                  size: 21,
-                );
-              },
+          if (_isAutoScrolling)
+            IconButton(
+              tooltip: 'إيقاف التمرير التلقائي',
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.pause_circle_filled_rounded, color: p.accent, size: 21),
+              onPressed: _toggleAutoScroll,
             ),
-            onPressed: () {
-              HapticFeedback.mediumImpact();
-              final churchProv = context.read<ChurchModeProvider>();
-              final themeProv = context.read<ThemeProvider>();
-              final next = !(churchProv.isChurchMode || themeProv.mode == AppThemeMode.amoledChurch);
-              churchProv.setChurchMode(next);
-              themeProv.setThemeMode(next ? AppThemeMode.amoledChurch : AppThemeMode.darkGold);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  behavior: SnackBarBehavior.floating,
-                  duration: const Duration(seconds: 2),
-                  content: Text(
-                    next
-                        ? 'تم تفعيل وضع الكنيسة الليلي (شاشة داكنة ومنع القفل) ☦'
-                        : 'تم إيقاف وضع الكنيسة الليلي',
-                    style: GoogleFonts.cairo(fontSize: 12),
-                  ),
-                ),
-              );
-            },
-          ),
           IconButton(
-            tooltip: _isAutoScrolling ? 'إيقاف التمرير التلقائي' : 'تمرير تلقائي أثناء القداس',
-            icon: Icon(
-              _isAutoScrolling ? Icons.pause_circle_filled_rounded : Icons.play_circle_outline_rounded,
-              color: _isAutoScrolling ? p.accent : p.inkMuted,
-              size: 21,
-            ),
-            onPressed: _toggleAutoScroll,
-          ),
-          IconButton(
-            tooltip: 'إعدادات العرض واللغة',
-            icon: Icon(Icons.tune_rounded, color: p.ink, size: 21),
+            tooltip: 'إعدادات العرض واللغة والوضع الليلي',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.tune_rounded, color: p.ink, size: 20),
             onPressed: _showDisplaySettingsSheet,
           ),
           const SizedBox(width: 4),
@@ -1242,94 +1163,70 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
       ),
       body: Column(
         children: [
-          // BAR 1: 4 Canonical Stages of the Divine Liturgy + Quick Index Jump (Coptic Reader Style)
-          Container(
-            padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
-            decoration: BoxDecoration(
-              color: p.surface,
-              border: Border(
-                top: BorderSide(color: p.border, width: 0.7),
-                bottom: BorderSide(color: p.border, width: 0.7),
-              ),
-            ),
+          // 1. Calm Raising-of-Incense-Style Section Jump Dropdown + Quick Index Sheet
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 6),
             child: Row(
               children: [
                 Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final stage in [
-                          (0, '١. الحمل', 0),
-                          (1, '٢. الكلمة', 2.clamp(0, liturgy.sections.length - 1)),
-                          (2, '٣. المؤمنين', 5.clamp(0, liturgy.sections.length - 1)),
-                          (3, '٤. التناول', (liturgy.sections.length - 1).clamp(0, liturgy.sections.length - 1)),
-                        ]) ...[
-                          Builder(
-                            builder: (_) {
-                              final currentPhase = _phaseForSectionIndex(
-                                _activeMilestoneIdx,
-                                liturgy.sections.length,
-                              );
-                              final isActive = currentPhase == stage.$1;
-                              return Padding(
-                                padding: const EdgeInsets.only(left: 5),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(11),
-                                  onTap: () {
-                                    HapticFeedback.selectionClick();
-                                    _jumpToSection(stage.$3, liturgy.sections.length);
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 5.5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: isActive ? p.accent : p.surfaceSubtle,
-                                      borderRadius: BorderRadius.circular(11),
-                                      border: Border.all(
-                                        color: isActive ? p.accent : p.border,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      stage.$2,
-                                      style: GoogleFonts.cairo(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: isActive ? p.onAccent : p.ink,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ],
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: p.goldBorder),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<int>(
+                        isExpanded: true,
+                        dropdownColor: p.surface,
+                        value: _activeMilestoneIdx.clamp(0, liturgy.sections.length - 1),
+                        icon: Icon(Icons.keyboard_arrow_down_rounded, color: p.accent),
+                        items: List.generate(liturgy.sections.length, (i) {
+                          return DropdownMenuItem<int>(
+                            value: i,
+                            child: Text(
+                              liturgy.sections[i].title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.cairo(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: p.ink,
+                              ),
+                            ),
+                          );
+                        }),
+                        onChanged: (val) {
+                          if (val != null) {
+                            HapticFeedback.selectionClick();
+                            _jumpToSection(val, liturgy.sections.length);
+                          }
+                        },
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 InkWell(
-                  borderRadius: BorderRadius.circular(11),
+                  borderRadius: BorderRadius.circular(13),
                   onTap: () {
                     HapticFeedback.selectionClick();
                     _showLiturgicalIndexSheet(liturgy);
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
+                    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 12),
                     decoration: BoxDecoration(
                       color: p.goldSoft,
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(13),
                       border: Border.all(color: p.goldBorder),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.format_list_numbered_rtl_rounded,
-                            size: 14, color: p.gold),
-                        const SizedBox(width: 4),
+                            size: 15, color: p.gold),
+                        const SizedBox(width: 5),
                         Text(
                           'فهرس القداس',
                           style: GoogleFonts.cairo(
@@ -1346,70 +1243,57 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
             ),
           ),
 
-          // BAR 2: Instant Role Filter (الكل | الشعب | الكاهن | الشماس) + Clean Language Toggles
+          // 2. Crisp Raising-of-Incense-Style Compact Language Strip (ع | م | ق | EN | خط كبير | طقس | ص.ك)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
               color: p.surfaceSubtle,
-              border: Border(bottom: BorderSide(color: p.border, width: 0.7)),
+              border: Border(
+                top: BorderSide(color: p.border, width: 0.7),
+                bottom: BorderSide(color: p.border, width: 0.7),
+              ),
             ),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (final role in const [
-                    ('all', 'الكل'),
-                    ('people', 'الشعب'),
-                    ('priest', 'الكاهن'),
-                    ('deacon', 'الشماس'),
-                  ]) ...[
-                    _roleQuickPill(
-                      p,
-                      label: role.$2,
-                      active: _activeRoleFilter == role.$1,
-                      onTap: () => setState(() => _activeRoleFilter = role.$1),
-                    ),
-                    const SizedBox(width: 5),
-                  ],
-                  Container(
-                    width: 1,
-                    height: 18,
-                    margin: const EdgeInsets.symmetric(horizontal: 5),
-                    color: p.border,
-                  ),
-                  _langTogglePill(p, 'عربي', _showArabic, () {
+                  _langTogglePill(p, 'ع', _showArabic, () {
                     if (_showArabic && !_showArabized && !_showCoptic && !_showEnglish) {
                       return;
                     }
                     setState(() => _showArabic = !_showArabic);
                   }),
-                  const SizedBox(width: 5),
-                  _langTogglePill(p, 'معرّب', _showArabized && !_seniorMode, () {
+                  const SizedBox(width: 6),
+                  _langTogglePill(p, 'م', _showArabized && !_seniorMode, () {
                     setState(() {
                       _seniorMode = false;
                       _showArabized = !_showArabized;
                     });
                     _saveReaderModePrefs();
                   }),
-                  const SizedBox(width: 5),
-                  _langTogglePill(p, 'قبطي', _showCoptic && !_seniorMode, () {
+                  const SizedBox(width: 6),
+                  _langTogglePill(p, 'ق', _showCoptic && !_seniorMode, () {
                     setState(() {
                       _seniorMode = false;
                       _showCoptic = !_showCoptic;
                     });
                     _saveReaderModePrefs();
                   }),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 6),
                   _langTogglePill(p, 'EN', _showEnglish, () {
                     setState(() => _showEnglish = !_showEnglish);
                     _saveReaderModePrefs();
                   }),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 6),
+                  _langTogglePill(p, 'ص.ك', _showSilentPrayers, () {
+                    setState(() => _showSilentPrayers = !_showSilentPrayers);
+                  }),
+                  const SizedBox(width: 6),
                   _langTogglePill(p, 'طقس', _showRubrics, () {
                     setState(() => _showRubrics = !_showRubrics);
                     _saveReaderModePrefs();
                   }),
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 6),
                   _langTogglePill(p, 'خط كبير', _seniorMode, () {
                     setState(() {
                       _seniorMode = !_seniorMode;
@@ -1417,69 +1301,19 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                     });
                     _saveReaderModePrefs();
                   }),
-                  const SizedBox(width: 6),
-                  if (_activeMilestoneIdx == 0) ...[
-                    InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        Navigator.push(context, luxeRoute(const AgpeyaView()));
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: p.goldSoft,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: p.goldBorder),
-                        ),
-                        child: Text(
-                          'الأجبية',
-                          style: GoogleFonts.cairo(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
-                            color: p.accent,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                  ],
-                  InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.push(context, luxeRoute(const FractionsLibraryView()));
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                      decoration: BoxDecoration(
-                        color: p.goldSoft,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: p.goldBorder),
-                      ),
-                      child: Text(
-                        'القِسَم',
-                        style: GoogleFonts.cairo(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
-                          color: p.accent,
-                        ),
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
           ),
 
-          // Zero-Lag Virtualized Lazy ListView.builder (Now >82% pure unobstructed reading canvas!)
+          // 3. Calm Illuminated Liturgy Reader Body
           Expanded(
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 740),
                 child: ListView.builder(
                   controller: _scrollController,
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                   addAutomaticKeepAlives: false,
                   itemCount: rows.length,
                   itemBuilder: (context, index) {
@@ -1491,22 +1325,85 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                         _buildFlowingLiturgicalLine(p, verse, styles),
                       _SlotRow(:final slotKey) =>
                         _buildDynamicLiturgicalSlot(p, slotKey, fontScale),
-                      _SectionNavFooterRow(
-                        :final sectionIndex,
-                        :final totalSections,
-                        :final prevTitle,
-                        :final nextTitle,
-                      ) =>
-                        _buildSectionNavFooter(
-                          p,
-                          sectionIndex,
-                          totalSections,
-                          prevTitle,
-                          nextTitle,
-                        ),
+                      _SectionNavFooterRow() => const SizedBox.shrink(),
                     };
                   },
                 ),
+              ),
+            ),
+          ),
+
+          // 4. Pinned Bottom Prev / Next Section Bar (Identical Calm UX to Raising of Incense!)
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            decoration: BoxDecoration(
+              color: p.surface,
+              border: Border(top: BorderSide(color: p.border)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _activeMilestoneIdx > 0
+                          ? () {
+                              HapticFeedback.selectionClick();
+                              _jumpToSection(
+                                _activeMilestoneIdx - 1,
+                                liturgy.sections.length,
+                              );
+                            }
+                          : null,
+                      icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                      label: Text(
+                        'السابق',
+                        style: GoogleFonts.cairo(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    '${_activeMilestoneIdx + 1} / ${liturgy.sections.length}',
+                    style: GoogleFonts.cairo(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                      color: p.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _activeMilestoneIdx < liturgy.sections.length - 1
+                        ? ElevatedButton.icon(
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              _jumpToSection(
+                                _activeMilestoneIdx + 1,
+                                liturgy.sections.length,
+                              );
+                            },
+                            icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                            label: Text(
+                              'التالي',
+                              style: GoogleFonts.cairo(fontWeight: FontWeight.bold),
+                            ),
+                          )
+                        : ElevatedButton.icon(
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              Navigator.push(
+                                context,
+                                luxeRoute(const FractionsLibraryView()),
+                              );
+                            },
+                            icon: const Icon(Icons.menu_book_rounded, size: 17),
+                            label: Text(
+                              'مكتبة القِسَم',
+                              style: GoogleFonts.cairo(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1591,75 +1488,6 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
             ],
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildSectionNavFooter(
-    AppPalette p,
-    int sectionIndex,
-    int totalSections,
-    String? prevTitle,
-    String? nextTitle,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 18, bottom: 12),
-      child: Row(
-        children: [
-          if (sectionIndex > 0)
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () {
-                  HapticFeedback.selectionClick();
-                  _jumpToSection(sectionIndex - 1, totalSections);
-                },
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-                  side: BorderSide(color: p.border),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                icon: Icon(Icons.chevron_right_rounded, size: 18, color: p.accent),
-                label: Text(
-                  prevTitle ?? 'المحطة السابقة',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.cairo(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: p.ink,
-                  ),
-                ),
-              ),
-            )
-          else
-            const Spacer(),
-          const SizedBox(width: 10),
-          if (sectionIndex < totalSections - 1)
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  HapticFeedback.selectionClick();
-                  _jumpToSection(sectionIndex + 1, totalSections);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: p.accent,
-                  foregroundColor: p.onAccent,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                label: Text(
-                  'التالي: ${nextTitle ?? ''}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold),
-                ),
-              ),
-            )
-          else
-            const Spacer(),
-        ],
       ),
     );
   }
@@ -1839,9 +1667,13 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text(
-                  'جاري تحميل نص القراءة الكامل لليوم...',
-                  style: GoogleFonts.cairo(fontSize: 12, color: p.inkMuted),
+                Flexible(
+                  child: Text(
+                    'جاري تحميل نص القراءة الكامل لليوم...',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.cairo(fontSize: 12, color: p.inkMuted),
+                  ),
                 ),
               ],
             ),
@@ -2109,28 +1941,38 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
       child: Row(
         children: [
           Expanded(child: Divider(color: p.goldBorder, thickness: 0.9)),
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: p.goldSoft,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: p.goldBorder),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CopticCross(size: 11, color: p.gold),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: GoogleFonts.cairo(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                    color: p.isDark ? p.gold : p.crimson,
-                  ),
+          Flexible(
+            flex: 0,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 260),
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  color: p.goldSoft,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: p.goldBorder),
                 ),
-              ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CopticCross(size: 11, color: p.gold),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.cairo(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: p.isDark ? p.gold : p.crimson,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           Expanded(child: Divider(color: p.goldBorder, thickness: 0.9)),
@@ -2217,27 +2059,34 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: roleColor.withValues(alpha: p.isDark ? 0.18 : 0.11),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(roleIcon, size: 12.5, color: roleColor),
-                          const SizedBox(width: 5),
-                          Text(
-                            roleLabel,
-                            style: styles.roleBadge.copyWith(color: roleColor),
-                          ),
-                        ],
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: roleColor.withValues(alpha: p.isDark ? 0.18 : 0.11),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(roleIcon, size: 12.5, color: roleColor),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                roleLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: styles.roleBadge.copyWith(color: roleColor),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    const Spacer(),
-                    if (matchedHymnKw != null)
+                    if (matchedHymnKw != null) ...[
+                      const SizedBox(width: 8),
                       GestureDetector(
                         onTap: () => _openMatchedHymn(matchedHymnKw),
                         child: Container(
@@ -2257,6 +2106,7 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                           ),
                         ),
                       ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -2375,36 +2225,6 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
       );
     }
     return card;
-  }
-
-  Widget _roleQuickPill(
-    AppPalette p, {
-    required String label,
-    required bool active,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-        decoration: BoxDecoration(
-          color: active ? p.gold : p.surface,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: active ? p.gold : p.border),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.cairo(
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-            color: active ? Colors.black : p.ink,
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _langTogglePill(

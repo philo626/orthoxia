@@ -48,11 +48,9 @@ import '../liturgical/remember_them_view.dart';
 import '../liturgical/tasbeha_pascha_view.dart';
 import '../liturgies/learn_response_view.dart';
 import '../onboarding/auth_view.dart';
-import '../onboarding/cinematic_intro_view.dart';
 import '../prayer_rope/coptic_prayer_rope_view.dart';
 import '../priest/priest_navigation_shell.dart';
 import '../profile/profile_settings_view.dart';
-import '../search/global_search_view.dart';
 import '../spiritual_tracker/communion_readiness_view.dart';
 import '../spiritual_tracker/spiritual_tracker_view.dart';
 import '../synaxarium/coptic_birthday_saints_view.dart';
@@ -65,7 +63,6 @@ import '../treasures/madayeh_library_view.dart';
 import '../treasures/patristic_sayings_view.dart';
 import '../treasures/sermons_library_view.dart';
 import '../treasures/service_notebook_view.dart';
-import 'spiritual_prescription_view.dart';
 
 /// Concept #2 («ليالي السماء» — Midnight Royal Sapphire & Soft Gold) Home Screen:
 /// - Dynamic Morning / Midday / Evening / Night sky atmosphere & greeting
@@ -1183,16 +1180,6 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _glassCircleIcon(
-              p: p,
-              icon: Icons.play_circle_outline_rounded,
-              tooltip: 'العرض السينمائي لفكرة أرثوذكسيا',
-              onTap: () => Navigator.push(
-                context,
-                luxeRoute(const CinematicIntroView()),
-              ),
-            ),
-            const SizedBox(width: 8),
             _glassCircleIcon(
               p: p,
               icon: Icons.search_rounded,

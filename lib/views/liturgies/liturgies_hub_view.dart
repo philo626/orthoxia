@@ -35,7 +35,7 @@ class _LiturgiesHubViewState extends State<LiturgiesHubView> {
     final p = context.palette;
     final liturgyProvider = context.watch<LiturgyProvider>();
     final liturgies = liturgyProvider.liturgies;
-    final copticToday = CopticCalendarService.getTodayCopticDate();
+    final copticToday = CopticCalendarService.todayLiturgical();
 
     return Scaffold(
       backgroundColor: p.canvas,

@@ -176,11 +176,12 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
   bool _showCoptic = false;
   bool _showEnglish = false;
   bool _seniorMode = false;
-  bool _showSilentPrayers = false;
-  bool _showRubrics = false; // Off by default; toggled via «طقس» in top bar!
+  bool _showSilentPrayers = true; // Complete Al-Muharraq Kholagy on by default!
+  bool _showRubrics = true; // Printed Kholagy rubrics on by default; toggleable via «طقس»!
   static const String _kPrefEn = 'liturgy_reader_en_v1';
   static const String _kPrefSenior = 'liturgy_reader_senior_v1';
-  static const String _kPrefRubrics = 'liturgy_reader_rubrics_v1';
+  static const String _kPrefRubrics = 'liturgy_reader_rubrics_v2';
+  static const String _kPrefSilent = 'liturgy_reader_silent_v2';
   bool _synaxariumExpanded = true;
   bool _isLoadingReadings = true;
   int _activeMilestoneIdx = 0;
@@ -238,13 +239,18 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
       final prefs = await SharedPreferences.getInstance();
       final savedEn = prefs.getBool(_kPrefEn) ?? false;
       final savedSenior = prefs.getBool(_kPrefSenior) ?? false;
-      final savedRubrics = prefs.getBool(_kPrefRubrics) ?? false;
+      final savedRubrics = prefs.getBool(_kPrefRubrics) ?? true;
+      final savedSilent = prefs.getBool(_kPrefSilent) ?? true;
       if (!mounted) return;
-      if (savedEn || savedSenior || savedRubrics) {
+      if (savedEn != _showEnglish ||
+          savedSenior != _seniorMode ||
+          savedRubrics != _showRubrics ||
+          savedSilent != _showSilentPrayers) {
         setState(() {
           _showEnglish = savedEn;
           _seniorMode = savedSenior;
           _showRubrics = savedRubrics;
+          _showSilentPrayers = savedSilent;
           if (_seniorMode) {
             _showArabic = true;
           }
@@ -259,6 +265,7 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
       await prefs.setBool(_kPrefEn, _showEnglish);
       await prefs.setBool(_kPrefSenior, _seniorMode);
       await prefs.setBool(_kPrefRubrics, _showRubrics);
+      await prefs.setBool(_kPrefSilent, _showSilentPrayers);
     } catch (_) {}
   }
 
@@ -864,6 +871,7 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                 value: _showSilentPrayers,
                 onChanged: (v) {
                   setState(() => _showSilentPrayers = v);
+                  _saveReaderModePrefs();
                   setSheet(() {});
                 },
               ),
@@ -1287,6 +1295,7 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                   const SizedBox(width: 6),
                   _langTogglePill(p, 'ص.ك', _showSilentPrayers, () {
                     setState(() => _showSilentPrayers = !_showSilentPrayers);
+                    _saveReaderModePrefs();
                   }),
                   const SizedBox(width: 6),
                   _langTogglePill(p, 'طقس', _showRubrics, () {
@@ -2109,7 +2118,20 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
   /// automatically renders crisp printed-Kholagy sub-header dividers (ending the "wall of text" feel!).
   String? _detectLiturgicalSubHeader(LiturgyVerse v) {
     final t = v.arabic.trim();
-    if (t.isEmpty || v.role == 'rubric' || v.role == 'priest_silent') return null;
+    if (t.isEmpty || v.role == 'rubric') return null;
+    if (v.role == 'priest_silent') {
+      if (t.startsWith('أيها الرب العارف قلب كل أحد')) return 'صلاة الاستعداد الأولى للمذبح (سراً)';
+      if (t.startsWith('أنت يا رب علمتنا هذا السر العظيم')) return 'صلاة الاستعداد الثانية (سراً)';
+      if (t.startsWith('أيها الرب الإله ضابط الكل، العارف أفكار البشر') ||
+          t.startsWith('يا خالق البرية كلها')) {
+        return 'صلاة الحجاب الأولى (سراً)';
+      }
+      if (t.startsWith('وأيضاً نرجع إليك يا الله الصالح') ||
+          t.startsWith('أيها الرب إله القوات، ملك المجد')) {
+        return 'صلاة الحجاب الثانية (سراً)';
+      }
+      return null;
+    }
     if (t.startsWith('فلنشكر صانع الخيرات')) return 'صلاة الشكر';
     if (t.startsWith('أيها السيد الرب يسوع المسيح الابن الوحيد') && t.contains('خبز')) {
       return 'أوشية القرابين';
@@ -2117,20 +2139,48 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
     if (t.startsWith('قدوس الله، قدوس القوي') || t.startsWith('أجيوس')) return 'لحن أجيوس (التقديسات الثلاث)';
     if (t.startsWith('صلوا من أجل الإنجيل')) return 'أوشية الإنجيل المقدس';
     if (t.startsWith('بالحقيقة نؤمن بإله واحد')) return 'قانون الإيمان الأرثوذكسي';
-    if (t.startsWith('يا الله العظيم الأبدي') || t.startsWith('أيها الكائن السيد الرب')) {
+    if (t.startsWith('يا الله العظيم الأبدي') ||
+        t.startsWith('أيها الكائن السيد الرب') ||
+        t.startsWith('أيها الكائن الذي كان') ||
+        t.startsWith('يا رئيس الحياة وملك الدهور')) {
       return 'صلاة الصلح المقدسة';
     }
-    if (t.startsWith('الرب مع جميعكم')) return 'بدء الأنافورا (قداس المؤمنين)';
-    if (t.startsWith('مستحق وعادل')) return 'بداية القداس (مستحق وعادل)';
+    if (t.startsWith('الرب مع جميعكم') || t.startsWith('محبة الله الآب ونعمة الابن')) {
+      return 'بدء الأنافورا (قداس المؤمنين)';
+    }
+    if (t.startsWith('مستحق وعادل') || t.startsWith('مستحقٌ وعادل')) return 'بداية القداس (مستحق وعادل)';
     if (t.startsWith('قدوس قدوس قدوس رب الصباؤوت')) return 'التسبحة الشاروبيمية';
-    if (t.startsWith('أخذ خبزاً على يديه الطاهرتين')) return 'كلمات التأسيس (التقديس)';
-    if (t.startsWith('اسجدوا لله بخوف ورعدة')) return 'حلول الروح القدس (الاستدعاء)';
-    if (t.startsWith('اذكر يا رب سلام كنيستك')) return 'الأواشي الصغار';
-    if (t.startsWith('لأن هذا يا رب هو أمر ابنك الوحيد')) return 'مجمع الآباء القديسين';
-    if (t.startsWith('هؤلاء وكل أحد يا رب')) return 'الترحيم (تذكار الراقدين)';
+    if (t.startsWith('أخذ خبزاً على يديه') || t.startsWith('أخذت خبزاً على يديك')) {
+      return 'كلمات التأسيس (التقديس)';
+    }
+    if (t.startsWith('اسجدوا لله بخوف') || t.startsWith('اسجدوا للحمل كلمة الله')) {
+      return 'حلول الروح القدس (الاستدعاء)';
+    }
+    if (t.startsWith('اذكر يا رب سلام كنيستك') || t.startsWith('نسأل ونطلب من صلاحك يا محب البشر اذكر يا رب سلام')) {
+      return 'الأواشي المقدسة';
+    }
+    if (t.startsWith('لأن هذا يا رب هو أمر ابنك الوحيد') || t.startsWith('بصلوات وشفاعات ذات كل قداسة')) {
+      return 'مجمع الآباء القديسين';
+    }
+    if (t.startsWith('هؤلاء وكل أحد يا رب') || t.startsWith('وهؤلاء وكل أحد يارب')) {
+      return 'الترحيم (تذكار الراقدين)';
+    }
+    if (t.startsWith('مبارك أنت أيها المسيح إلهنا') || t.startsWith('يا الله الذي سبق فوسمنا للبنوة')) {
+      return 'صلاة القسمة المقدسة';
+    }
     if (t.startsWith('القدسات للقديسين')) return 'القدسات للقديسين';
-    if (t.startsWith('آمين آمين آمين. أؤمن أؤمن أؤمن')) return 'الاعتراف الأخير';
-    if (t.startsWith('سبحوا الله في جميع قديسيه')) return 'مزمور ١٥٠ (التوزيع والتناول)';
+    if (t.startsWith('آمين آمين آمين. أؤمن أؤمن أؤمن') || t.startsWith('آمين آمين آمين أؤمن')) {
+      return 'الاعتراف الأخير';
+    }
+    if (t.startsWith('سبحوا الله في جميع قديسيه') || t.startsWith('هلليلويا سبحوا الله في جميع قديسيه')) {
+      return 'مزمور ١٥٠ (التوزيع والتناول)';
+    }
+    if (t.startsWith('فمنا إمتلأ فرحاً') ||
+        t.startsWith('نشكرك أيها السيد المسيح إلهنا') ||
+        t.startsWith('أية بركة وأي تسبيح')) {
+      return 'صلاة الشكر بعد التناول';
+    }
+    if (t.startsWith('يا ملاك هذه الصعيدة')) return 'صرف الملاك والبركة الختامية';
     return null;
   }
 

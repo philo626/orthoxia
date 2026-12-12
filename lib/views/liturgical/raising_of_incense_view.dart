@@ -38,6 +38,15 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
   bool _showCoptic = true;
   bool _showEnglish = false;
   bool _showSilent = true;
+  bool _showRubrics = true;
+
+  List<Map<String, dynamic>> get _visibleSections {
+    final target = _isVespers ? 'vespers' : 'matins';
+    return _sections.where((s) {
+      final svc = '${s['service'] ?? 'both'}';
+      return svc == 'both' || svc == target;
+    }).toList();
+  }
 
   @override
   void initState() {
@@ -138,8 +147,20 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _modeChip(p, 'باكر', !_isVespers, () => setState(() => _isVespers = false)),
-                _modeChip(p, 'عشية', _isVespers, () => setState(() => _isVespers = true)),
+                _modeChip(p, 'باكر', !_isVespers, () {
+                  setState(() {
+                    _isVespers = false;
+                    final maxIdx = (_visibleSections.length - 1).clamp(0, 999);
+                    if (_selectedIdx > maxIdx) _selectedIdx = maxIdx;
+                  });
+                }),
+                _modeChip(p, 'عشية', _isVespers, () {
+                  setState(() {
+                    _isVespers = true;
+                    final maxIdx = (_visibleSections.length - 1).clamp(0, 999);
+                    if (_selectedIdx > maxIdx) _selectedIdx = maxIdx;
+                  });
+                }),
               ],
             ),
           ),
@@ -182,46 +203,50 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
               : Column(
                   children: [
                     // 1. Clean Section Jump Dropdown (Orsozoxi-fast 1-tap navigation!)
-                    Container(
-                      margin: const EdgeInsets.fromLTRB(14, 4, 14, 6),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        borderRadius: BorderRadius.circular(13),
-                        border: Border.all(color: p.goldBorder),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int>(
-                          isExpanded: true,
-                          dropdownColor: p.surface,
-                          value: _selectedIdx.clamp(0, _sections.length - 1),
-                          icon: Icon(Icons.keyboard_arrow_down_rounded, color: p.accent),
-                          items: List.generate(_sections.length, (i) {
-                            return DropdownMenuItem<int>(
-                              value: i,
-                              child: Text(
-                                '${_sections[i]['title']}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.cairo(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: p.ink,
-                                ),
-                              ),
-                            );
-                          }),
-                          onChanged: (val) {
-                            if (val != null) {
-                              HapticFeedback.selectionClick();
-                              setState(() => _selectedIdx = val);
-                            }
-                          },
+                    Builder(builder: (context) {
+                      final vis = _visibleSections;
+                      final safeIdx = _selectedIdx.clamp(0, (vis.length - 1).clamp(0, 999));
+                      return Container(
+                        margin: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: p.surface,
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(color: p.goldBorder),
                         ),
-                      ),
-                    ),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton<int>(
+                            isExpanded: true,
+                            dropdownColor: p.surface,
+                            value: safeIdx,
+                            icon: Icon(Icons.keyboard_arrow_down_rounded, color: p.accent),
+                            items: List.generate(vis.length, (i) {
+                              return DropdownMenuItem<int>(
+                                value: i,
+                                child: Text(
+                                  '${vis[i]['title']}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: p.ink,
+                                  ),
+                                ),
+                              );
+                            }),
+                            onChanged: (val) {
+                              if (val != null) {
+                                HapticFeedback.selectionClick();
+                                setState(() => _selectedIdx = val);
+                              }
+                            },
+                          ),
+                        ),
+                      );
+                    }),
 
-                    // 2. Crisp 5-checkbox language strip (ع | م | ق | E | ص.ك)
+                    // 2. Crisp 6-checkbox language & rite strip (ع | م | ق | E | ص.ك | طقس)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
@@ -247,6 +272,8 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
                             _toggle(p, 'E', _showEnglish, () => setState(() => _showEnglish = !_showEnglish)),
                             const SizedBox(width: 6),
                             _toggle(p, 'ص.ك', _showSilent, () => setState(() => _showSilent = !_showSilent)),
+                            const SizedBox(width: 6),
+                            _toggle(p, 'طقس', _showRubrics, () => setState(() => _showRubrics = !_showRubrics)),
                           ],
                         ),
                       ),
@@ -263,52 +290,56 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
                     ),
 
                     // 4. Prev / Next Section Bar (+ Seamless jump to Offering of the Lamb!)
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                      decoration: BoxDecoration(
-                        color: p.surface,
-                        border: Border(top: BorderSide(color: p.border)),
-                      ),
-                      child: SafeArea(
-                        top: false,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: _selectedIdx > 0
-                                    ? () => setState(() => _selectedIdx--)
-                                    : null,
-                                icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                                label: Text('السابق', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              '${_selectedIdx + 1} / ${_sections.length}',
-                              style: GoogleFonts.cairo(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.bold,
-                                color: p.accent,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: _selectedIdx < _sections.length - 1
-                                  ? ElevatedButton.icon(
-                                      onPressed: () => setState(() => _selectedIdx++),
-                                      icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                                      label: Text('التالي', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
-                                    )
-                                  : ElevatedButton.icon(
-                                      onPressed: _goToOfferingOfLamb,
-                                      icon: const Icon(Icons.church_rounded, size: 17),
-                                      label: Text('تقديم الحمل', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
-                                    ),
-                            ),
-                          ],
+                    Builder(builder: (context) {
+                      final visLen = _visibleSections.length;
+                      final safeIdx = _selectedIdx.clamp(0, (visLen - 1).clamp(0, 999));
+                      return Container(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                        decoration: BoxDecoration(
+                          color: p.surface,
+                          border: Border(top: BorderSide(color: p.border)),
                         ),
-                      ),
-                    ),
+                        child: SafeArea(
+                          top: false,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: safeIdx > 0
+                                      ? () => setState(() => _selectedIdx = safeIdx - 1)
+                                      : null,
+                                  icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                                  label: Text('السابق', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                '${safeIdx + 1} / $visLen',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: p.accent,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: safeIdx < visLen - 1
+                                    ? ElevatedButton.icon(
+                                        onPressed: () => setState(() => _selectedIdx = safeIdx + 1),
+                                        icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                                        label: Text('التالي', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+                                      )
+                                    : ElevatedButton.icon(
+                                        onPressed: _goToOfferingOfLamb,
+                                        icon: const Icon(Icons.church_rounded, size: 17),
+                                        label: Text('تقديم الحمل', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+                                      ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
                   ],
                 ),
     );
@@ -340,12 +371,21 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
   }
 
   Widget _buildSectionBody(AppPalette p, double fontScale) {
-    final sec = _sections[_selectedIdx];
+    final vis = _visibleSections;
+    if (vis.isEmpty) return const SizedBox.shrink();
+    final sec = vis[_selectedIdx.clamp(0, vis.length - 1)];
     final secTitle = '${sec['title'] ?? ''}';
     final isGospelSection = secTitle.contains('الإنجيل');
+    final targetSvc = _isVespers ? 'vespers' : 'matins';
     final rawVerses = (sec['verses'] as List? ?? [])
         .map((e) => Map<String, dynamic>.from(e))
-        .where((v) => _showSilent || v['role'] != 'priest_silent')
+        .where((v) {
+          final svc = '${v['service'] ?? 'both'}';
+          if (svc != 'both' && svc != targetSvc) return false;
+          if (v['role'] == 'priest_silent' && !_showSilent) return false;
+          if (v['role'] == 'rubric' && !_showRubrics) return false;
+          return true;
+        })
         .toList();
 
     final psalmSlot = _dailyReadings[_isVespers ? 'vespers_psalm' : 'matins_psalm'];
@@ -508,6 +548,30 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
     final ab = '${v['arabized'] ?? ''}'.trim();
     final cop = '${v['coptic'] ?? ''}'.trim();
     final en = '${v['english'] ?? ''}'.trim();
+
+    // Subtle printed-Kholagy red rubric strip (never heavy prayer box)
+    if (role == 'rubric') {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 10, top: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          color: p.crimson.withValues(alpha: p.isDark ? 0.10 : 0.06),
+          borderRadius: BorderRadius.circular(11),
+          border: Border(right: BorderSide(color: p.crimson.withValues(alpha: 0.65), width: 3)),
+        ),
+        child: Text(
+          ar,
+          style: GoogleFonts.cairo(
+            fontSize: 12 * fontScale.clamp(0.85, 1.25),
+            fontStyle: FontStyle.italic,
+            fontWeight: FontWeight.w600,
+            color: p.crimson,
+            height: 1.55,
+          ),
+        ),
+      );
+    }
+
     final rColor = _roleColor(p, role);
     final isPeople = role == 'people';
 

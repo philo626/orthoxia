@@ -8,6 +8,7 @@ import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../core/widgets/sacred_celebration_overlay.dart';
 import '../home/widgets/share_verse_dialog.dart';
+import 'nativity_kiahk_hub_view.dart';
 
 class SeasonalChallenge {
   final String id;
@@ -294,6 +295,77 @@ class _SeasonalChallengesViewState extends State<SeasonalChallengesView> {
                               ),
                             );
                           },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: PressScale(
+                          scale: 0.98,
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            Navigator.push(
+                              context,
+                              luxeRoute(const NativityKiahkHubView()),
+                            );
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 11,
+                            ),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                begin: Alignment.topRight,
+                                end: Alignment.bottomLeft,
+                                colors: [Color(0xFF142447), Color(0xFF0A1328)],
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: const Color(0xFFEAC774).withValues(alpha: 0.65),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.auto_awesome_rounded,
+                                  size: 20,
+                                  color: Color(0xFFEAC774),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'ركن صوم الميلاد وخيمة كيهك (٤٣ نجمة)',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.amiri(
+                                          fontSize: 17.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      Text(
+                                        '٤٣ نجمة وتأمل • سهرة ٧ و ٤ ومدايح كيهك • صانع كروت المعايدة',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 10.5,
+                                          color: const Color(0xFFF3D591),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.chevron_left_rounded,
+                                  color: Color(0xFFEAC774),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ],

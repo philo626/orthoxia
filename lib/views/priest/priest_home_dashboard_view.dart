@@ -27,6 +27,7 @@ import '../liturgies/liturgy_reader_view.dart';
 import '../liturgies/live_liturgy_sync_view.dart';
 import '../profile/profile_settings_view.dart';
 import '../search/global_search_view.dart';
+import '../spiritual/widgets/nativity_kiahk_seasonal_cards.dart';
 
 /// Dedicated Sanctuary Home Screen for the Coptic Orthodox Priest («خدمتي اليوم»)
 class PriestHomeDashboardView extends StatefulWidget {
@@ -323,6 +324,12 @@ class _PriestHomeDashboardViewState extends State<PriestHomeDashboardView> {
                 ),
 
                 const SizedBox(height: 16),
+
+                // 2A. SEASONAL NATIVITY FAST & KIAHK PASTORAL PACK FOR ABOUNA
+                PriestNativityKiahkCard(
+                  priestFullName: priestName,
+                  churchName: churchName,
+                ),
 
                 // 2B. START LIVE LITURGY SERVICE («ابدأ الخدمة — إحنا فين في القداس؟»)
                 PressScale(

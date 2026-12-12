@@ -32,6 +32,7 @@ import '../spiritual/daily_quiet_time_view.dart';
 import '../spiritual/jesus_prayer_rope_view.dart';
 import '../spiritual/seasonal_challenges_view.dart';
 import '../spiritual/spiritual_pharmacy_view.dart';
+import '../spiritual/widgets/nativity_kiahk_seasonal_cards.dart';
 import '../community/church_resources_view.dart';
 import '../community/prayer_wall_view.dart';
 import '../community/trivia_game_view.dart';
@@ -875,6 +876,13 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
                       ],
 
                       const SizedBox(height: 18),
+
+                      // 1B. AUTOMATIC SEASONAL NATIVITY FAST & KIAHK SANCTUARY CARD
+                      StaggeredReveal(
+                        controller: _staggerCtrl,
+                        index: 1,
+                        child: const NativityKiahkHomeCard(),
+                      ),
 
                       // 2. CALM ROYAL SANCTUARY HERO CARD (Parallax + Amiri Verse + Animated Ring + Gold CTA)
                       StaggeredReveal(

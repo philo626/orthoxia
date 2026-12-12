@@ -1,4 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'firebase_service.dart';
@@ -22,6 +24,8 @@ class AppUpdateNotice {
 
 /// Senior Play Store Release Helper:
 /// 1) Non-blocking Soft Update Banner backed by optional Firestore `app_config/android`.
+///    Reads the real installed Android `versionCode` dynamically via `com.orthodox.app/app_info`
+///    so it can never drift out of sync with `pubspec.yaml`.
 /// 2) Respectful, non-intrusive Play Store Review prompt shown AT MOST ONCE after
 ///    the user has genuinely used the app across 4+ distinct calendar days.
 class AppReleaseHelper {
@@ -29,7 +33,10 @@ class AppReleaseHelper {
   factory AppReleaseHelper() => _instance;
   AppReleaseHelper._internal();
 
-  static const int currentBuildNumber = 42;
+  /// Fallback build number used only on non-Android platforms or unit tests.
+  /// On Android, [getInstalledBuildNumber] reads the live PackageManager `versionCode`.
+  static const int currentBuildNumber = 44;
+  static const MethodChannel _appInfoChannel = MethodChannel('com.orthodox.app/app_info');
   static const String defaultPlayStoreUrl =
       'https://play.google.com/store/apps/details?id=com.philo626.copticcompanion';
 
@@ -37,8 +44,47 @@ class AppReleaseHelper {
   static const String _kReviewDoneKey = 'orthodoxia_review_prompt_handled_v1';
   static const String _kDismissedUpdateKey = 'orthodoxia_dismissed_update_code_v1';
 
+  int? _cachedInstalledBuildNumber;
+
+  /// Resolves the live installed Android `versionCode` via native PackageManager,
+  /// falling back cleanly to [currentBuildNumber] when unavailable (e.g. unit tests).
+  Future<int> getInstalledBuildNumber() async {
+    if (_cachedInstalledBuildNumber != null) {
+      return _cachedInstalledBuildNumber!;
+    }
+    try {
+      final info = await _appInfoChannel
+          .invokeMapMethod<String, dynamic>('getAppVersionInfo');
+      final nativeCode = (info?['versionCode'] as num?)?.toInt() ?? 0;
+      if (nativeCode > 0) {
+        _cachedInstalledBuildNumber = nativeCode;
+        return nativeCode;
+      }
+    } catch (_) {
+      // Non-Android platform or test environment without native channel.
+    }
+    return currentBuildNumber;
+  }
+
+  @visibleForTesting
+  void resetCachedBuildNumberForTest() {
+    _cachedInstalledBuildNumber = null;
+  }
+
+  /// Pure decision helper for whether an update prompt should be displayed.
+  static bool shouldShowUpdate({
+    required int installedBuildNumber,
+    required int latestVersionCode,
+    required bool forceUpdate,
+    required int dismissedVersionCode,
+  }) {
+    if (latestVersionCode <= installedBuildNumber) return false;
+    if (!forceUpdate && dismissedVersionCode >= latestVersionCode) return false;
+    return true;
+  }
+
   /// Fetches optional `app_config/android` doc from Firestore.
-  /// Returns an [AppUpdateNotice] ONLY if `latestVersionCode > currentBuildNumber`
+  /// Returns an [AppUpdateNotice] ONLY if `latestVersionCode > installedBuild`
   /// and the user hasn't dismissed this version code yet.
   Future<AppUpdateNotice?> checkForSoftUpdate() async {
     if (!FirebaseService().isFirebaseReady) return null;
@@ -51,14 +97,21 @@ class AppReleaseHelper {
       final data = snap.data();
       if (data == null) return null;
 
+      final installedBuild = await getInstalledBuildNumber();
       final latestCode = (data['latestVersionCode'] as num?)?.toInt() ?? 0;
-      if (latestCode <= currentBuildNumber) return null;
-
       final forceUpdate = data['forceUpdate'] == true;
+      int dismissed = 0;
       if (!forceUpdate) {
         final prefs = await SharedPreferences.getInstance();
-        final dismissed = prefs.getInt(_kDismissedUpdateKey) ?? 0;
-        if (dismissed >= latestCode) return null;
+        dismissed = prefs.getInt(_kDismissedUpdateKey) ?? 0;
+      }
+      if (!shouldShowUpdate(
+        installedBuildNumber: installedBuild,
+        latestVersionCode: latestCode,
+        forceUpdate: forceUpdate,
+        dismissedVersionCode: dismissed,
+      )) {
+        return null;
       }
 
       final rawUrl = '${data['storeUrl'] ?? defaultPlayStoreUrl}'.trim();

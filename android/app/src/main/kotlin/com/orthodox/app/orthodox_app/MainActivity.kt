@@ -20,6 +20,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : FlutterFragmentActivity() {
     private val securityChannel = "com.orthodox.app/security"
+    private val appInfoChannel = "com.orthodox.app/app_info"
     private val pdfChannel = "com.orthodox.app/pdf_renderer"
     private val ttsChannel = "com.orthodox.app/tts"
     private val mediaChannelName = "com.orthodox.app/media_controls"
@@ -65,6 +66,42 @@ class MainActivity : FlutterFragmentActivity() {
                             "isEmulator" to isRunningOnEmulator()
                         )
                         result.success(info)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        // 1b. App Version Info Channel (Live PackageManager versionCode / versionName)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, appInfoChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getAppVersionInfo" -> {
+                        try {
+                            val pm = applicationContext.packageManager
+                            val pInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                pm.getPackageInfo(
+                                    packageName,
+                                    android.content.pm.PackageManager.PackageInfoFlags.of(0)
+                                )
+                            } else {
+                                @Suppress("DEPRECATION")
+                                pm.getPackageInfo(packageName, 0)
+                            }
+                            val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                pInfo.longVersionCode
+                            } else {
+                                @Suppress("DEPRECATION")
+                                pInfo.versionCode.toLong()
+                            }
+                            result.success(
+                                mapOf(
+                                    "versionCode" to versionCode,
+                                    "versionName" to (pInfo.versionName ?: "")
+                                )
+                            )
+                        } catch (e: Exception) {
+                            result.error("VERSION_INFO_FAILED", e.message, null)
+                        }
                     }
                     else -> result.notImplemented()
                 }

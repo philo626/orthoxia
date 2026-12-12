@@ -13,6 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/sacred_section_banner.dart';
 import '../../providers/theme_provider.dart';
+import '../liturgies/widgets/kholagy_style_preferences.dart';
 
 Map<String, dynamic> _decodeTasbehaJson(String raw) =>
     jsonDecode(raw) as Map<String, dynamic>;
@@ -44,6 +45,9 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
 
   bool _loading = true;
   List<Map<String, dynamic>> _tasbehaSections = [];
+  List<Map<String, dynamic>> _annualByDay = [];
+  Map<String, dynamic> _annualVespersCore = {};
+  List<Map<String, dynamic>> _annualMorningCore = [];
   List<Map<String, dynamic>> _weekdaySections = [];
   List<Map<String, dynamic>> _kiahkSections = [];
   List<Map<String, dynamic>> _seasonalDoxologies = [];
@@ -51,6 +55,10 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
   List<Map<String, dynamic>> _fixedFeasts = [];
 
   String _tasbehaMode = 'annual'; // 'annual' | 'weekdays' | 'kiahk' | 'doxologies'
+  /// 'vespers' | 'midnight' | 'morning' (Giza 2013 3-service selector for Annual Psalmody)
+  String _annualService = 'midnight';
+  /// Kiahk stage/day group filter matching psalmody-of-kahkia-ar-cop.pdf
+  String _kiahkGroupFilter = 'all';
   /// 0 = الأحد, 1 = الإثنين, 2 = الثلاثاء, 3 = الأربعاء, 4 = الخميس, 5 = الجمعة, 6 = السبت, -1 = كل الأيام
   int _selectedTasbehaDay = DateTime.now().weekday % 7;
   int _selectedTasbehaIdx = 0;
@@ -60,6 +68,8 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
   bool _showArabic = true;
   bool _showCoptic = true;
   bool _showArabized = true;
+  KholagyFontChoice _readerFont = KholagyFontChoice.amiri;
+  KholagyColorPreset _readerColor = KholagyColorPreset.appDefault;
 
   int _selectedPaschaDayIdx = 0;
   String _paschaPeriodFilter = 'all'; // 'all' | 'day' | 'night'
@@ -91,26 +101,91 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
     'أحد القيامة',
   ];
 
-  List<Map<String, dynamic>> _sectionsForTasbehaDay(int dayId) {
-    if (dayId < 0 || dayId > 6) return _tasbehaSections;
-    if (dayId == 0) return _tasbehaSections; // Sunday has complete built-in Sunday Theotokia
-    final kw = _tasbehaDayDefs[dayId].keyword;
-    final daySpecific = _weekdaySections.where((s) {
-      final t = '${s['title'] ?? ''}';
-      return t.contains(kw);
-    }).toList();
-    if (_tasbehaMode == 'weekdays') {
-      return daySpecific.isNotEmpty ? daySpecific : _weekdaySections;
+  static const List<({String id, String label})> _kiahkGroupDefs = [
+    (id: 'all', label: 'كل السهرة ٧ و ٤'),
+    (id: 'intro_vespers', label: 'العشية والمقدمة'),
+    (id: 'kiahk_hoos_1', label: 'الهوس الكيهكي والأول'),
+    (id: 'mon_tue', label: 'الإثنين والثلاثاء'),
+    (id: 'hoos_2_wed_thu', label: 'الثاني والأربعاء والخميس'),
+    (id: 'hoos_3_commem', label: 'الثالث والمجمع'),
+    (id: 'fri_sat', label: 'الجمعة والسبت بالتفاسير'),
+    (id: 'hoos_4_sun', label: 'الرابع والأحد (٧ تفاسير)'),
+  ];
+
+  List<Map<String, dynamic>> _kiahkSectionsForGroup(String group) {
+    if (group == 'all') return _kiahkSections;
+    final filtered = _kiahkSections
+        .where((s) => '${s['group'] ?? ''}' == group)
+        .toList();
+    return filtered.isNotEmpty ? filtered : _kiahkSections;
+  }
+
+  Map<String, dynamic>? _annualDayEntry(int dayId) {
+    if (dayId < 0 || dayId > 6 || _annualByDay.isEmpty) return null;
+    for (final d in _annualByDay) {
+      if ((d['day_id'] as num?)?.toInt() == dayId) return d;
     }
-    // In annual mode, keep the canonical 4 Hooses + Commemoration + Doxologies,
-    // replace generic Section 11 with the selected weekday's Psali + Theotokia + Lobsh, then Conclusion!
-    if (_tasbehaSections.isEmpty) return daySpecific;
+    return dayId < _annualByDay.length ? _annualByDay[dayId] : null;
+  }
+
+  List<Map<String, dynamic>> _sectionsForTasbehaDay(int dayId) {
+    final effectiveDay = (dayId >= 0 && dayId <= 6) ? dayId : 0;
+    final dayEntry = _annualDayEntry(effectiveDay);
+    final daySpecificFromGiza = dayEntry != null
+        ? (dayEntry['day_specific'] as List? ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList()
+        : <Map<String, dynamic>>[];
+
+    // Mode: Weekdays Theotokias & Psaliat only
+    if (_tasbehaMode == 'weekdays') {
+      if (dayId < 0) return _weekdaySections;
+      if (daySpecificFromGiza.isNotEmpty) return daySpecificFromGiza;
+      final kw = _tasbehaDayDefs[effectiveDay].keyword;
+      final fallback = _weekdaySections
+          .where((s) => '${s['title'] ?? ''}'.contains(kw))
+          .toList();
+      return fallback.isNotEmpty ? fallback : _weekdaySections;
+    }
+
+    // Mode: Annual Psalmody — 3 Complete Giza 2013 Services (Vespers / Midnight / Morning)
+    if (_annualService == 'vespers' && _annualVespersCore.isNotEmpty) {
+      final prefix = (_annualVespersCore['prefix'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      final suffix = (_annualVespersCore['suffix'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      return [...prefix, ...daySpecificFromGiza, ...suffix];
+    }
+
+    if (_annualService == 'morning' && _annualMorningCore.isNotEmpty) {
+      final isAdamDay = effectiveDay <= 2; // Sun, Mon, Tue = Adam; Wed..Sat = Watos
+      final morningList = <Map<String, dynamic>>[];
+      for (final sec in _annualMorningCore) {
+        final sid = '${sec['id'] ?? ''}';
+        if (sid == 'morn_cymbals_adam' && !isAdamDay) continue;
+        if (sid == 'morn_cymbals_watos' && isAdamDay) continue;
+        morningList.add(sec);
+      }
+      // Include the selected day's Psali right before Creed in Morning Tasbeha
+      final dayPsalis = daySpecificFromGiza
+          .where((s) => '${s['title'] ?? ''}'.contains('إبصالية'))
+          .toList();
+      if (dayPsalis.isNotEmpty && morningList.length >= 2) {
+        morningList.insertAll(morningList.length - 2, dayPsalis);
+      }
+      return morningList;
+    }
+
+    // Default: Complete Midnight Psalmody (Giza 2013 order) with selected day's exact Psali + Theotokia + Lobsh + Conclusion!
+    if (_tasbehaSections.isEmpty) return daySpecificFromGiza;
     final composed = <Map<String, dynamic>>[];
     for (final sec in _tasbehaSections) {
       final t = '${sec['title'] ?? ''}';
       if (t.contains('الإبصالية والثيؤطوكية')) {
-        if (daySpecific.isNotEmpty) {
-          composed.addAll(daySpecific);
+        if (daySpecificFromGiza.isNotEmpty) {
+          composed.addAll(daySpecificFromGiza);
         } else {
           composed.add(sec);
         }
@@ -130,6 +205,14 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
       initialIndex: widget.initialTab.clamp(0, 2),
     );
     _loadData();
+    KholagyStyleStore.load().then((pref) {
+      if (mounted) {
+        setState(() {
+          _readerFont = pref.font;
+          _readerColor = pref.color;
+        });
+      }
+    });
   }
 
   Future<void> _loadData() async {
@@ -144,6 +227,15 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
         _cachedDataset = map;
       }
       _tasbehaSections = (map['tasbeha'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      _annualByDay = (map['annual_by_day'] as List? ?? [])
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      _annualVespersCore = Map<String, dynamic>.from(
+        map['annual_vespers_core'] as Map? ?? const {},
+      );
+      _annualMorningCore = (map['annual_morning_core'] as List? ?? [])
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
       _weekdaySections = (map['weekday_tasbeha'] as List? ?? [])
@@ -296,7 +388,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    final p = _readerColor.resolvePalette(context.palette);
     final fontScale = context.watch<ThemeProvider>().fontScale;
     final movableFeasts =
         CopticCalendarService.getMovableFeastsForYear(_selectedYear);
@@ -493,6 +585,37 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                 if (_showArabized && !_showArabic && !_showCoptic) return;
                 setState(() => _showArabized = !_showArabized);
               }),
+              const SizedBox(width: 4),
+              GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  KholagyStyleStore.showStylePickerSheet(
+                    context: context,
+                    currentFont: _readerFont,
+                    currentColor: _readerColor,
+                    onChanged: (font, color) {
+                      setState(() {
+                        _readerFont = font;
+                        _readerColor = color;
+                      });
+                    },
+                  );
+                },
+                child: Container(
+                  width: 34,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _readerColor != KholagyColorPreset.appDefault ||
+                            _readerFont != KholagyFontChoice.amiri
+                        ? p.goldSoft
+                        : p.surface,
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: Icon(Icons.palette_outlined, size: 17, color: p.accent),
+                ),
+              ),
             ],
           ),
         ),
@@ -616,7 +739,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
           : _weekdaySections;
       activeIdx = _selectedWeekdayIdx;
     } else if (_tasbehaMode == 'kiahk' && _kiahkSections.isNotEmpty) {
-      activeList = _kiahkSections;
+      activeList = _kiahkSectionsForGroup(_kiahkGroupFilter);
       activeIdx = _selectedKiahkIdx;
     } else {
       activeList = _sectionsForTasbehaDay(_selectedTasbehaDay);
@@ -645,6 +768,43 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
     }
 
     final showDayBar = _tasbehaMode == 'annual' || _tasbehaMode == 'weekdays';
+    final showAnnualServiceBar = _tasbehaMode == 'annual';
+    final showKiahkGroupBar = _tasbehaMode == 'kiahk';
+
+    Widget annualServicePill(String id, String label) {
+      final sel = _annualService == id;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            SpeechPronunciationService().stop();
+            setState(() {
+              _annualService = id;
+              _selectedTasbehaIdx = 0;
+            });
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            decoration: BoxDecoration(
+              color: sel ? p.accent : p.surfaceElevated,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: sel ? p.accent : p.border),
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.cairo(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: sel ? p.onAccent : p.ink,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Column(
       children: [
@@ -718,6 +878,57 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                   },
                 ),
               ],
+            ),
+          ),
+        if (showAnnualServiceBar)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+            child: Row(
+              children: [
+                annualServicePill('vespers', 'تسبحة عشية 🌙'),
+                const SizedBox(width: 6),
+                annualServicePill('midnight', 'نصف الليل (الجيزة) ✝️'),
+                const SizedBox(width: 6),
+                annualServicePill('morning', 'تسبحة باكر ☀️'),
+              ],
+            ),
+          ),
+        if (showKiahkGroupBar)
+          SizedBox(
+            height: 38,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+              itemCount: _kiahkGroupDefs.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
+              itemBuilder: (_, i) {
+                final g = _kiahkGroupDefs[i];
+                final sel = _kiahkGroupFilter == g.id;
+                return ChoiceChip(
+                  showCheckmark: false,
+                  selected: sel,
+                  selectedColor: p.accent,
+                  backgroundColor: p.surfaceElevated,
+                  side: BorderSide(color: sel ? p.accent : p.border),
+                  visualDensity: VisualDensity.compact,
+                  label: Text(
+                    g.label,
+                    style: GoogleFonts.cairo(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: sel ? p.onAccent : p.ink,
+                    ),
+                  ),
+                  onSelected: (_) {
+                    HapticFeedback.selectionClick();
+                    SpeechPronunciationService().stop();
+                    setState(() {
+                      _kiahkGroupFilter = g.id;
+                      _selectedKiahkIdx = 0;
+                    });
+                  },
+                );
+              },
             ),
           ),
         // Katameros-style Instant Section Jump Dropdown + Full Index Button
@@ -982,7 +1193,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
                       ),
                       child: Text(
                         arabic,
-                        style: GoogleFonts.amiri(
+                        style: _readerFont.buildArabicStyle(
                           fontSize: 20 * fontScale,
                           height: 1.9,
                           color: p.ink,
@@ -1232,7 +1443,7 @@ class _TasbehaPaschaViewState extends State<TasbehaPaschaView>
               Text(
                 block.arabic,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.amiri(
+                style: _readerFont.buildArabicStyle(
                   fontSize: 19.5 * fontScale,
                   fontWeight: FontWeight.w600,
                   color: p.ink,

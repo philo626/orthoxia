@@ -9,6 +9,7 @@ import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/sacred_section_banner.dart';
 import '../../providers/theme_provider.dart';
+import '../liturgies/widgets/kholagy_style_preferences.dart';
 
 List<Map<String, dynamic>> _decodeRitesList(String raw) =>
     (jsonDecode(raw) as List).map((e) => Map<String, dynamic>.from(e)).toList();
@@ -34,11 +35,24 @@ class _ChurchSacramentsRitesViewState extends State<ChurchSacramentsRitesView> {
   int _selectedRiteIdx = 0;
   int _selectedSectionIdx = -1; // -1 = all sections (lazy), >= 0 = focus on 1 prayer
   bool _loading = true;
+  bool _showArabic = true;
+  bool _showCoptic = true;
+  bool _showArabized = true;
+  KholagyFontChoice _readerFont = KholagyFontChoice.amiri;
+  KholagyColorPreset _readerColor = KholagyColorPreset.appDefault;
 
   @override
   void initState() {
     super.initState();
     _loadRites();
+    KholagyStyleStore.load().then((pref) {
+      if (mounted) {
+        setState(() {
+          _readerFont = pref.font;
+          _readerColor = pref.color;
+        });
+      }
+    });
   }
 
   Future<void> _loadRites() async {
@@ -100,7 +114,7 @@ class _ChurchSacramentsRitesViewState extends State<ChurchSacramentsRitesView> {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    final p = _readerColor.resolvePalette(context.palette);
     final fontScale = context.watch<ThemeProvider>().fontScale;
 
     final content = _loading
@@ -151,7 +165,7 @@ class _ChurchSacramentsRitesViewState extends State<ChurchSacramentsRitesView> {
     final riteOccasion = '${rite['occasion'] ?? ''}';
     final riteOverview = '${rite['overview'] ?? ''}';
 
-    final bodyStyle = GoogleFonts.amiri(
+    final bodyStyle = _readerFont.buildArabicStyle(
       fontSize: 19 * fontScale,
       height: 1.85,
       color: p.ink,
@@ -162,6 +176,37 @@ class _ChurchSacramentsRitesViewState extends State<ChurchSacramentsRitesView> {
       color: p.accent,
       height: 1.55,
     );
+    final arabizedStyle = GoogleFonts.ibmPlexSansArabic(
+      fontSize: 13 * fontScale,
+      fontWeight: FontWeight.w600,
+      color: p.crimson,
+      height: 1.65,
+    );
+
+    Widget langPill(String label, bool active, VoidCallback onTap) {
+      return GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: active ? p.accent : p.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: active ? p.accent : p.border),
+          ),
+          child: Text(
+            label,
+            style: GoogleFonts.cairo(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: active ? p.onAccent : p.inkMuted,
+            ),
+          ),
+        ),
+      );
+    }
 
     return Column(
       children: [
@@ -262,6 +307,60 @@ class _ChurchSacramentsRitesViewState extends State<ChurchSacramentsRitesView> {
           ),
         ),
 
+        // Language Toggles (ع | ق | م) + Font & Color Theme Button
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+          child: Row(
+            children: [
+              langPill('عربي', _showArabic, () {
+                if (_showArabic && !_showCoptic && !_showArabized) return;
+                setState(() => _showArabic = !_showArabic);
+              }),
+              const SizedBox(width: 6),
+              langPill('قبطي', _showCoptic, () {
+                if (_showCoptic && !_showArabic && !_showArabized) return;
+                setState(() => _showCoptic = !_showCoptic);
+              }),
+              const SizedBox(width: 6),
+              langPill('معرّب', _showArabized, () {
+                if (_showArabized && !_showArabic && !_showCoptic) return;
+                setState(() => _showArabized = !_showArabized);
+              }),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  KholagyStyleStore.showStylePickerSheet(
+                    context: context,
+                    currentFont: _readerFont,
+                    currentColor: _readerColor,
+                    onChanged: (font, color) {
+                      setState(() {
+                        _readerFont = font;
+                        _readerColor = color;
+                      });
+                    },
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  side: BorderSide(color: p.border),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                ),
+                icon: Icon(Icons.palette_outlined, size: 15, color: p.accent),
+                label: Text(
+                  'الخط واللون',
+                  style: GoogleFonts.cairo(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+
         // Lazy Virtualized ListView.builder
         Expanded(
           child: ListView.builder(
@@ -335,6 +434,7 @@ class _ChurchSacramentsRitesViewState extends State<ChurchSacramentsRitesView> {
               final role = '${sec['role'] ?? 'الكاهن'}';
               final secTitle = '${sec['title'] ?? ''}';
               final secCop = '${sec['coptic'] ?? ''}';
+              final secAb = '${sec['arabized'] ?? ''}';
               final secAr = '${sec['arabic'] ?? ''}';
               final isPeople = role.contains('الشعب');
 
@@ -390,24 +490,38 @@ class _ChurchSacramentsRitesViewState extends State<ChurchSacramentsRitesView> {
                           ),
                         ],
                       ),
-                      if (secCop.isNotEmpty) ...[
+                      if ((_showCoptic && secCop.isNotEmpty) ||
+                          (_showArabized && secAb.isNotEmpty)) ...[
                         const SizedBox(height: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                           decoration: BoxDecoration(
                             color: p.surfaceMuted,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Text(
-                            secCop,
-                            textDirection: TextDirection.ltr,
-                            textAlign: TextAlign.left,
-                            style: copticStyle,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (_showCoptic && secCop.isNotEmpty)
+                                Text(
+                                  secCop,
+                                  textDirection: TextDirection.ltr,
+                                  textAlign: TextAlign.left,
+                                  style: copticStyle,
+                                ),
+                              if (_showArabized && secAb.isNotEmpty) ...[
+                                if (_showCoptic && secCop.isNotEmpty)
+                                  const SizedBox(height: 6),
+                                Text(secAb, style: arabizedStyle),
+                              ],
+                            ],
                           ),
                         ),
                       ],
-                      const SizedBox(height: 10),
-                      Text(secAr, style: bodyStyle),
+                      if (_showArabic || (!_showCoptic && !_showArabized)) ...[
+                        const SizedBox(height: 10),
+                        Text(secAr, style: bodyStyle),
+                      ],
                     ],
                   ),
                 ),

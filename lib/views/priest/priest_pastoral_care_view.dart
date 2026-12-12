@@ -5,8 +5,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/services/confession_service.dart';
+import '../../core/services/coptic_calendar_service.dart';
+import '../../core/services/priest_ministry_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/widgets/coptic_cross.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../models/confession_models.dart';
 
 /// Priest Pastoral Care Sanctuary («الرعاية والافتقاد والمذبح» — Tab 3 of PriestNavigationShell):
@@ -416,6 +420,49 @@ class _PriestPastoralCareViewState extends State<PriestPastoralCareView>
                   style: GoogleFonts.amiri(fontSize: 23, fontWeight: FontWeight.bold, color: p.ink),
                 ),
                 const SizedBox(height: 12),
+                const SizedBox(height: 10),
+                // 1-Tap Auto-Pull Today's Gospel & Synaxarium into Sermon Draft!
+                OutlinedButton.icon(
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    final coptic = CopticCalendarService.todayLiturgical();
+                    final synax = CopticCalendarService.getSynaxariumForDate(
+                      coptic.month,
+                      coptic.day,
+                    );
+                    final synaxSummary = synax.length > 220
+                        ? '${synax.substring(0, 220)}...'
+                        : synax;
+                    if (occCtrl.text.trim().isEmpty) {
+                      occCtrl.text = '${coptic.formatted} — ${coptic.seasonName}';
+                    }
+                    if (titleCtrl.text.trim().isEmpty) {
+                      titleCtrl.text = 'تأمل روحي — ${coptic.seasonName}';
+                    }
+                    final addition =
+                        'تذكار اليوم (${coptic.formatted}):\n$synaxSummary';
+                    pointsCtrl.text = pointsCtrl.text.trim().isEmpty
+                        ? addition
+                        : '${pointsCtrl.text.trim()}\n\n$addition';
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: p.gold,
+                    side: BorderSide(color: p.goldBorder),
+                    padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.auto_stories_rounded, size: 17),
+                  label: Text(
+                    'سحب تاريخ اليوم والسنكسار تلقائياً داخل العظة',
+                    style: GoogleFonts.cairo(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
                 TextField(
                   controller: titleCtrl,
                   style: GoogleFonts.cairo(color: p.ink, fontSize: 14.5),
@@ -583,6 +630,14 @@ class _PriestPastoralCareViewState extends State<PriestPastoralCareView>
         constraints: const BoxConstraints(maxWidth: 720),
         child: Column(
           children: [
+            const SacredSectionBanner(
+              imageAsset: 'assets/images/banner_priest_altar.jpg',
+              title: 'أسماء الذكر على المذبح المقدس',
+              subtitle: 'المرضى والراقدين والمسافرين — محفوظة ومشفّرة على جهاز قدسك',
+              badge: 'أواشي المذبح',
+              height: 104,
+              margin: EdgeInsets.fromLTRB(16, 10, 16, 2),
+            ),
             // Altar Reading Mode Toggle + Category Filter
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
@@ -604,8 +659,8 @@ class _PriestPastoralCareViewState extends State<PriestPastoralCareView>
                     checkmarkColor: p.gold,
                     side: BorderSide(color: p.goldBorder),
                     label: Text(
-                      'خط كبير للقراءة على المذبح',
-                      style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.bold, color: p.ink),
+                      'خط كبير للمذبح',
+                      style: GoogleFonts.cairo(fontSize: 11, fontWeight: FontWeight.bold, color: p.ink),
                     ),
                     onSelected: (v) => setState(() => _altarLargeReadingMode = v),
                   ),
@@ -1005,6 +1060,14 @@ class _PriestPastoralCareViewState extends State<PriestPastoralCareView>
         constraints: const BoxConstraints(maxWidth: 720),
         child: Column(
           children: [
+            const SacredSectionBanner(
+              imageAsset: 'assets/images/banner_priest_pastoral.jpg',
+              title: 'دفتر الافتقاد والرعاية الأبوية',
+              subtitle: 'متابعة الأسر والمرضى والاتصال السريع ورسائل الاطمئنان بسرية تامة',
+              badge: 'الراعي الصالح',
+              height: 104,
+              margin: EdgeInsets.fromLTRB(16, 10, 16, 2),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
               child: Row(
@@ -1272,126 +1335,490 @@ class _PriestPastoralCareViewState extends State<PriestPastoralCareView>
     );
   }
 
-  Widget _buildSermonsTab(AppPalette p) {
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: _sermons.isEmpty
-            ? _emptyBox(
-                p,
-                Icons.edit_note_rounded,
-                'كشكول تحضير العظات فارغ حالياً',
-                'اكتب أفكار عظات الآحاد والأعياد مع الشواهد الكتابية وأقوال الآباء — متاح دائماً بدون إنترنت.',
-              )
-            : ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-                itemCount: _sermons.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (_, idx) {
-                  final s = _sermons[idx];
-                  return Container(
-                    padding: const EdgeInsets.all(15),
+  void _openSermonTemplateSheet(AppPalette p, PriestSermonTemplate tpl) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        height: MediaQuery.of(ctx).size.height * 0.78,
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(top: BorderSide(color: p.goldBorder)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: p.border,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: p.goldSoft,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: p.goldBorder),
+                  ),
+                  child: Text(
+                    tpl.seasonTag,
+                    style: GoogleFonts.cairo(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: p.gold,
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  tpl.scriptureRef,
+                  style: GoogleFonts.cairo(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: p.accent,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              tpl.title,
+              style: GoogleFonts.amiri(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+                color: p.ink,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: ListView(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: p.surface,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: p.border),
+                      color: p.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: p.goldBorder),
+                    ),
+                    child: Text(
+                      tpl.keyVerse,
+                      style: GoogleFonts.amiri(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: p.ink,
+                        height: 1.55,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'المحاور الرئيسية المقترحة:',
+                    style: GoogleFonts.cairo(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: p.gold,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ...List.generate(tpl.points.length, (i) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 7),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${i + 1}. ',
+                            style: GoogleFonts.cairo(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: p.gold,
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              tpl.points[i],
+                              style: GoogleFonts.cairo(
+                                fontSize: 13,
+                                color: p.ink,
+                                height: 1.55,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: p.goldSoft,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: p.goldBorder),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                s.title,
-                                style: GoogleFonts.amiri(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                  color: p.ink,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'مشاركة العظة',
-                              icon: Icon(Icons.share_outlined, size: 19, color: p.accent),
-                              onPressed: () {
-                                final text = [
-                                  s.title,
-                                  if (s.occasion.isNotEmpty) 'المناسبة: ${s.occasion}',
-                                  if (s.scriptureRef.isNotEmpty) 'الشاهد: ${s.scriptureRef}',
-                                  if (s.points.isNotEmpty) '\n${s.points}',
-                                  if (s.patristicQuote.isNotEmpty) '\nقول آبائي: ${s.patristicQuote}',
-                                ].join('\n');
-                                SharePlus.instance.share(ShareParams(text: text));
-                              },
-                            ),
-                            IconButton(
-                              tooltip: 'تعديل',
-                              icon: Icon(Icons.edit_outlined, size: 19, color: p.inkMuted),
-                              onPressed: () => _openSermonEditorSheet(existing: s),
-                            ),
-                            IconButton(
-                              tooltip: 'حذف',
-                              icon: Icon(Icons.delete_outline_rounded, size: 19, color: p.inkMuted),
-                              onPressed: () async {
-                                setState(() => _sermons.removeWhere((x) => x.id == s.id));
-                                await _saveSermons();
-                              },
-                            ),
-                          ],
+                        Text(
+                          '«${tpl.patristicQuote}»',
+                          style: GoogleFonts.amiri(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: p.ink,
+                            height: 1.5,
+                          ),
                         ),
-                        if (s.occasion.isNotEmpty || s.scriptureRef.isNotEmpty)
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              if (s.occasion.isNotEmpty)
-                                Chip(
-                                  visualDensity: VisualDensity.compact,
-                                  backgroundColor: p.goldSoft,
-                                  label: Text(
-                                    s.occasion,
-                                    style: GoogleFonts.cairo(fontSize: 11, color: p.gold, fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                              if (s.scriptureRef.isNotEmpty)
-                                Chip(
-                                  visualDensity: VisualDensity.compact,
-                                  backgroundColor: p.surfaceSubtle,
-                                  label: Text(
-                                    s.scriptureRef,
-                                    style: GoogleFonts.cairo(fontSize: 11, color: p.accent, fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                            ],
+                        const SizedBox(height: 4),
+                        Text(
+                          '— ${tpl.patristicAuthor}',
+                          style: GoogleFonts.cairo(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: p.gold,
                           ),
-                        if (s.points.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            s.points,
-                            style: GoogleFonts.cairo(fontSize: 13, color: p.inkSecondary, height: 1.6),
-                          ),
-                        ],
-                        if (s.patristicQuote.isNotEmpty) ...[
-                          const SizedBox(height: 8),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: () async {
+                HapticFeedback.mediumImpact();
+                final messenger = ScaffoldMessenger.of(context);
+                final created = SermonNote(
+                  id: DateTime.now().microsecondsSinceEpoch.toString(),
+                  title: tpl.title,
+                  occasion: tpl.seasonTag,
+                  scriptureRef: tpl.scriptureRef,
+                  points: tpl.toDraftBody(),
+                  patristicQuote: '${tpl.patristicQuote} — ${tpl.patristicAuthor}',
+                  updatedAtIso: DateTime.now().toIso8601String(),
+                );
+                setState(() => _sermons.insert(0, created));
+                await _saveSermons();
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'اتنسخت العظة في كشكول قدسك وجاهزة للتعديل ✓',
+                      style: GoogleFonts.cairo(),
+                    ),
+                  ),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: p.gold,
+                foregroundColor: const Color(0xFF141008),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const Icon(Icons.copy_all_rounded, size: 19),
+              label: Text(
+                'نسخ القالب لمسودة عظة جديدة في كشكولي',
+                style: GoogleFonts.cairo(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSermonsTab(AppPalette p) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
+          children: [
+            const SacredSectionBanner(
+              imageAsset: 'assets/images/banner_priest_pastoral.jpg',
+              title: 'مساعد تحضير العظات والكرازة',
+              subtitle: 'قوالب عظات بالآيات وأقوال الآباء + سحب السنكسار + كشكول قدسك المشفّر',
+              badge: 'خدمة الكلمة',
+              height: 110,
+              margin: EdgeInsets.only(bottom: 14),
+            ),
+
+            // Ready-to-Use Sermon Outlines & Patristic Templates (8 Seasons/Topics!)
+            Row(
+              children: [
+                CopticCross(size: 14, color: p.gold),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    'أفكار وقوالب عظات جاهزة بالآيات وأقوال الآباء (${PriestMinistryService.sermonTemplates.length})',
+                    style: GoogleFonts.amiri(
+                      fontSize: 19.5,
+                      fontWeight: FontWeight.bold,
+                      color: p.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 138,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: PriestMinistryService.sermonTemplates.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (_, idx) {
+                  final tpl = PriestMinistryService.sermonTemplates[idx];
+                  return GestureDetector(
+                    onTap: () => _openSermonTemplateSheet(p, tpl),
+                    child: Container(
+                      width: 235,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                          colors: p.isDark
+                              ? const [Color(0xFF15254A), Color(0xFF0C152B)]
+                              : const [Color(0xFFFDF8EE), Color(0xFFF3E9D3)],
+                        ),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: p.goldBorder),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Container(
-                            padding: const EdgeInsets.all(10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: p.goldSoft,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: p.goldBorder),
+                              borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              '«${s.patristicQuote}»',
-                              style: GoogleFonts.amiri(fontSize: 15.5, color: p.ink, height: 1.5),
+                              tpl.seasonTag,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.cairo(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: p.gold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            tpl.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.amiri(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.bold,
+                              color: p.ink,
+                              height: 1.25,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '${tpl.scriptureRef} • اضغط للعرض والنسخ',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cairo(
+                              fontSize: 10,
+                              color: p.accent,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
-                      ],
+                      ),
                     ),
                   );
                 },
               ),
+            ),
+            const SizedBox(height: 18),
+
+            // Abouna's Personal Encrypted Sermons Notebook
+            Row(
+              children: [
+                CopticCross(size: 14, color: p.gold),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    'كشكول عظات قدسك الخاص (${_sermons.length})',
+                    style: GoogleFonts.amiri(
+                      fontSize: 19.5,
+                      fontWeight: FontWeight.bold,
+                      color: p.ink,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            if (_sermons.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: p.border),
+                ),
+                child: Column(
+                  children: [
+                    Icon(Icons.edit_note_rounded, size: 36, color: p.gold),
+                    const SizedBox(height: 8),
+                    Text(
+                      'اضغط «عظة جديدة» تحت أو انسخ أي قالب من فوق لتبدأ التحضير فوراً.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.cairo(
+                        fontSize: 12.5,
+                        color: p.inkSecondary,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              ..._sermons.map(
+                (s) => Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              s.title,
+                              style: GoogleFonts.amiri(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: p.ink,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'مشاركة العظة',
+                            icon: Icon(Icons.share_outlined, size: 19, color: p.accent),
+                            onPressed: () {
+                              final text = [
+                                s.title,
+                                if (s.occasion.isNotEmpty) 'المناسبة: ${s.occasion}',
+                                if (s.scriptureRef.isNotEmpty) 'الشاهد: ${s.scriptureRef}',
+                                if (s.points.isNotEmpty) '\n${s.points}',
+                                if (s.patristicQuote.isNotEmpty) '\nقول آبائي: ${s.patristicQuote}',
+                              ].join('\n');
+                              SharePlus.instance.share(ShareParams(text: text));
+                            },
+                          ),
+                          IconButton(
+                            tooltip: 'تعديل',
+                            icon: Icon(Icons.edit_outlined, size: 19, color: p.inkMuted),
+                            onPressed: () => _openSermonEditorSheet(existing: s),
+                          ),
+                          IconButton(
+                            tooltip: 'حذف',
+                            icon: Icon(Icons.delete_outline_rounded, size: 19, color: p.inkMuted),
+                            onPressed: () async {
+                              setState(() => _sermons.removeWhere((x) => x.id == s.id));
+                              await _saveSermons();
+                            },
+                          ),
+                        ],
+                      ),
+                      if (s.occasion.isNotEmpty || s.scriptureRef.isNotEmpty)
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            if (s.occasion.isNotEmpty)
+                              Chip(
+                                visualDensity: VisualDensity.compact,
+                                backgroundColor: p.goldSoft,
+                                label: Text(
+                                  s.occasion,
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 11,
+                                    color: p.gold,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            if (s.scriptureRef.isNotEmpty)
+                              Chip(
+                                visualDensity: VisualDensity.compact,
+                                backgroundColor: p.surfaceSubtle,
+                                label: Text(
+                                  s.scriptureRef,
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 11,
+                                    color: p.accent,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      if (s.points.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          s.points,
+                          style: GoogleFonts.cairo(
+                            fontSize: 13,
+                            color: p.inkSecondary,
+                            height: 1.6,
+                          ),
+                        ),
+                      ],
+                      if (s.patristicQuote.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: p.goldSoft,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: p.goldBorder),
+                          ),
+                          child: Text(
+                            '«${s.patristicQuote}»',
+                            style: GoogleFonts.amiri(
+                              fontSize: 15.5,
+                              color: p.ink,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1425,8 +1852,8 @@ class _PriestPastoralCareViewState extends State<PriestPastoralCareView>
 
   Widget _emptyBox(AppPalette p, IconData icon, String title, String sub) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

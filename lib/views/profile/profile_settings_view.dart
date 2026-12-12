@@ -9,6 +9,7 @@ import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/prayer_reminders_configurator.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../core/widgets/saint_icon_avatar.dart';
 import '../../providers/theme_provider.dart';
 import '../confession/fathers_directory_view.dart';
@@ -302,6 +303,14 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 110),
             children: [
+              const SacredSectionBanner(
+                imageAsset: 'assets/images/banner_community_fellowship.jpg',
+                title: 'حسابي وهويتي في أرثوذكسيا',
+                subtitle: 'خصّص مظهر التطبيق، تذكيرات صلواتك اليومية، وشفيعك الشخصي',
+                badge: 'إعداداتي',
+                height: 94,
+                margin: EdgeInsets.only(bottom: 14),
+              ),
               // 1. Account Identity Card
               Container(
                 padding: const EdgeInsets.all(16),
@@ -516,14 +525,19 @@ class _ProfileSettingsViewState extends State<ProfileSettingsView> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'حجم الخط في الصلوات والقراءات',
-                          style: GoogleFonts.cairo(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: p.ink,
+                        Expanded(
+                          child: Text(
+                            'حجم الخط في الصلوات والقراءات',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cairo(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: p.ink,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           '${(themeProv.fontScale * 100).toInt()}%',
                           style: GoogleFonts.cairo(

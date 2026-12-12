@@ -136,47 +136,74 @@ class _CommunionReadinessViewState extends State<CommunionReadinessView> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
             children: [
-              // 1. Warm Spiritual Status Banner
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topRight,
-                    end: Alignment.bottomLeft,
-                    colors: [Color(0xFF2B1C12), Color(0xFF1A120D)],
+              // 1. Warm Spiritual Status Banner with Sacred Eucharistic Art
+              ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: const Color(0xFFE5C175).withValues(alpha: 0.45),
+                    ),
                   ),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: const Color(0xFFE5C175).withValues(alpha: 0.45)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        const CopticCross(size: 22, color: Color(0xFFF3D591)),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'متابعتك الهادية مع الأسرار المقدسة',
-                            style: GoogleFonts.amiri(
-                              fontSize: 21,
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFFFDF5E6),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Image.asset(
+                          'assets/images/liturgy_communion_chalice.jpg',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topRight,
+                              end: Alignment.bottomLeft,
+                              colors: [
+                                const Color(0xFF1A2544).withValues(alpha: 0.78),
+                                const Color(0xFF0E1426).withValues(alpha: 0.92),
+                              ],
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'كل التواريخ دي محفوظة على موبايلك لوحدك بخصوصية تامة عشان تساعدك تحافظ على انتظامك في التناول والاعتراف.',
-                      style: GoogleFonts.cairo(
-                        fontSize: 12,
-                        color: const Color(0xFFD8C5A5),
-                        height: 1.55,
                       ),
-                    ),
-                  ],
+                      Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                const CopticCross(size: 22, color: Color(0xFFF3D591)),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'متابعتك الهادية مع الأسرار المقدسة',
+                                    style: GoogleFonts.amiri(
+                                      fontSize: 21,
+                                      fontWeight: FontWeight.bold,
+                                      color: const Color(0xFFFDF5E6),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'كل التواريخ دي محفوظة على موبايلك لوحدك بخصوصية تامة عشان تساعدك تحافظ على انتظامك في التناول والاعتراف.',
+                              style: GoogleFonts.cairo(
+                                fontSize: 12,
+                                color: const Color(0xFFD8C5A5),
+                                height: 1.55,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
 

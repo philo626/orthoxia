@@ -10,6 +10,7 @@ import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../core/widgets/sacred_celebration_overlay.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../models/bible_model.dart';
 import '../../providers/bible_provider.dart';
 import 'bible_reader_view.dart';
@@ -782,7 +783,7 @@ class _BibleReadingPlansViewState extends State<BibleReadingPlansView> {
                           children: [
                             _metricTile(
                               p,
-                              value: '${computedChPerDay.toStringAsFixed(1)}',
+                              value: computedChPerDay.toStringAsFixed(1),
                               label: 'إصحاح / يوم',
                             ),
                             const SizedBox(width: 8),
@@ -1415,6 +1416,14 @@ class _BibleReadingPlansViewState extends State<BibleReadingPlansView> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              const SacredSectionBanner(
+                                imageAsset: 'assets/images/banner_bible_explorer.jpg',
+                                title: 'خطط القراءة الذكية',
+                                subtitle: 'صمّم وردك اليومي على مقاس وقتك أو اقرأ مع أصحابك',
+                                badge: '٧٣ سفراً',
+                                height: 98,
+                                margin: EdgeInsets.only(bottom: 12),
+                              ),
                               // 1. Dual Royal Action Spotlight Row (Smart Designer + Read With Friends)
                               Row(
                                 children: [

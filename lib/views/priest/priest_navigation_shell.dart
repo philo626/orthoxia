@@ -5,6 +5,7 @@ import '../../core/services/confession_service.dart';
 import '../../core/services/notification_router.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/widgets/sacred_animations.dart';
 import '../books/scripture_library_hub_view.dart';
 import '../confession/priest_dashboard_view.dart';
 import 'priest_altar_hub_view.dart';
@@ -97,8 +98,8 @@ class _PriestNavigationShellState extends State<PriestNavigationShell> {
 
     return Scaffold(
       backgroundColor: p.canvas,
-      body: IndexedStack(
-        index: _currentIndex,
+      body: SacredAnimatedTabStage(
+        currentIndex: _currentIndex,
         children: screens,
       ),
       bottomNavigationBar: Container(

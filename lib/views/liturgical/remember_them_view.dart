@@ -7,6 +7,7 @@ import '../../core/services/speech_pronunciation_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 
 /// Personal Liturgical Diptych ("دفتر اذكرهم يا رب على مذبح صلاتي")
 /// Saves names of family, sick, travelers, and departed encrypted locally via AES-256-GCM.
@@ -178,12 +179,20 @@ class _RememberThemViewState extends State<RememberThemView> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
         children: [
+          const SacredSectionBanner(
+            imageAsset: 'assets/images/banner_remember_them.jpg',
+            title: 'اذكرهم يا رب في صلاتي',
+            subtitle: 'أشعل شمعة صلاة لأحبائك والمرضى والمسافرين والراقدين بأمان كامل',
+            badge: 'مشفّر محلياً',
+            height: 100,
+            margin: EdgeInsets.only(bottom: 14),
+          ),
           SizedBox(
             height: 82,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: _categories.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, idx) {
                 final cat = _categories[idx];
                 final isSel = idx == _activeCatIndex;

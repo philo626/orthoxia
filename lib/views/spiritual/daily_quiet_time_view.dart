@@ -246,6 +246,18 @@ class _DailyQuietTimeViewState extends State<DailyQuietTimeView>
             ),
           ),
 
+          // 1B. Delicate Neo-Coptic Desert Sanctuary Art Overlay
+          IgnorePointer(
+            child: Opacity(
+              opacity: p.isDark ? 0.16 : 0.10,
+              child: Image.asset(
+                'assets/images/banner_spiritual_retreat.jpg',
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+          ),
+
           // 2. Soft Rising Golden Incense Motes (60fps GPU)
           IgnorePointer(
             child: AnimatedBuilder(

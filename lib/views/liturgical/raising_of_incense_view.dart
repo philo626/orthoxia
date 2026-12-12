@@ -7,6 +7,7 @@ import '../../core/services/coptic_calendar_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../providers/liturgy_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../liturgies/liturgy_reader_view.dart';
@@ -419,6 +420,14 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
       children: [
+        SacredSectionBanner(
+          imageAsset: 'assets/images/banner_raising_incense.jpg',
+          title: _isVespers ? 'رفع بخور عشية' : 'رفع بخور باكر',
+          subtitle: 'أواشي الكنيسة، أرباع الناقوس، والمزمور والإنجيل اليومي الكامل',
+          badge: _isVespers ? 'عشية' : 'باكر',
+          height: 92,
+          margin: const EdgeInsets.only(bottom: 12),
+        ),
         Row(
           children: [
             CopticCross(size: 16, color: p.accent),

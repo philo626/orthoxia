@@ -209,6 +209,18 @@ class _JesusPrayerRopeViewState extends State<JesusPrayerRopeView>
             ),
           ),
 
+          // 1B. Soft Neo-Coptic Prayer Rope Sanctuary Art Backdrop
+          IgnorePointer(
+            child: Opacity(
+              opacity: p.isDark ? 0.15 : 0.09,
+              child: Image.asset(
+                'assets/images/banner_jesus_prayer_rope.jpg',
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+          ),
+
           // 2. Gently Rising Golden Incense Motes (60fps GPU)
           IgnorePointer(
             child: AnimatedBuilder(

@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 
 class ServiceLessonNote {
   final String id;
@@ -450,6 +451,14 @@ class _ServiceNotebookViewState extends State<ServiceNotebookView> {
                 constraints: const BoxConstraints(maxWidth: 740),
                 child: Column(
                   children: [
+                    const SacredSectionBanner(
+                      imageAsset: 'assets/images/banner_priest_pastoral.jpg',
+                      title: 'كشكول الخدمة والتحضير',
+                      subtitle: 'حضّر دروس مدارس الأحد والاجتماعات وشاركها مع خدامك بضغطة',
+                      badge: 'الخدمة',
+                      height: 88,
+                      margin: EdgeInsets.fromLTRB(16, 4, 16, 4),
+                    ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
                       child: TextField(

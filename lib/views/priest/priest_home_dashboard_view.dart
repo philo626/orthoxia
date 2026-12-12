@@ -464,6 +464,114 @@ class _PriestHomeDashboardViewState extends State<PriestHomeDashboardView> {
                   ),
                 ),
 
+                const SizedBox(height: 12),
+
+                // 1A. ROYAL UNIVERSAL SEARCH BAR FOR ABOUNA (11 LITURGICAL & LIBRARY ENGINES)
+                PressScale(
+                  scale: 0.985,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    Navigator.push(
+                      context,
+                      luxeRoute(const GlobalSearchView()),
+                    );
+                  },
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: p.gold.withValues(alpha: p.isDark ? 0.52 : 0.40),
+                          width: 1.1,
+                        ),
+                      ),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: Opacity(
+                              opacity: p.isDark ? 0.25 : 0.14,
+                              child: Image.asset(
+                                'assets/images/banner_universal_search.jpg',
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                              ),
+                            ),
+                          ),
+                          Positioned.fill(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.centerRight,
+                                  end: Alignment.centerLeft,
+                                  colors: p.isDark
+                                      ? [
+                                          const Color(0xFF162447).withValues(alpha: 0.88),
+                                          const Color(0xFF0E1730).withValues(alpha: 0.92),
+                                        ]
+                                      : [
+                                          const Color(0xFFFFFCF5).withValues(alpha: 0.90),
+                                          const Color(0xFFF6EDD9).withValues(alpha: 0.92),
+                                        ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [p.gold, p.gold.withValues(alpha: 0.8)],
+                                    ),
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: const Icon(
+                                    Icons.search_rounded,
+                                    color: Color(0xFF0A1224),
+                                    size: 19,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'بحث شامل في كل كتب وطقوس الكنيسة...',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: p.ink,
+                                        ),
+                                      ),
+                                      Text(
+                                        'الخولاجي • الإبصلمودية • ١٣ سراً • ٧٥٦ كتاباً • الكتاب المقدس',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 10.5,
+                                          color: p.inkMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
                 const SizedBox(height: 14),
 
                 // 1B. LIVE PRIEST OFFICE KPI STRIP (4 QUICK-TAP METRICS!)

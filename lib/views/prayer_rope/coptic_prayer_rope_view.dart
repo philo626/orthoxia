@@ -257,8 +257,21 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
 
     return Scaffold(
       backgroundColor: p.canvas,
-      body: SafeArea(
-        child: Column(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            child: Opacity(
+              opacity: p.isDark ? 0.14 : 0.08,
+              child: Image.asset(
+                'assets/images/banner_jesus_prayer_rope.jpg',
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+          ),
+          SafeArea(
+            child: Column(
           children: [
             // Top Header
             Padding(
@@ -595,6 +608,8 @@ class _CopticPrayerRopeViewState extends State<CopticPrayerRopeView>
             ),
           ],
         ),
+          ),
+        ],
       ),
     );
   }

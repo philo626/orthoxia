@@ -5,6 +5,7 @@ import '../../core/services/bible_reading_progress_service.dart';
 import '../../core/services/reading_state_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../models/bible_model.dart';
 import '../../providers/bible_provider.dart';
 import 'bible_reader_view.dart';
@@ -387,6 +388,15 @@ class _BibleExplorerViewState extends State<BibleExplorerView> {
               constraints: const BoxConstraints(maxWidth: 720),
               child: Column(
                 children: [
+                  if (bible.searchResults.isEmpty)
+                    const SacredSectionBanner(
+                      imageAsset: 'assets/images/banner_bible_explorer.jpg',
+                      title: 'الكتاب المقدس',
+                      subtitle: '٧٣ سفراً قانونياً • بحث فوري وتفاسير آبائية',
+                      badge: 'العهدان',
+                      height: 86,
+                      margin: EdgeInsets.fromLTRB(16, 4, 16, 4),
+                    ),
                   if (widget.embedded)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),

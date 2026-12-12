@@ -627,6 +627,18 @@ class _SeasonalChallengesViewState extends State<SeasonalChallengesView> {
     );
   }
 
+  String _seasonBannerAsset(String id) {
+    switch (id) {
+      case 'virgin_mary_fast_15':
+      case 'kiahk_29':
+        return 'assets/images/banner_kiahk_marian.jpg';
+      case 'great_lent_40':
+        return 'assets/images/banner_spiritual_retreat.jpg';
+      default:
+        return 'assets/images/banner_nativity_fast.jpg';
+    }
+  }
+
   Widget _buildSeasonPassportCard(
     AppPalette p,
     SeasonalChallenge item,
@@ -637,21 +649,7 @@ class _SeasonalChallengesViewState extends State<SeasonalChallengesView> {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 280),
       margin: EdgeInsets.symmetric(horizontal: 5, vertical: active ? 2 : 8),
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: p.isDark
-              ? [
-                  Color.lerp(const Color(0xFF213564), item.tint, 0.25)!,
-                  const Color(0xFF111C38),
-                ]
-              : [
-                  Colors.white,
-                  Color.lerp(Colors.white, item.tint, 0.12)!,
-                ],
-        ),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: active ? const Color(0xFFEAC774) : item.tint.withValues(alpha: 0.35),
@@ -665,7 +663,38 @@ class _SeasonalChallengesViewState extends State<SeasonalChallengesView> {
           ),
         ],
       ),
-      child: Row(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(23),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              _seasonBannerAsset(item.id),
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: p.isDark
+                      ? [
+                          Color.lerp(const Color(0xFF19284C), item.tint, 0.22)!
+                              .withValues(alpha: 0.78),
+                          const Color(0xFF0A1226).withValues(alpha: 0.92),
+                        ]
+                      : [
+                          Colors.white.withValues(alpha: 0.80),
+                          Color.lerp(Colors.white, item.tint, 0.14)!
+                              .withValues(alpha: 0.92),
+                        ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
         children: [
           Expanded(
             child: Column(
@@ -760,6 +789,10 @@ class _SeasonalChallengesViewState extends State<SeasonalChallengesView> {
             ),
           ),
         ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

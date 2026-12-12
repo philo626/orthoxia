@@ -875,7 +875,16 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
                         _buildSoftUpdateBanner(p),
                       ],
 
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 14),
+
+                      // 1A. ROYAL UNIVERSAL COPTIC SEARCH ENTRY PILL (11 Engines)
+                      StaggeredReveal(
+                        controller: _staggerCtrl,
+                        index: 1,
+                        child: _buildUniversalSearchSpotlight(p),
+                      ),
+
+                      const SizedBox(height: 14),
 
                       // 1B. AUTOMATIC SEASONAL NATIVITY FAST & KIAHK SANCTUARY CARD
                       StaggeredReveal(
@@ -1073,6 +1082,143 @@ class _HomeDashboardViewState extends State<HomeDashboardView>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildUniversalSearchSpotlight(AppPalette p) {
+    return PressScale(
+      scale: 0.985,
+      onTap: () {
+        HapticFeedback.lightImpact();
+        Navigator.push(
+          context,
+          luxeRoute(const GlobalSmartSearchView()),
+        );
+      },
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: p.gold.withValues(alpha: p.isDark ? 0.55 : 0.42),
+              width: 1.15,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: p.gold.withValues(alpha: p.isDark ? 0.12 : 0.08),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: Opacity(
+                  opacity: p.isDark ? 0.28 : 0.14,
+                  child: Image.asset(
+                    'assets/images/banner_universal_search.jpg',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerRight,
+                      end: Alignment.centerLeft,
+                      colors: p.isDark
+                          ? [
+                              const Color(0xFF162447).withValues(alpha: 0.88),
+                              const Color(0xFF0E1730).withValues(alpha: 0.92),
+                            ]
+                          : [
+                              const Color(0xFFFFFCF5).withValues(alpha: 0.90),
+                              const Color(0xFFF6EDD9).withValues(alpha: 0.92),
+                            ],
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [p.gold, p.gold.withValues(alpha: 0.78)],
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.search_rounded,
+                        color: Color(0xFF0A1224),
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'ابحث في كل كنوز أرثوذكسيا...',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.ui(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: p.ink,
+                            ),
+                          ),
+                          Text(
+                            'الكتاب المقدس • الخولاجي • الإبصلمودية • ٧٥٦ كتاب • الألحان',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTypography.ui(
+                              fontSize: 10.5,
+                              color: p.inkMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.gold.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: p.gold.withValues(alpha: 0.45),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Text(
+                        '١١ قسماً',
+                        style: AppTypography.ui(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: p.gold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

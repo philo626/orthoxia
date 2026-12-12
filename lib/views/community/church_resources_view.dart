@@ -7,6 +7,7 @@ import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../models/church_resource_model.dart';
 import '../../models/coptic_churches_catalog.dart';
 import '../onboarding/auth_view.dart';
@@ -801,6 +802,14 @@ class _ChurchResourcesViewState extends State<ChurchResourcesView> {
       ),
       body: Column(
         children: [
+          const SacredSectionBanner(
+            imageAsset: 'assets/images/banner_community_fellowship.jpg',
+            title: 'محتاجين / عندنا بين الكنائس',
+            subtitle: 'شبكة محبة وتبادل موارد الخدمة بين الكنائس بأمان وخصوصية',
+            badge: 'خدمة الكنيسة',
+            height: 86,
+            margin: EdgeInsets.fromLTRB(16, 6, 16, 6),
+          ),
           // Privacy Pledge Banner
           Container(
             margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),

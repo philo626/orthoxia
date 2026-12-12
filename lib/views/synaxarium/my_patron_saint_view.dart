@@ -468,24 +468,58 @@ class _MyPatronSaintViewState extends State<MyPatronSaintView> {
             padding: const EdgeInsets.fromLTRB(18, 10, 18, 44),
             children: [
               // 1. Museum Framed Neo-Coptic Icon Portrait Showcase
-              Container(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: p.border),
-                  boxShadow: p.isDark
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: p.shadow,
-                            blurRadius: 18,
-                            offset: const Offset(0, 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: p.goldBorder),
+                    boxShadow: p.isDark
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: p.shadow,
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Opacity(
+                          opacity: p.isDark ? 0.22 : 0.14,
+                          child: Image.asset(
+                            'assets/images/banner_coptic_birthday.jpg',
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
                           ),
-                        ],
-                ),
-                child: Column(
-                  children: [
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: p.isDark
+                                  ? [
+                                      const Color(0xFF162447).withValues(alpha: 0.72),
+                                      p.surface.withValues(alpha: 0.94),
+                                    ]
+                                  : [
+                                      Colors.white.withValues(alpha: 0.72),
+                                      p.surface.withValues(alpha: 0.95),
+                                    ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+                        child: Column(
+                          children: [
                     Hero(
                       tag: 'hero_patron_saint',
                       child: SaintIconAvatar(
@@ -541,12 +575,16 @@ class _MyPatronSaintViewState extends State<MyPatronSaintView> {
                       children: [
                         Icon(Icons.calendar_today_outlined, size: 13, color: p.gold),
                         const SizedBox(width: 6),
-                        Text(
-                          'تذكار العيد: ${saint.feastDate}',
-                          style: GoogleFonts.cairo(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: p.inkSecondary,
+                        Flexible(
+                          child: Text(
+                            'تذكار العيد: ${saint.feastDate}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cairo(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: p.inkSecondary,
+                            ),
                           ),
                         ),
                       ],
@@ -575,6 +613,10 @@ class _MyPatronSaintViewState extends State<MyPatronSaintView> {
                       ),
                     ),
                   ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
 
@@ -604,15 +646,19 @@ class _MyPatronSaintViewState extends State<MyPatronSaintView> {
                       children: [
                         CopticCross(size: 16, color: p.isDark ? p.gold : p.accent),
                         const SizedBox(width: 8),
-                        Text(
-                          'رسالة شفيعك اليوم',
-                          style: GoogleFonts.cairo(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
-                            color: p.accent,
+                        Expanded(
+                          child: Text(
+                            'رسالة شفيعك اليوم',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cairo(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: p.accent,
+                            ),
                           ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 8),
                         Text(
                           'تتجدد يومياً',
                           style: GoogleFonts.cairo(fontSize: 11, color: p.inkMuted),

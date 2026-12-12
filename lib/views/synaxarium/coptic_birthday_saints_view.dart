@@ -11,6 +11,7 @@ import '../../core/theme/app_palette.dart';
 import '../../core/widgets/blessing_poster_studio_sheet.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../core/widgets/saint_icon_avatar.dart';
 
 /// «اتولدت إمتى؟ — قديسين يوم ميلادك القبطي»
@@ -435,6 +436,14 @@ class _CopticBirthdaySaintsViewState extends State<CopticBirthdaySaintsView> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(18, 6, 18, 44),
               children: [
+                const SacredSectionBanner(
+                  imageAsset: 'assets/images/banner_coptic_birthday.jpg',
+                  title: 'شفعاء يوم ميلادك القبطي',
+                  subtitle: 'اكتشف تاريخ ميلادك بالتقويم القبطي والقديسين المتعيد لهم في يومك',
+                  badge: 'تقويم الشهداء',
+                  height: 100,
+                  margin: EdgeInsets.only(bottom: 14),
+                ),
                 // 1. Warm Sanctuary Intro + Birthday Picker Card
                 Container(
                   padding: const EdgeInsets.all(18),

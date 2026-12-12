@@ -30,18 +30,19 @@ class SacredSectionBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final reduceMotion = MediaQuery.maybeOf(context)?.disableAnimations == true;
 
-    return Container(
+    Widget bannerBox = Container(
       margin: margin,
       height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: p.goldBorder.withValues(alpha: 0.7)),
+        border: Border.all(color: p.goldBorder.withValues(alpha: 0.78), width: 1.15),
         boxShadow: [
           BoxShadow(
-            color: p.shadow.withValues(alpha: p.isDark ? 0.42 : 0.16),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
+            color: p.shadow.withValues(alpha: p.isDark ? 0.48 : 0.18),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
@@ -50,18 +51,42 @@ class SacredSectionBanner extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            SafeAssetImage(imageAsset, fit: BoxFit.cover),
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: reduceMotion ? 1.0 : 1.07, end: 1.0),
+              duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 780),
+              curve: Curves.easeOutCubic,
+              builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+              child: SafeAssetImage(imageAsset, fit: BoxFit.cover),
+            ),
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: const [0.05, 0.55, 1.0],
+                  stops: const [0.0, 0.52, 1.0],
                   colors: [
-                    Colors.black.withValues(alpha: 0.18),
-                    Colors.black.withValues(alpha: 0.45),
-                    Colors.black.withValues(alpha: 0.86),
+                    Colors.black.withValues(alpha: 0.14),
+                    Colors.black.withValues(alpha: 0.44),
+                    Colors.black.withValues(alpha: 0.88),
                   ],
+                ),
+              ),
+            ),
+            // Subtle cathedral golden top edge sheen
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 2,
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.transparent,
+                      const Color(0xFFEAC774).withValues(alpha: 0.65),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -141,6 +166,21 @@ class SacredSectionBanner extends StatelessWidget {
           ],
         ),
       ),
+    );
+
+    if (reduceMotion) return bannerBox;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+      builder: (_, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, 10 * (1.0 - t)),
+          child: child,
+        ),
+      ),
+      child: bannerBox,
     );
   }
 }

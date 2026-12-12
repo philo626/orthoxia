@@ -35,7 +35,7 @@ class AppReleaseHelper {
 
   /// Fallback build number used only on non-Android platforms or unit tests.
   /// On Android, [getInstalledBuildNumber] reads the live PackageManager `versionCode`.
-  static const int currentBuildNumber = 44;
+  static const int currentBuildNumber = 45;
   static const MethodChannel _appInfoChannel = MethodChannel('com.orthodox.app/app_info');
   static const String defaultPlayStoreUrl =
       'https://play.google.com/store/apps/details?id=com.philo626.copticcompanion';

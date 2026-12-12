@@ -8,6 +8,7 @@ import '../core/services/notification_service.dart';
 import '../core/services/storage_service.dart';
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_typography.dart';
+import '../core/widgets/sacred_animations.dart';
 import '../providers/audio_provider.dart';
 import 'books/scripture_library_hub_view.dart';
 import 'home/home_dashboard_view.dart';
@@ -94,8 +95,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     return Scaffold(
       backgroundColor: p.canvas,
       extendBody: true,
-      body: IndexedStack(
-        index: _currentIndex,
+      body: SacredAnimatedTabStage(
+        currentIndex: _currentIndex,
         children: screens,
       ),
       bottomNavigationBar: Consumer<AudioProvider>(

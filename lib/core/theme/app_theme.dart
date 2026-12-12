@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../widgets/sacred_animations.dart';
 import 'app_palette.dart';
 
 enum AppThemeMode {
@@ -37,6 +38,15 @@ class AppTheme {
       useMaterial3: true,
       brightness: brightness,
       extensions: [p],
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: SacredCopticPageTransitionsBuilder(),
+          TargetPlatform.iOS: SacredCopticPageTransitionsBuilder(),
+          TargetPlatform.windows: SacredCopticPageTransitionsBuilder(),
+          TargetPlatform.macOS: SacredCopticPageTransitionsBuilder(),
+          TargetPlatform.linux: SacredCopticPageTransitionsBuilder(),
+        },
+      ),
       fontFamily: uiFontFamily,
       textTheme: styledTextTheme,
       scaffoldBackgroundColor: p.canvas,

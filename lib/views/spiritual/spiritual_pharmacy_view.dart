@@ -481,82 +481,104 @@ class _SpiritualPharmacyViewState extends State<SpiritualPharmacyView>
   }
 
   Widget _buildSanctuaryHeroBanner(AppPalette p) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: p.isDark
-              ? [
-                  const Color(0xFF213564).withValues(alpha: 0.92),
-                  const Color(0xFF131E39).withValues(alpha: 0.95),
-                ]
-              : [
-                  const Color(0xFFFFFDF8),
-                  const Color(0xFFF5ECD8),
-                ],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: p.goldBorder, width: 1.25),
-        boxShadow: [
-          BoxShadow(
-            color: p.gold.withValues(alpha: p.isDark ? 0.14 : 0.10),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          AnimatedBuilder(
-            animation: _ambientCtrl,
-            builder: (_, child) {
-              final pulse = 0.5 + 0.5 * math.sin(_ambientCtrl.value * 2 * math.pi);
-              return Container(
-                width: 54,
-                height: 54,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      p.gold.withValues(alpha: 0.30 + pulse * 0.18),
-                      p.gold.withValues(alpha: 0.06),
-                    ],
-                  ),
-                  border: Border.all(color: p.gold.withValues(alpha: 0.6)),
-                ),
-                child: child,
-              );
-            },
-            child: Center(child: CopticCross(size: 24, color: p.gold)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'ربنا شايف قلبك دلوقتي 🤍',
-                  style: GoogleFonts.amiri(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: p.ink,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  'اختار الشعور اللي جواك وهنجهزلك فوراً مزمورك، ٣ آيات معزية، كلمة أب قديس، وصلاة تريّح قلبك.',
-                  style: GoogleFonts.cairo(
-                    fontSize: 11.5,
-                    color: p.inkSecondary,
-                    height: 1.48,
-                  ),
-                ),
-              ],
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: p.goldBorder, width: 1.25),
+          boxShadow: [
+            BoxShadow(
+              color: p.gold.withValues(alpha: p.isDark ? 0.14 : 0.10),
+              blurRadius: 20,
+              offset: const Offset(0, 6),
             ),
-          ),
-        ],
+          ],
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/banner_spiritual_retreat.jpg',
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: p.isDark
+                        ? [
+                            const Color(0xFF1B2C54).withValues(alpha: 0.78),
+                            const Color(0xFF0E1832).withValues(alpha: 0.92),
+                          ]
+                        : [
+                            const Color(0xFFFFFDF8).withValues(alpha: 0.84),
+                            const Color(0xFFF5ECD8).withValues(alpha: 0.92),
+                          ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  AnimatedBuilder(
+                    animation: _ambientCtrl,
+                    builder: (_, child) {
+                      final pulse = 0.5 + 0.5 * math.sin(_ambientCtrl.value * 2 * math.pi);
+                      return Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              p.gold.withValues(alpha: 0.30 + pulse * 0.18),
+                              p.gold.withValues(alpha: 0.06),
+                            ],
+                          ),
+                          border: Border.all(color: p.gold.withValues(alpha: 0.6)),
+                        ),
+                        child: child,
+                      );
+                    },
+                    child: Center(child: CopticCross(size: 24, color: p.gold)),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ربنا شايف قلبك دلوقتي 🤍',
+                          style: GoogleFonts.amiri(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: p.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'اختار الشعور اللي جواك وهنجهزلك فوراً مزمورك، ٣ آيات معزية، كلمة أب قديس، وصلاة تريّح قلبك.',
+                          style: GoogleFonts.cairo(
+                            fontSize: 11.5,
+                            color: p.inkSecondary,
+                            height: 1.48,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

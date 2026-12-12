@@ -5,6 +5,7 @@ import '../../core/services/online_coptic_library_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../models/book_model.dart';
 import '../../providers/books_provider.dart';
 import 'book_reader_view.dart';
@@ -52,6 +53,71 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
   List<OnlineBookEntry>? _liveSearchResults;
   bool _isSearchingWeb = false;
 
+  // Tab 4: Authors & Church Centers Directory state
+  String _directoryQuery = '';
+  String? _selectedAuthorFilter;
+  String? _selectedPublisherFilter;
+
+  static const List<({String name, String subtitle, String imageAsset})> _churchCenters = [
+    (
+      name: 'إصدارات باناريون',
+      subtitle: 'دير البراموس • الفلسفة واللاهوت والآبائيات',
+      imageAsset: 'assets/images/home_treasures_manuscript.jpg',
+    ),
+    (
+      name: 'المركز الآبائي الأرثوذكسي',
+      subtitle: 'ترجمات ودراسات آباء الكنيسة الأولى',
+      imageAsset: 'assets/images/banner_orthodox_library.jpg',
+    ),
+    (
+      name: 'مدرسة الإسكندرية',
+      subtitle: 'فكر أرثوذكسي معاصر وتاريخ وكتاب مقدس',
+      imageAsset: 'assets/images/home_church_history.jpg',
+    ),
+    (
+      name: 'كنيسة إسبورتنج بالإسكندرية',
+      subtitle: 'تراث أبونا بيشوي كامل وأبونا تادرس ملطي',
+      imageAsset: 'assets/images/home_liturgies_sanctuary.jpg',
+    ),
+    (
+      name: 'دير القديس أنبا مقار',
+      subtitle: 'الأب متى المسكين والأب أثناسيوس المقاري',
+      imageAsset: 'assets/images/home_bustan_rohban.jpg',
+    ),
+    (
+      name: 'الكلية الإكليريكية وأسقفية الشباب',
+      subtitle: 'البابا شنودة والأنبا غريغوريوس وحبيب جرجس',
+      imageAsset: 'assets/images/home_spiritual_notebook.jpg',
+    ),
+  ];
+
+  static const List<({String name, String role})> _featuredAuthors = [
+    (name: 'البابا شنودة الثالث', role: 'البابا ١١٧ • التعليم الروحي والعقيدي'),
+    (name: 'الأب متى المسكين', role: 'دير أنبا مقار • الصلاة والآبائيات'),
+    (name: 'الأنبا غريغوريوس', role: 'أسقف البحث العلمي • موسوعات لاهوتية'),
+    (name: 'الأنبا يؤانس المتنيح (أسقف الغربية)', role: 'بستان الروح وتاريخ الكنيسة'),
+    (name: 'الأب أثناسيوس المقاري', role: 'موسوعة الطقوس والليتورجيا القبطية'),
+    (name: 'الأب سيرافيم البراموسي', role: 'إصدارات باناريون • لاهوت وفكر'),
+    (name: 'د. جوزيف موريس فلتس', role: 'المركز الآبائي • علم الآباء (الباترولوجي)'),
+    (name: 'البابا أثناسيوس الرسولي', role: 'حامي الإيمان • تجسد الكلمة'),
+    (name: 'البابا كيرلس عمود الدين', role: 'عمود الدين • شرح يوحنا والمسيح واحد'),
+    (name: 'القديس يوحنا ذهبي الفم', role: 'الكهنوت وعظات الأناجيل والأسرة'),
+    (name: 'د. عماد موريس إسكندر', role: 'مدرسة الإسكندرية • فكر آبائي معاصر'),
+    (name: 'د. عادل حكيم', role: 'دراسات كتابية وفكر مسيحي'),
+    (name: 'د. جورج فرج', role: 'دراسات آبائية وليتورجية'),
+    (name: 'الباحث شريف رمزي', role: 'التاريخ القبطي والمخطوطات والأديرة'),
+    (name: 'القمص تادرس يعقوب ملطي', role: 'موسوعة تفاسير العهدين والآباء'),
+    (name: 'القمص بيشوي كامل', role: 'كنيسة إسبورتنج • الصليب والخدمة'),
+    (name: 'الأنبا موسى (أسقف الشباب)', role: 'أسقفية الشباب • النمو الروحي والأسرة'),
+    (name: 'القمص داود لمعي', role: 'كتب روحية وإنجيلية وأسرية عملية'),
+    (name: 'البابا تواضروس الثاني', role: 'البابا ١١٨ • تأملات كتابية ورعوية'),
+    (name: 'القديس أنطونيوس الكبير', role: 'أبو الرهبان • الرسائل وأقوال البرية'),
+    (name: 'القديس مقاريوس الكبير', role: 'برية الإسقيط • العظات الخمسون'),
+    (name: 'القديس مار إسحق السرياني', role: 'نسكيات الصلاة النقية والرحمة'),
+    (name: 'القديس الأرشيدياكون حبيب جرجس', role: 'رائد مدارس الأحد والإكليريكية'),
+    (name: 'الأنبا رافائيل', role: 'تأملات القداس والعقيدة والأجبية'),
+  ];
+
   static const List<Color> _clothSpineColors = [
     Color(0xFF72242D), // Monastic crimson
     Color(0xFF213A52), // Cathedral slate indigo
@@ -79,9 +145,9 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 3,
+      length: 4,
       vsync: this,
-      initialIndex: widget.initialTabIndex.clamp(0, 2),
+      initialIndex: widget.initialTabIndex.clamp(0, 3),
     );
     _loadCatalogs();
   }
@@ -143,14 +209,16 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
       if (_loadingCatalogs) {
         return Center(child: CircularProgressIndicator(color: p.accent, strokeWidth: 2));
       }
-      final idx = widget.singleTabIndex!.clamp(0, 2);
+      final idx = widget.singleTabIndex!.clamp(0, 3);
       return Material(
         color: p.canvas,
         child: idx == 0
             ? _buildReadableBooksTab(p, booksProv)
             : idx == 1
                 ? _buildTafsirTab(p)
-                : _buildComprehensiveWebTab(p),
+                : idx == 2
+                    ? _buildComprehensiveWebTab(p)
+                    : _buildAuthorsAndCentersTab(p),
       );
     }
 
@@ -169,16 +237,19 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
         ),
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           indicatorColor: p.accent,
           indicatorWeight: 2.2,
           labelColor: p.accent,
           unselectedLabelColor: p.inkMuted,
-          labelStyle: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.bold),
-          unselectedLabelStyle: GoogleFonts.cairo(fontSize: 12),
+          labelStyle: GoogleFonts.cairo(fontSize: 12.2, fontWeight: FontWeight.bold),
+          unselectedLabelStyle: GoogleFonts.cairo(fontSize: 11.8),
           tabs: const [
             Tab(text: 'الكتب المصوّرة'),
-            Tab(text: 'التفاسير (٧٣ سفراً)'),
+            Tab(text: 'التفاسير (٧٣)'),
             Tab(text: 'المكتبة الشاملة'),
+            Tab(text: 'المؤلفون والمراكز'),
           ],
         ),
       ),
@@ -190,6 +261,7 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
                 _buildReadableBooksTab(p, booksProv),
                 _buildTafsirTab(p),
                 _buildComprehensiveWebTab(p),
+                _buildAuthorsAndCentersTab(p),
               ],
             ),
     );
@@ -228,6 +300,17 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: SacredSectionBanner(
+                imageAsset: 'assets/images/banner_orthodox_library.jpg',
+                title: 'المكتبة القبطية المصوّرة',
+                subtitle: 'تصفح أمهات الكتب الأرثوذكسية بأغلفتها وصفحاتها الكاملة (${visualBooks.length} كتاباً)',
+                badge: 'أغلفة مصوّرة',
+                height: 112,
+                margin: EdgeInsets.zero,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: TextField(
                 onChanged: (v) => setState(() => _readableQuery = v),
                 style: GoogleFonts.cairo(color: p.ink, fontSize: 13.5),
@@ -681,6 +764,17 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: SacredSectionBanner(
+                imageAsset: 'assets/images/bible_cover.jpg',
+                title: 'موسوعة تفاسير الآباء',
+                subtitle: 'تفسير القمص تادرس يعقوب ملطي والقمص أنطونيوس فكري (${_tafsirBooks.length} سفراً)',
+                badge: '٧٣ سفراً',
+                height: 108,
+                margin: EdgeInsets.zero,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: TextField(
                 onChanged: (v) => setState(() => _tafsirQuery = v),
                 style: GoogleFonts.cairo(color: p.ink, fontSize: 13.5),
@@ -1012,6 +1106,33 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
                       style: GoogleFonts.cairo(fontSize: 11.5, color: p.inkSecondary, height: 1.4),
                     ),
                   ],
+                  if (book.isCatalogGuide) ...[
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: p.goldSoft,
+                            borderRadius: BorderRadius.circular(7),
+                            border: Border.all(color: p.goldBorder),
+                          ),
+                          child: Text(
+                            book.publisher.isNotEmpty
+                                ? '${book.publisher} • حقوق محفوظة'
+                                : 'بطاقة كتاب موثّقة • حقوق محفوظة',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cairo(
+                              fontSize: 9.8,
+                              fontWeight: FontWeight.bold,
+                              color: p.gold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1019,6 +1140,442 @@ class _BooksLibraryViewState extends State<BooksLibraryView>
               padding: const EdgeInsets.only(top: 6),
               child: Icon(Icons.chevron_left_rounded, color: p.inkMuted, size: 20),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // TAB 4: AUTHORS & ORTHODOX CHURCH CENTERS DIRECTORY (24 AUTHORS • 6 CENTERS)
+  // ===========================================================================
+  Widget _buildAuthorsAndCentersTab(AppPalette p) {
+    // If an author or church center is selected, display their complete collection!
+    if (_selectedAuthorFilter != null || _selectedPublisherFilter != null) {
+      final isCenter = _selectedPublisherFilter != null;
+      final headerTitle = isCenter ? _selectedPublisherFilter! : _selectedAuthorFilter!;
+      final matches = _onlineBooks.where((b) {
+        if (isCenter) {
+          return b.publisher == _selectedPublisherFilter;
+        }
+        return b.author == _selectedAuthorFilter;
+      }).toList();
+
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 740),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                child: Container(
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                      colors: [Color(0xFF142346), Color(0xFF0C152B)],
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: const Color(0xFFEAC774).withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      IconButton.filledTonal(
+                        tooltip: 'العودة للدليل',
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.white.withValues(alpha: 0.12),
+                          foregroundColor: const Color(0xFFEAC774),
+                        ),
+                        onPressed: () => setState(() {
+                          _selectedAuthorFilter = null;
+                          _selectedPublisherFilter = null;
+                        }),
+                        icon: const Icon(Icons.arrow_forward_rounded, size: 20),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              headerTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.amiri(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFFFFFAF0),
+                              ),
+                            ),
+                            Text(
+                              '${matches.length} كتاباً ومرجعاً مع احترام كامل لحقوق النشر',
+                              style: GoogleFonts.cairo(
+                                fontSize: 11,
+                                color: const Color(0xFFF3D591),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: matches.isEmpty
+                    ? Center(
+                        child: Text(
+                          'لا توجد كتب مسجلة لهذا التصنيف حالياً.',
+                          style: GoogleFonts.cairo(color: p.inkMuted, fontSize: 13),
+                        ),
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 116),
+                        itemCount: matches.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (_, idx) => _buildOnlineBookCard(
+                          p,
+                          matches[idx],
+                          _clothSpineColors[idx % _clothSpineColors.length],
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final q = _directoryQuery.trim();
+    final filteredCenters = _churchCenters
+        .where((c) => q.isEmpty || c.name.contains(q) || c.subtitle.contains(q))
+        .toList();
+    final filteredAuthors = _featuredAuthors
+        .where((a) => q.isEmpty || a.name.contains(q) || a.role.contains(q))
+        .toList();
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 740),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 116),
+          children: [
+            SacredSectionBanner(
+              imageAsset: 'assets/images/banner_orthodox_library.jpg',
+              title: 'أعلام الكنيسة والمراكز الأرثوذكسية',
+              subtitle:
+                  '٢٤ مؤلفاً وأباً كنسياً • ٦ مراكز وإصدارات كنسية معتمدة • ${_onlineBooks.length} كتاباً مع حفظ حقوق النشر',
+              badge: 'المكتبة الشاملة',
+              height: 134,
+              margin: const EdgeInsets.only(bottom: 12),
+            ),
+
+            // Copyright Notice Pill
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: p.sage.withValues(alpha: p.isDark ? 0.16 : 0.08),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: p.sage.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.verified_user_outlined, size: 17, color: p.sage),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'تُحفظ حقوق النشر للمؤلفين والمراكز الكنسية؛ نتيح القراءة الحرة للمصادر المفتوحة ودليل دراسة وروابط رسمية للإصدارات المحفوظة.',
+                      style: GoogleFonts.cairo(
+                        fontSize: 11,
+                        color: p.inkSecondary,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Search Authors or Church Centers
+            TextField(
+              onChanged: (v) => setState(() => _directoryQuery = v),
+              style: GoogleFonts.cairo(color: p.ink, fontSize: 13.5),
+              decoration: const InputDecoration(
+                hintText: 'ابحث باسم المؤلف أو المركز (باناريون، المركز الآبائي، متى المسكين...)',
+                prefixIcon: Icon(Icons.search_rounded, size: 20),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Section 1: Church Centers & Publishers
+            if (filteredCenters.isNotEmpty) ...[
+              Row(
+                children: [
+                  CopticCross(size: 14, color: p.gold),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      'المراكز والمؤسسات الكنسية (${filteredCenters.length})',
+                      style: GoogleFonts.amiri(
+                        fontSize: 21,
+                        fontWeight: FontWeight.bold,
+                        color: p.ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 1.38,
+                ),
+                itemCount: filteredCenters.length,
+                itemBuilder: (_, idx) {
+                  final center = filteredCenters[idx];
+                  final count = _onlineBooks
+                      .where((b) => b.publisher == center.name)
+                      .length;
+                  return PressScale(
+                    scale: 0.97,
+                    onTap: () =>
+                        setState(() => _selectedPublisherFilter = center.name),
+                    child: Container(
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: const Color(0xFFEAC774).withValues(alpha: 0.55),
+                        ),
+                      ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.asset(
+                            center.imageAsset,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                Container(color: const Color(0xFF142346)),
+                          ),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  const Color(0xFF0E1B3A).withValues(alpha: 0.58),
+                                  const Color(0xFF081022).withValues(alpha: 0.94),
+                                ],
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(11),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const CopticCross(
+                                      size: 14,
+                                      color: Color(0xFFEAC774),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEAC774)
+                                            .withValues(alpha: 0.2),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        '$count كتاب',
+                                        style: GoogleFonts.cairo(
+                                          fontSize: 9.8,
+                                          fontWeight: FontWeight.bold,
+                                          color: const Color(0xFFF3D591),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const Spacer(),
+                                Text(
+                                  center.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.amiri(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                    height: 1.2,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  center.subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 9.6,
+                                    color: const Color(0xFFD5DFEE),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 20),
+            ],
+
+            // Section 2: Featured Authors & Church Fathers (24!)
+            if (filteredAuthors.isNotEmpty) ...[
+              Row(
+                children: [
+                  CopticCross(size: 14, color: p.gold),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      'الشخصيات والمؤلفون وآباء الكنيسة (${filteredAuthors.length})',
+                      style: GoogleFonts.amiri(
+                        fontSize: 21,
+                        fontWeight: FontWeight.bold,
+                        color: p.ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 1.26,
+                ),
+                itemCount: filteredAuthors.length,
+                itemBuilder: (_, idx) {
+                  final author = filteredAuthors[idx];
+                  final count = _onlineBooks
+                      .where((b) => b.author == author.name)
+                      .length;
+                  final accentCloth =
+                      _clothSpineColors[idx % _clothSpineColors.length];
+
+                  return PressScale(
+                    scale: 0.97,
+                    onTap: () =>
+                        setState(() => _selectedAuthorFilter = author.name),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: p.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: p.goldBorder.withValues(alpha: 0.8)),
+                        boxShadow: p.isDark
+                            ? null
+                            : [
+                                BoxShadow(
+                                  color: p.shadow,
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: accentCloth,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: const Color(0xFFEAC774)
+                                        .withValues(alpha: 0.65),
+                                  ),
+                                ),
+                                child: const Center(
+                                  child: CopticCross(
+                                    size: 16,
+                                    color: Color(0xFFEAC774),
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: p.goldSoft,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '$count كتاب',
+                                  style: GoogleFonts.cairo(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: p.gold,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const Spacer(),
+                          Text(
+                            author.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.amiri(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.bold,
+                              color: p.ink,
+                              height: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            author.role,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cairo(
+                              fontSize: 9.8,
+                              color: p.inkMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
           ],
         ),
       ),

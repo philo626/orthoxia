@@ -6,6 +6,7 @@ import '../../core/services/firebase_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/coptic_cross.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../core/widgets/sapphire_home_widgets.dart';
 import '../../providers/prayer_wall_provider.dart';
 import '../onboarding/auth_view.dart';
@@ -407,6 +408,14 @@ class _PrayerWallViewState extends State<PrayerWallView> {
                 constraints: const BoxConstraints(maxWidth: 740),
                 child: Column(
                   children: [
+                    const SacredSectionBanner(
+                      imageAsset: 'assets/images/home_service_fellowship.jpg',
+                      title: 'حائط الصلاة والشركة الأخوية',
+                      subtitle: 'صلّوا بعضكم لأجل بعض لكي تُشفَوا (يعقوب ٥: ١٦)',
+                      badge: 'صلاة الكنيسة',
+                      height: 96,
+                      margin: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    ),
                     // Live Filter Strip
                     if (visibleAll.isNotEmpty)
                       Padding(

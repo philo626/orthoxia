@@ -6,6 +6,7 @@ import '../../core/services/coptic_calendar_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/coptic_cross.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../models/katameros_model.dart';
 import '../../providers/theme_provider.dart';
@@ -324,6 +325,14 @@ class _KatamerosViewState extends State<KatamerosView> {
                     ),
 
                   // 4-Engine Complete Katameros Selector (Ordered logically: اليومي/السنوي -> الآحاد -> الصوم الكبير -> الخماسين)
+                  const SacredSectionBanner(
+                    imageAsset: 'assets/images/bible_cover.jpg',
+                    title: 'القطمارس الكنسي والقراءات اليومية',
+                    subtitle: 'السنوي • الآحاد • الصوم الكبير • الخماسين المقدسة',
+                    badge: 'قراءات الكنيسة',
+                    height: 92,
+                    margin: EdgeInsets.fromLTRB(14, 2, 14, 6),
+                  ),
                   Container(
                     margin:
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 4),

@@ -7,6 +7,7 @@ import '../../core/services/confession_service.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../core/widgets/sacred_section_banner.dart';
 import '../../models/confession_models.dart';
@@ -726,29 +727,118 @@ class _MyFatherScheduleViewState extends State<MyFatherScheduleView> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 36),
             children: [
-              // Handcrafted Sunlit Coptic Sanctuary Banner
+              // 1. Illuminated Laity Confession Sanctuary Hero Banner
               SacredSectionBanner(
-                imageAsset: 'assets/images/banner_confession.jpg',
+                imageAsset: 'assets/images/banner_laity_confession.jpg',
                 title: fatherName,
                 subtitle: fatherChurch.isNotEmpty
                     ? fatherChurch
-                    : 'مواعيد الاعتراف والأبوة الروحية بسرية تامة',
+                    : 'سر التوبة والاعتراف — أبوة روحية بسرية وسلام كامل',
                 badge: fatherDiocese.isNotEmpty ? 'إيبارشية $fatherDiocese' : 'أب اعترافي',
-                height: 118,
+                height: 150,
                 margin: const EdgeInsets.only(bottom: 12),
               ),
 
-              // 1. Selected Father Identity Card + 1-Tap Greeting/Congratulation Button
+              // 1a. Warm Comforting Sanctuary Verse & 3-Step Peaceful Journey Card
               Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
-                  color: p.goldSoft,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: p.goldBorder),
+                  gradient: LinearGradient(
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                    colors: p.isDark
+                        ? [const Color(0xFF13203E), const Color(0xFF0E172E)]
+                        : [const Color(0xFFFDF8EE), const Color(0xFFF3EBDC)],
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: p.goldBorder, width: 1.2),
+                  boxShadow: p.isDark
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: p.shadow,
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: p.gold.withValues(alpha: 0.16),
+                            border: Border.all(color: p.goldBorder),
+                          ),
+                          child: Center(child: CopticCross(size: 16, color: p.gold)),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '«تَعَالَوْا إِلَيَّ يَا جَمِيعَ الْمُتْعَبِينَ وَالثَّقِيلِي الأَحْمَالِ، وَأَنَا أُرِيحُكُمْ»',
+                                style: GoogleFonts.amiri(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: p.ink,
+                                  height: 1.3,
+                                ),
+                              ),
+                              Text(
+                                'رحلة هادية ومريحة — سر التوبة هو حضن المسيح مش محكمة',
+                                style: GoogleFonts.cairo(
+                                  fontSize: 11,
+                                  color: p.inkSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    // 3-Step Peaceful Confession Journey Strip
+                    Row(
+                      children: [
+                        _buildJourneyStepTile(
+                          p: p,
+                          stepNumber: '١',
+                          title: 'فحص الضمير',
+                          subtitle: 'مشفّر على موبايلك',
+                          icon: Icons.lock_outline_rounded,
+                          onTap: () => Navigator.push(context, luxeRoute(const ConscienceExamView())),
+                        ),
+                        const SizedBox(width: 8),
+                        _buildJourneyStepTile(
+                          p: p,
+                          stepNumber: '٢',
+                          title: 'صلاة قبل الدخول',
+                          subtitle: 'أوفلاين في الكنيسة',
+                          icon: Icons.auto_stories_rounded,
+                          onTap: () => Navigator.push(
+                            context,
+                            luxeRoute(const ConfessionCompanionGuideView(initialTab: 0)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _buildJourneyStepTile(
+                          p: p,
+                          stepNumber: '٣',
+                          title: 'الاستعداد للتناول',
+                          subtitle: 'بداية صفحة بيضا',
+                          icon: Icons.church_rounded,
+                          onTap: () => Navigator.push(context, luxeRoute(const CommunionReadinessView())),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
                     Row(
                       children: [
                         Expanded(
@@ -758,12 +848,14 @@ class _MyFatherScheduleViewState extends State<MyFatherScheduleView> {
                               backgroundColor: p.surface,
                               foregroundColor: p.ink,
                               side: BorderSide(color: p.goldBorder),
-                              padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                             ),
                             icon: Icon(Icons.local_fire_department_rounded, size: 17, color: p.gold),
                             label: Text(
                               'ابعت اسم للمذبح',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold),
                             ),
                           ),
@@ -776,12 +868,14 @@ class _MyFatherScheduleViewState extends State<MyFatherScheduleView> {
                               backgroundColor: p.surface,
                               foregroundColor: p.accent,
                               side: BorderSide(color: p.goldBorder),
-                              padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
                             ),
                             icon: const Icon(Icons.favorite_outline_rounded, size: 17),
                             label: Text(
                               'تهنئة وسلام لأبونا',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold),
                             ),
                           ),
@@ -1209,6 +1303,82 @@ class _MyFatherScheduleViewState extends State<MyFatherScheduleView> {
                       Icon(Icons.chevron_left_rounded, size: 19, color: p.inkMuted),
                     ],
                   ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildJourneyStepTile({
+    required AppPalette p,
+    required String stepNumber,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: PressScale(
+        scale: 0.96,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          decoration: BoxDecoration(
+            color: p.surface.withValues(alpha: p.isDark ? 0.72 : 0.95),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: p.goldBorder.withValues(alpha: 0.75)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: p.gold,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: Text(
+                        stepNumber,
+                        style: GoogleFonts.cairo(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: const Color(0xFF19130A),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(icon, size: 16, color: p.gold),
+                ],
+              ),
+              const SizedBox(height: 5),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.cairo(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: p.ink,
+                ),
+              ),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.cairo(
+                  fontSize: 9.5,
+                  color: p.inkMuted,
                 ),
               ),
             ],

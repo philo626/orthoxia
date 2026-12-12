@@ -117,33 +117,52 @@ class _PriestHomeDashboardViewState extends State<PriestHomeDashboardView> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 10, 18, 36),
               children: [
-                // 1. DIGNIFIED PRIESTLY MASTHEAD
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topRight,
-                      end: Alignment.bottomLeft,
-                      colors: p.isDark
-                          ? const [Color(0xFF281F15), Color(0xFF1A1510)]
-                          : const [Color(0xFF2D1C15), Color(0xFF1D130E)],
-                    ),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: const Color(0xFFD8B46C).withValues(alpha: 0.45),
-                      width: 1.1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: p.isDark ? 0.35 : 0.14),
-                        blurRadius: 18,
-                        offset: const Offset(0, 8),
+                // 1. DIGNIFIED PRIESTLY MASTHEAD WITH NEO-COPTIC SACRED ART
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: const Color(0xFFD8B46C).withValues(alpha: 0.55),
+                        width: 1.2,
                       ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: p.isDark ? 0.35 : 0.14),
+                          blurRadius: 18,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: Image.asset(
+                            'assets/images/banner_priest_confession.jpg',
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topRight,
+                                end: Alignment.bottomLeft,
+                                colors: [
+                                  const Color(0xFF132245).withValues(alpha: 0.78),
+                                  const Color(0xFF0A1224).withValues(alpha: 0.94),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
                       Row(
                         children: [
                           Container(
@@ -296,6 +315,10 @@ class _PriestHomeDashboardViewState extends State<PriestHomeDashboardView> {
                         ],
                       ),
                     ],
+                  ),
+                ),
+                      ],
+                    ),
                   ),
                 ),
 

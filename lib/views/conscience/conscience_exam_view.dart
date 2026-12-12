@@ -6,6 +6,7 @@ import '../../core/services/security_guard_service.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../providers/spiritual_tracker_provider.dart';
 import '../confession/confession_companion_guide_view.dart';
 
@@ -235,31 +236,13 @@ class _ConscienceExamViewState extends State<ConscienceExamView> {
           ),
           body: Column(
             children: [
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                padding: const EdgeInsets.all(13),
-                decoration: BoxDecoration(
-                  color: p.accentSoft,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: p.accent.withValues(alpha: 0.35)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.verified_user_rounded,
-                        color: p.accent, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'جميع ملاحظاتك مشفرة محلياً داخل شريحة أمان هاتفك مع منع التقاط الشاشة، ولا تُرفع لأي خادم.',
-                        style: GoogleFonts.cairo(
-                          fontSize: 12,
-                          color: p.ink,
-                          height: 1.45,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              const SacredSectionBanner(
+                imageAsset: 'assets/images/banner_laity_confession.jpg',
+                title: 'مذكرة الاعتراف وفحص الضمير',
+                subtitle: 'مشفّرة محلياً داخل شريحة أمان هاتفك مع منع التقاط الشاشة',
+                badge: 'سرية تامة ١٠٠٪',
+                height: 98,
+                margin: EdgeInsets.fromLTRB(16, 8, 16, 10),
               ),
               if (_deviceIntegrity.hasRisk)
                 Container(

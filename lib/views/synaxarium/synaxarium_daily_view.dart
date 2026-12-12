@@ -8,6 +8,7 @@ import '../../core/services/coptic_calendar_service.dart';
 import '../../core/services/speech_pronunciation_service.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../providers/theme_provider.dart';
 import 'coptic_birthday_saints_view.dart';
@@ -139,6 +140,14 @@ class _SynaxariumDailyViewState extends State<SynaxariumDailyView> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 44),
               children: [
+                SacredSectionBanner(
+                  imageAsset: 'assets/images/home_church_history.jpg',
+                  title: 'السنكسار اليومي وسير القديسين',
+                  subtitle: 'تذكارات الشهداء والأبرار في الكنيسة القبطية الأرثوذكسية',
+                  badge: '${_activeDate.day} ${_activeDate.monthName}',
+                  height: 118,
+                  margin: const EdgeInsets.only(bottom: 12),
+                ),
                 // 1. Dignified Liturgical Date Header
                 Container(
                   padding: const EdgeInsets.all(18),

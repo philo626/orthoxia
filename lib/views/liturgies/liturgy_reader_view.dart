@@ -16,6 +16,7 @@ import '../../models/liturgy_model.dart';
 import '../../providers/church_mode_provider.dart';
 import '../../providers/liturgy_provider.dart';
 import '../../providers/theme_provider.dart';
+import 'widgets/kholagy_style_preferences.dart';
 import 'widgets/liturgy_seasonal_sheet.dart';
 import '../hymns/hymn_detail_view.dart';
 import '../liturgical/agpeya_view.dart';
@@ -49,16 +50,21 @@ class _LiturgyStyles {
     required this.hymnChip,
   });
 
-  factory _LiturgyStyles.build(AppPalette p, double fontSize, double fontScale) {
+  factory _LiturgyStyles.build(
+    AppPalette p,
+    double fontSize,
+    double fontScale, {
+    KholagyFontChoice fontChoice = KholagyFontChoice.amiri,
+  }) {
     final s = fontScale.clamp(0.85, 1.35);
     return _LiturgyStyles(
-      arabic: GoogleFonts.amiri(
+      arabic: fontChoice.buildArabicStyle(
         fontSize: (fontSize + 1.5) * s,
         height: 1.85,
         color: p.ink,
         fontWeight: FontWeight.normal,
       ),
-      arabicBold: GoogleFonts.amiri(
+      arabicBold: fontChoice.buildArabicStyle(
         fontSize: (fontSize + 1.5) * s,
         height: 1.85,
         color: p.ink,
@@ -178,6 +184,8 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
   bool _seniorMode = false;
   bool _showSilentPrayers = true; // Complete Al-Muharraq Kholagy on by default!
   bool _showRubrics = true; // Printed Kholagy rubrics on by default; toggleable via «طقس»!
+  KholagyFontChoice _fontChoice = KholagyFontChoice.amiri;
+  KholagyColorPreset _colorPreset = KholagyColorPreset.appDefault;
   static const String _kPrefEn = 'liturgy_reader_en_v1';
   static const String _kPrefSenior = 'liturgy_reader_senior_v1';
   static const String _kPrefRubrics = 'liturgy_reader_rubrics_v2';
@@ -241,16 +249,21 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
       final savedSenior = prefs.getBool(_kPrefSenior) ?? false;
       final savedRubrics = prefs.getBool(_kPrefRubrics) ?? true;
       final savedSilent = prefs.getBool(_kPrefSilent) ?? true;
+      final savedStyle = await KholagyStyleStore.load();
       if (!mounted) return;
       if (savedEn != _showEnglish ||
           savedSenior != _seniorMode ||
           savedRubrics != _showRubrics ||
-          savedSilent != _showSilentPrayers) {
+          savedSilent != _showSilentPrayers ||
+          savedStyle.font != _fontChoice ||
+          savedStyle.color != _colorPreset) {
         setState(() {
           _showEnglish = savedEn;
           _seniorMode = savedSenior;
           _showRubrics = savedRubrics;
           _showSilentPrayers = savedSilent;
+          _fontChoice = savedStyle.font;
+          _colorPreset = savedStyle.color;
           if (_seniorMode) {
             _showArabic = true;
           }
@@ -794,6 +807,46 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
                 ),
               ),
               const SizedBox(height: 12),
+              ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: p.goldBorder),
+                ),
+                tileColor: p.goldSoft,
+                leading: Icon(Icons.palette_outlined, color: p.gold),
+                title: Text(
+                  'خط ولون الخولاجي',
+                  style: GoogleFonts.cairo(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: p.ink,
+                  ),
+                ),
+                subtitle: Text(
+                  '${_fontChoice.label} • ${_colorPreset.label}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.cairo(fontSize: 11, color: p.inkSecondary),
+                ),
+                trailing: Icon(Icons.chevron_left_rounded, color: p.gold),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  KholagyStyleStore.showStylePickerSheet(
+                    context: context,
+                    currentFont: _fontChoice,
+                    currentColor: _colorPreset,
+                    onChanged: (font, color) {
+                      if (!mounted) return;
+                      setState(() {
+                        _fontChoice = font;
+                        _colorPreset = color;
+                      });
+                    },
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
               Text('نمط التصفح:', style: GoogleFonts.cairo(fontSize: 12, color: p.inkMuted)),
               const SizedBox(height: 8),
               Wrap(
@@ -1048,7 +1101,7 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    final p = _colorPreset.resolvePalette(context.palette);
     final prov = context.watch<LiturgyProvider>();
     final fontScale = context.watch<ThemeProvider>().fontScale;
 
@@ -1066,7 +1119,12 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
 
     // Compute cached TextStyles ONCE per build (massive FPS & memory boost!)
     final effectiveFont = _seniorMode ? 24.5 : _fontSize;
-    final styles = _LiturgyStyles.build(p, effectiveFont, fontScale);
+    final styles = _LiturgyStyles.build(
+      p,
+      effectiveFont,
+      fontScale,
+      fontChoice: _fontChoice,
+    );
     final rows = _buildVisibleRows(liturgy);
 
     return Scaffold(
@@ -1160,6 +1218,25 @@ class _LiturgyReaderViewState extends State<LiturgyReaderView> {
               icon: Icon(Icons.pause_circle_filled_rounded, color: p.accent, size: 21),
               onPressed: _toggleAutoScroll,
             ),
+          IconButton(
+            tooltip: 'اختيار الخط ولون الخولاجي',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.palette_outlined, color: p.gold, size: 20),
+            onPressed: () {
+              KholagyStyleStore.showStylePickerSheet(
+                context: context,
+                currentFont: _fontChoice,
+                currentColor: _colorPreset,
+                onChanged: (font, color) {
+                  if (!mounted) return;
+                  setState(() {
+                    _fontChoice = font;
+                    _colorPreset = color;
+                  });
+                },
+              );
+            },
+          ),
           IconButton(
             tooltip: 'إعدادات العرض واللغة والوضع الليلي',
             visualDensity: VisualDensity.compact,

@@ -50,20 +50,27 @@ class _FloatingChurchBarState extends State<FloatingChurchBar> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.church_outlined, size: 19, color: p.accent),
-                    const SizedBox(width: 8),
-                    Text(
-                      'أدوات القراءة والخشوع',
-                      style: GoogleFonts.cairo(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.bold,
-                        color: p.ink,
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(Icons.church_outlined, size: 19, color: p.accent),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'أدوات القراءة والخشوع',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.cairo(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.bold,
+                            color: p.ink,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Row(
                   children: [
                     IconButton(

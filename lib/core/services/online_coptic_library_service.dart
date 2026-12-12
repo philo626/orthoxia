@@ -39,11 +39,14 @@ class OnlineBookEntry {
   final String id;
   final String title;
   final String author;
+  final String publisher;
   final String category;
   final String source;
   final String url;
-  final String readerType; // 'visual_pages' | 'archive_org' | 'christianlib_post' | 'in_app_chapters'
+  final String readerType; // 'visual_pages' | 'archive_org' | 'christianlib_post' | 'in_app_chapters' | 'catalog_guide'
   final String description;
+  final List<String> keyThemes;
+  final String copyrightNote;
   final String pdfUrl;
   final String embedUrl;
   final String coverUrl;
@@ -54,11 +57,14 @@ class OnlineBookEntry {
     required this.id,
     required this.title,
     required this.author,
+    this.publisher = '',
     required this.category,
     required this.source,
     required this.url,
     required this.readerType,
     this.description = '',
+    this.keyThemes = const [],
+    this.copyrightNote = '',
     this.pdfUrl = '',
     this.embedUrl = '',
     this.coverUrl = '',
@@ -66,21 +72,30 @@ class OnlineBookEntry {
     this.fileSizeMb = 0,
   });
 
+  bool get isCatalogGuide => readerType == 'catalog_guide';
+
   bool get isVisualBook =>
-      readerType == 'visual_pages' ||
-      readerType == 'archive_org' ||
-      embedUrl.isNotEmpty ||
-      pdfUrl.toLowerCase().contains('.pdf');
+      !isCatalogGuide &&
+      (readerType == 'visual_pages' ||
+          readerType == 'archive_org' ||
+          embedUrl.isNotEmpty ||
+          pdfUrl.toLowerCase().contains('.pdf'));
 
   factory OnlineBookEntry.fromJson(Map<String, dynamic> j) => OnlineBookEntry(
         id: (j['id'] ?? '').toString(),
         title: (j['title'] ?? '').toString(),
         author: (j['author'] ?? '').toString(),
+        publisher: (j['publisher'] ?? '').toString(),
         category: (j['category'] ?? '').toString(),
         source: (j['source'] ?? '').toString(),
         url: (j['url'] ?? '').toString(),
         readerType: (j['readerType'] ?? 'in_app_chapters').toString(),
         description: (j['description'] ?? '').toString(),
+        keyThemes: (j['keyThemes'] as List<dynamic>? ?? const [])
+            .map((e) => e.toString())
+            .where((e) => e.trim().isNotEmpty)
+            .toList(),
+        copyrightNote: (j['copyrightNote'] ?? '').toString(),
         pdfUrl: (j['pdfUrl'] ?? '').toString(),
         embedUrl: (j['embedUrl'] ?? '').toString(),
         coverUrl: (j['coverUrl'] ?? '').toString(),

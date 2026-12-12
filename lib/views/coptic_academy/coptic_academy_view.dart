@@ -49,38 +49,38 @@ class CopticAcademyView extends StatefulWidget {
   const CopticAcademyView({super.key});
 
   static const List<CopticLetterInfo> alphabet = [
-    CopticLetterInfo(symbol: 'Ⲁ ⲁ', name: 'ألفا', sound: 'آ / ا', rule: 'يُنطق دائماً مثل الألف الممدودة المفتوحة (ا).', exampleCoptic: 'Ⲁⲅⲁⲡⲏ', exampleArabized: 'أغابي', exampleMeaning: 'محبة'),
-    CopticLetterInfo(symbol: 'Ⲃ ⲃ', name: 'فيتا', sound: 'ف / ب', rule: 'يُنطق (ف) إذا جاء بعده حرف متحرك، ويُنطق (ب) في آخر الكلمة أو قبل السواكن.', exampleCoptic: 'Ⲃⲏⲑⲗⲉⲉⲙ', exampleArabized: 'فيثلئيم', exampleMeaning: 'بيت لحم'),
-    CopticLetterInfo(symbol: 'Ⲅ ⲅ', name: 'غاما', sound: 'ج / غ / ن', rule: 'يُنطق (ج صلبة) قبل الكسرات (ⲉ, ⲏ, ⲓ, ⲩ)، و(ن) قبل الحروف الحلقية، و(غ) فيما عدا ذلك.', exampleCoptic: 'Ⲁⲅⲓⲟⲥ', exampleArabized: 'أجيوس', exampleMeaning: 'قدوس'),
-    CopticLetterInfo(symbol: 'Ⲇ ⲇ', name: 'دلتا', sound: 'د / ذ', rule: 'يُنطق (د) في الأسماء الأعلام، و(ذ) في الكلمات القبطية واليونانية العادية.', exampleCoptic: 'Ⲇⲁⲩⲓⲇ', exampleArabized: 'دافيد', exampleMeaning: 'داود'),
-    CopticLetterInfo(symbol: 'Ⲉ ⲉ', name: 'إي', sound: 'إِ خفيفة', rule: 'حرف متحرك للكسر الخفيف مثل (إِ).', exampleCoptic: 'Ⲉ̀ⲕⲕⲗⲏⲥⲓⲁ', exampleArabized: 'إكليسيا', exampleMeaning: 'كنيسة'),
-    CopticLetterInfo(symbol: 'Ⲋ ⲋ', name: 'سو', sound: 'رقم ستة', rule: 'يُستخدم كرقم (٦) في حساب الأبجدية القبطية وأرباع التسبحة.', exampleCoptic: 'ⲋ̅', exampleArabized: 'سو', exampleMeaning: 'العدد ستة'),
+    CopticLetterInfo(symbol: 'Ⲁ ⲁ', name: 'ألفا', sound: 'آ / ا', rule: 'حرف متحرك للفتح يُنطق دائماً مثل الألف الممدودة المفتوحة (ا).', exampleCoptic: 'Ⲁⲅⲁⲡⲏ', exampleArabized: 'أغابي', exampleMeaning: 'محبة'),
+    CopticLetterInfo(symbol: 'Ⲃ ⲃ', name: 'ڤيتا', sound: 'ڤ (V) / ب', rule: 'يُنطق (ڤ = V) إذا جاء بعده حرف متحرك، ويُنطق (ب) إذا جاء في آخر الكلمة أو بعده حرف ساكن أو في الأسماء الأعلام.', exampleCoptic: 'Ⲃⲏⲑⲗⲉⲉⲙ', exampleArabized: 'ڤيثلئيم', exampleMeaning: 'بيت لحم'),
+    CopticLetterInfo(symbol: 'Ⲅ ⲅ', name: 'غاما', sound: 'ج / ن / غ', rule: 'يُنطق (ج معطّشة) قبل حروف الكسر (ⲉ, ⲏ, ⲓ, ⲩ)، و(ن) قبل الحروف الحلقية (ⲅ, ⲕ, ⲝ, ⲭ) مثل «أنجيلوس»، و(غ) فيما عدا ذلك.', exampleCoptic: 'Ⲁ̀ⲅⲓⲟⲥ', exampleArabized: 'آجيوس', exampleMeaning: 'قدوس'),
+    CopticLetterInfo(symbol: 'Ⲇ ⲇ', name: 'ذلتا', sound: 'د / ذ', rule: 'يُنطق (د) في الأسماء الأعلام (مثل داڤيد ودانيال)، ويُنطق (ذ) في سائر الكلمات اليونانية مثل «ذوكصا».', exampleCoptic: 'Ⲇⲁⲩⲓⲇ', exampleArabized: 'داڤيد', exampleMeaning: 'داود'),
+    CopticLetterInfo(symbol: 'Ⲉ ⲉ', name: 'إي', sound: 'إِ / ي خفيفة', rule: 'حرف متحرك للكسر الخفيف مثل (إِ) في أول الكلمة أو ياء قصيرة مائلة للفتح.', exampleCoptic: 'Ⲉ̀ⲕⲕⲗⲏⲥⲓⲁ̀', exampleArabized: 'إكليسيا', exampleMeaning: 'كنيسة'),
+    CopticLetterInfo(symbol: 'Ⲋ ⲋ', name: 'سو', sound: 'رقم ٦', rule: 'لا يدخل في هجاء الكلمات بل يُستخدم كرقم (٦) في حساب الأبجدية القبطية والتقويم القبطي وأرباع التسبحة.', exampleCoptic: 'ⲋ̅', exampleArabized: 'سو', exampleMeaning: 'العدد ستة (٦)'),
     CopticLetterInfo(symbol: 'Ⲍ ⲍ', name: 'زيتا', sound: 'ز', rule: 'يُنطق دائماً مثل حرف الزاي (ز).', exampleCoptic: 'Ⲍⲱⲏ', exampleArabized: 'زؤي', exampleMeaning: 'حياة'),
-    CopticLetterInfo(symbol: 'Ⲏ ⲏ', name: 'إيتا', sound: 'إي طويلة', rule: 'حرف متحرك للكسر الطويل (ياء ممدودة: إي).', exampleCoptic: 'Ⲏⲗⲓⲁⲥ', exampleArabized: 'إيلياس', exampleMeaning: 'إيليا النبي'),
-    CopticLetterInfo(symbol: 'Ⲑ ⲑ', name: 'ثيتا', sound: 'ث / ت', rule: 'يُنطق (ت) إذا سبقه (ⲥ أو ϣ)، ويُنطق (ث) فيما عدا ذلك.', exampleCoptic: 'Ⲑⲉⲟ̀ⲧⲟⲕⲟⲥ', exampleArabized: 'ثيؤطوكوس', exampleMeaning: 'والدة الإله'),
-    CopticLetterInfo(symbol: 'Ⲓ ⲓ', name: 'يوتا', sound: 'ي / إِ', rule: 'حرف متحرك للكسر المتوسط أو ياء قصيرة.', exampleCoptic: 'Ⲓⲏⲥⲟⲩⲥ', exampleArabized: 'إيسوس', exampleMeaning: 'يسوع'),
-    CopticLetterInfo(symbol: 'Ⲕ ⲕ', name: 'كابا', sound: 'ك', rule: 'يُنطق دائماً مثل حرف الكاف (ك).', exampleCoptic: 'Ⲕⲩⲣⲓⲉ', exampleArabized: 'كيريـي', exampleMeaning: 'يا رب'),
-    CopticLetterInfo(symbol: 'Ⲗ ⲗ', name: 'لافلا', sound: 'ل', rule: 'يُنطق دائماً مثل حرف اللام (ل).', exampleCoptic: 'Ⲗⲁⲟⲥ', exampleArabized: 'لاؤس', exampleMeaning: 'شعب'),
-    CopticLetterInfo(symbol: 'Ⲙ ⲙ', name: 'مي', sound: 'م', rule: 'يُنطق دائماً مثل حرف الميم (م).', exampleCoptic: 'Ⲙⲁⲣⲓⲁ', exampleArabized: 'ماريا', exampleMeaning: 'مريم'),
+    CopticLetterInfo(symbol: 'Ⲏ ⲏ', name: 'إيتا', sound: 'إي طويلة', rule: 'حرف متحرك للكسر الطويل الممدود (ياء مد: إي).', exampleCoptic: 'Ⲏⲗⲓⲁⲥ', exampleArabized: 'إيلياس', exampleMeaning: 'إيليا النبي'),
+    CopticLetterInfo(symbol: 'Ⲑ ⲑ', name: 'ثيتا', sound: 'ت / ث', rule: 'يُنطق (ت) إذا سبقه حرف (ⲥ أو ϣ) مثل «إسطاثيتى»، ويُنطق (ث) فيما عدا ذلك.', exampleCoptic: 'Ⲑⲉⲟ̀ⲧⲟⲕⲟⲥ', exampleArabized: 'ثيؤطوكوس', exampleMeaning: 'والدة الإله'),
+    CopticLetterInfo(symbol: 'Ⲓ ⲓ', name: 'يوتا', sound: 'ي / إِ', rule: 'حرف متحرك للكسر المتوسط أو ياء خفيفة.', exampleCoptic: 'Ⲓⲏⲥⲟⲩⲥ', exampleArabized: 'إيسوس', exampleMeaning: 'يسوع'),
+    CopticLetterInfo(symbol: 'Ⲕ ⲕ', name: 'كابا', sound: 'ك', rule: 'يُنطق دائماً مثل حرف الكاف (ك).', exampleCoptic: 'Ⲕⲩⲣⲓⲉ̀', exampleArabized: 'كيريى', exampleMeaning: 'يا رب'),
+    CopticLetterInfo(symbol: 'Ⲗ ⲗ', name: 'لاڤلا', sound: 'ل', rule: 'يُنطق دائماً مثل حرف اللام (ل).', exampleCoptic: 'Ⲗⲁⲟⲥ', exampleArabized: 'لاؤس', exampleMeaning: 'شعب'),
+    CopticLetterInfo(symbol: 'Ⲙ ⲙ', name: 'مي', sound: 'م', rule: 'يُنطق دائماً مثل حرف الميم (م).', exampleCoptic: 'Ⲙⲁⲣⲓⲁ̀', exampleArabized: 'ماريا', exampleMeaning: 'مريم'),
     CopticLetterInfo(symbol: 'Ⲛ ⲛ', name: 'ني', sound: 'ن', rule: 'يُنطق دائماً مثل حرف النون (ن).', exampleCoptic: 'Ⲛⲟⲩϯ', exampleArabized: 'نوتي', exampleMeaning: 'الله'),
-    CopticLetterInfo(symbol: 'Ⲝ ⲝ', name: 'إكسي', sound: 'كس', rule: 'حرف مزدوج يُنطق (ك + س) معاً.', exampleCoptic: 'Ⲇⲟⲝⲁ', exampleArabized: 'ذوكسا', exampleMeaning: 'مجد'),
-    CopticLetterInfo(symbol: 'Ⲟ ⲟ', name: 'أوميكرون', sound: 'أُ قصيرة', rule: 'حرف متحرك للضم القصير (أُ).', exampleCoptic: 'Ⲟⲩⲣⲟ', exampleArabized: 'أورو', exampleMeaning: 'ملك'),
-    CopticLetterInfo(symbol: 'Ⲡ ⲡ', name: 'بي', sound: 'ب ثقيلة', rule: 'يُنطق دائماً مثل حرف الباء (ب).', exampleCoptic: 'Ⲡⲁⲧⲏⲣ', exampleArabized: 'باتير', exampleMeaning: 'آب'),
+    CopticLetterInfo(symbol: 'Ⲝ ⲝ', name: 'إكسي', sound: 'كس', rule: 'حرف مزدوج يُنطق (ك + س) معاً في الكلمات اليونانية.', exampleCoptic: 'Ⲇⲟⲝⲁ', exampleArabized: 'ذوكصا', exampleMeaning: 'مجد'),
+    CopticLetterInfo(symbol: 'Ⲟ ⲟ', name: 'أوميكرون', sound: 'أُ قصيرة', rule: 'حرف متحرك للضم القصير (أُ)، وإذا تبعه (ⲩ) كوّنا المقطع المركّب (ⲟⲩ = أو طويلة).', exampleCoptic: 'Ⲕⲟⲥⲙⲟⲥ', exampleArabized: 'كوزموس', exampleMeaning: 'العالم'),
+    CopticLetterInfo(symbol: 'Ⲡ ⲡ', name: 'بي', sound: 'ب ثقيلة (P)', rule: 'يُنطق دائماً مثل حرف الباء الثقيلة (P).', exampleCoptic: 'Ⲡⲁⲧⲏⲣ', exampleArabized: 'باتير', exampleMeaning: 'آب'),
     CopticLetterInfo(symbol: 'Ⲣ ⲣ', name: 'رو', sound: 'ر', rule: 'يُنطق دائماً مثل حرف الراء (ر).', exampleCoptic: 'Ⲣⲁϣⲓ', exampleArabized: 'راشي', exampleMeaning: 'فرح'),
-    CopticLetterInfo(symbol: 'Ⲥ ⲥ', name: 'سيما', sound: 'س / ز', rule: 'يُنطق (س)، ويُنطق (ز) في الكلمات اليونانية إذا وقع بين حرفين متحركين.', exampleCoptic: 'Ⲥⲱⲧⲏⲣ', exampleArabized: 'سوتير', exampleMeaning: 'مخلص'),
-    CopticLetterInfo(symbol: 'Ⲧ ⲧ', name: 'تاف', sound: 'ت / د / ط', rule: 'يُنطق (د) بعد (ⲛ)، و(ط) مع الحروف المفخمة، و(ت) فيما عدا ذلك.', exampleCoptic: 'Ⲧ̀ⲣⲓⲁⲥ', exampleArabized: 'إترياس', exampleMeaning: 'الثالوث'),
-    CopticLetterInfo(symbol: 'Ⲩ ⲩ', name: 'إبسلون', sound: 'ف / و / ي', rule: 'يُنطق (ف) بعد (ⲁ, ⲉ)، و(أو) بعد (ⲟ)، و(ي) فيما عدا ذلك.', exampleCoptic: 'Ⲉⲩⲁⲅⲅⲉⲗⲓⲟⲛ', exampleArabized: 'إيف أنجيليون', exampleMeaning: 'الإنجيل (البشارة)'),
+    CopticLetterInfo(symbol: 'Ⲥ ⲥ', name: 'سيما', sound: 'س / ز', rule: 'يُنطق (ز) في الكلمات اليونانية إذا جاء بعده حرف (ⲙ) مثل «كوزموس» و«أجيازموس»، ويُنطق (س) فيما عدا ذلك.', exampleCoptic: 'Ⲥⲱⲧⲏⲣ', exampleArabized: 'سوتير', exampleMeaning: 'مخلص'),
+    CopticLetterInfo(symbol: 'Ⲧ ⲧ', name: 'تاڤ', sound: 'ت / د / ط', rule: 'يُنطق (د) بعد حرف (ⲛ) في الكلمات اليونانية فقط مثل «باندوكراتور»، و(ت) أو (ط) مفخمة فيما عدا ذلك.', exampleCoptic: 'Ⲧ̀ⲣⲓⲁⲥ', exampleArabized: 'إترياس', exampleMeaning: 'الثالوث'),
+    CopticLetterInfo(symbol: 'Ⲩ ⲩ', name: 'إبسلون', sound: 'ڤ / أو / ي', rule: 'يُنطق (ڤ = V) بعد (ⲁ, ⲉ) مثل «إيڤانجيليون»، ويُنطق (أو) مضمومة بعد (ⲟ) مثل «أورو»، ويُنطق (ي) فيما عدا ذلك.', exampleCoptic: 'Ⲉⲩⲁⲅⲅⲉⲗⲓⲟⲛ', exampleArabized: 'إيڤانجيليون', exampleMeaning: 'الإنجيل (البشارة)'),
     CopticLetterInfo(symbol: 'Ⲫ ⲫ', name: 'في', sound: 'ف', rule: 'يُنطق دائماً مثل حرف الفاء (ف).', exampleCoptic: 'Ⲫ̀ⲛⲟⲩϯ', exampleArabized: 'إفنوتي', exampleMeaning: 'الله'),
-    CopticLetterInfo(symbol: 'Ⲭ ⲭ', name: 'كي', sound: 'ك / ش / خ', rule: 'يُنطق (ك) في الكلمات القبطية، وفي اليونانية يُنطق (ش) قبل الكسر و(خ) قبل غيره.', exampleCoptic: 'Ⲡⲓⲭ̀ⲣⲓⲥⲧⲟⲥ', exampleArabized: 'بي إخريستوس', exampleMeaning: 'المسيح'),
-    CopticLetterInfo(symbol: 'Ⲯ ⲯ', name: 'إبسي', sound: 'بس', rule: 'حرف مزدوج يُنطق (ب + س) معاً.', exampleCoptic: 'Ⲯⲁⲗⲙⲟⲥ', exampleArabized: 'إبسالموس', exampleMeaning: 'مزمور'),
+    CopticLetterInfo(symbol: 'Ⲭ ⲭ', name: 'كي', sound: 'ك / ش / خ', rule: 'يُنطق (ك) في الكلمات القبطية الأصيلة مثل «خو/كو»، وفي الكلمات اليونانية يُنطق (ش) قبل حروف الكسر مثل «شيرى» و(خ) قبل غيرها مثل «إخريستوس».', exampleCoptic: 'Ⲡⲓⲭ̀ⲣⲓⲥⲧⲟⲥ', exampleArabized: 'بي إخريستوس', exampleMeaning: 'المسيح'),
+    CopticLetterInfo(symbol: 'Ⲯ ⲯ', name: 'إبسي', sound: 'بس', rule: 'حرف مزدوج يُنطق (ب + س) معاً.', exampleCoptic: 'Ⲯⲁⲗⲙⲟⲥ', exampleArabized: 'إبصالموس', exampleMeaning: 'مزمور'),
     CopticLetterInfo(symbol: 'Ⲱ ⲱ', name: 'أوميجا', sound: 'أو طويلة', rule: 'حرف متحرك للضم الطويل الممدود (واو مد: أو).', exampleCoptic: 'Ⲱ̀ⲥⲁⲛⲛⲁ', exampleArabized: 'أوصنا', exampleMeaning: 'خلصنا (أوصنا)'),
     CopticLetterInfo(symbol: 'Ϣ ϣ', name: 'شاي', sound: 'ش', rule: 'حرف قبطي أصيل من الديموطيقية يُنطق دائماً (ش).', exampleCoptic: 'Ϣⲏⲣⲓ', exampleArabized: 'شيري', exampleMeaning: 'ابن'),
-    CopticLetterInfo(symbol: 'Ϥ ϥ', name: 'فاي', sound: 'ف', rule: 'حرف قبطي أصيل يُنطق دائماً (ف).', exampleCoptic: 'Ϥⲁⲓ', exampleArabized: 'فاي', exampleMeaning: 'هذا / حامل'),
-    CopticLetterInfo(symbol: 'Ϧ ϧ', name: 'خاي', sound: 'خ', rule: 'حرف قبطي أصيل يُنطق دائماً مثل الخاء العربية (خ).', exampleCoptic: 'Ϧⲉⲛ', exampleArabized: 'خين', exampleMeaning: 'في / باسم'),
-    CopticLetterInfo(symbol: 'Ϩ ϩ', name: 'هوري', sound: 'هـ', rule: 'حرف قبطي أصيل يُنطق دائماً مثل الهاء (هـ).', exampleCoptic: 'Ϩⲓⲣⲏⲛⲏ', exampleArabized: 'هيريني', exampleMeaning: 'سلام'),
-    CopticLetterInfo(symbol: 'Ϫ ϫ', name: 'جنجا', sound: 'ج / چ', rule: 'يُنطق (چ تعطيش) قبل حروف الكسر، و(ج قاهرية صلبة) قبل غيرها.', exampleCoptic: 'Ⲡ̀ϭⲟⲓⲥ', exampleArabized: 'إبشويس', exampleMeaning: 'الرب / السيد'),
-    CopticLetterInfo(symbol: 'Ϭ ϭ', name: 'تشيما', sound: 'تش', rule: 'حرف قبطي أصيل يُنطق دائماً (تش).', exampleCoptic: 'Ⲡⲁϭⲟⲓⲥ', exampleArabized: 'باشويس', exampleMeaning: 'سيدي / ربي'),
-    CopticLetterInfo(symbol: 'Ϯ ϯ', name: 'تي', sound: 'تي', rule: 'مقطع كامل يُنطق (ت + ي = تي)، ويعني أيضاً «يعطي» أو أداة تعريف مؤنثة.', exampleCoptic: 'Ϯϣⲟⲩⲣⲏ', exampleArabized: 'تي شوري', exampleMeaning: 'المجمرة'),
+    CopticLetterInfo(symbol: 'Ϥ ϥ', name: 'فاي', sound: 'ف', rule: 'حرف قبطي أصيل من الديموطيقية يُنطق دائماً (ف) ويُستخدم كثيراً كضمير غائب مذكر.', exampleCoptic: 'Ϥⲁⲓ', exampleArabized: 'فاي', exampleMeaning: 'يرفع / يحمل'),
+    CopticLetterInfo(symbol: 'Ϧ ϧ', name: 'خاي', sound: 'خ', rule: 'حرف قبطي أصيل من الديموطيقية يُنطق دائماً مثل الخاء العربية (خ).', exampleCoptic: 'Ϧⲉⲛ', exampleArabized: 'خين', exampleMeaning: 'في / بـ'),
+    CopticLetterInfo(symbol: 'Ϩ ϩ', name: 'هوري', sound: 'هـ', rule: 'حرف قبطي أصيل من الديموطيقية يُنطق دائماً مثل الهاء (هـ).', exampleCoptic: 'Ϩⲓⲣⲏⲛⲏ', exampleArabized: 'هيريني', exampleMeaning: 'سلام'),
+    CopticLetterInfo(symbol: 'Ϫ ϫ', name: 'جنجا', sound: 'ج معطّشة / ج قاهرية', rule: 'حرف قبطي أصيل يُنطق (ج معطّشة فصحى) قبل حروف الكسر (ⲉ, ⲏ, ⲓ, ⲩ) مثل «جى = Ϫⲉ»، ويُنطق (ج قاهرية صلبة) قبل غيرها مثل «جوم = قوة».', exampleCoptic: 'Ϫⲟⲙ', exampleArabized: 'جوم', exampleMeaning: 'قوة'),
+    CopticLetterInfo(symbol: 'Ϭ ϭ', name: 'تشيما', sound: 'تش / ش', rule: 'حرف قبطي أصيل يُنطق (تش) مثل «إتشرومبي = حمامة»، ويُسمع في التقليد الكنسي الحديث (ش) في «Ⲡ̀ϭⲟⲓⲥ = إبشويس».', exampleCoptic: 'Ϭ̀ⲣⲟⲙⲡⲓ', exampleArabized: 'إتشرومبي', exampleMeaning: 'حمامة'),
+    CopticLetterInfo(symbol: 'Ϯ ϯ', name: 'تي', sound: 'تي', rule: 'حرف قبطي أصيل يمثل مقطعاً كاملاً (ت + ي = تي)، ويعني «يعطي» أو أداة تعريف للمفرد المؤنث.', exampleCoptic: 'Ϯϣⲟⲩⲣⲏ', exampleArabized: 'تي شوري', exampleMeaning: 'المجمرة'),
   ];
 
   static const List<CopticFlashcardItem> flashcards = [
@@ -106,48 +106,52 @@ class CopticAcademyView extends StatefulWidget {
     CopticFlashcardItem(coptic: 'Ⲡ̀ⲛⲉⲩⲙⲁ Ⲉⲑⲟⲩⲁⲃ', arabized: 'إبنيفما إثؤواب', meaning: 'الروح القدس', liturgicalUsage: 'تُقال عند الرشم: «خين إفران إم إف يوت نيم إبشيري نيم بي إبنيفما إثؤواب»'),
     CopticFlashcardItem(coptic: 'Ⲫ̀ⲓⲱⲧ', arabized: 'إفيوت', meaning: 'الآب', liturgicalUsage: 'البسملة القبطية وقانون الإيمان'),
     CopticFlashcardItem(coptic: 'Ⲡ̀ϣⲏⲣⲓ', arabized: 'إبشيري', meaning: 'الابن', liturgicalUsage: 'الابن الوحيد الجنس ربنا يسوع المسيح'),
-    CopticFlashcardItem(coptic: 'Ⲉ̀ⲑⲟⲩⲁⲃ', arabized: 'إثؤواب', meaning: 'قدوس / مقدس', liturgicalUsage: 'قدوس قدوس قدوس (خين أو إثؤواب)'),
-    CopticFlashcardItem(coptic: 'Ⲛⲁⲓ ⲛⲁⲛ', arabized: 'ناي نان', meaning: 'ارحمنا', liturgicalUsage: 'يا رب ارحمنا (إبشويس ناي نان)'),
-    CopticFlashcardItem(coptic: 'Ⲁⲙⲏⲛ', arabized: 'آمين', meaning: 'حقاً / ليكن كذلك', liturgicalUsage: 'ختام كل صلاة وأوشية في الكنيسة'),
-    CopticFlashcardItem(coptic: 'Ⲁⲗⲗⲏⲗⲟⲩⲓⲁ', arabized: 'هلليلويا', meaning: 'سبحوا الله', liturgicalUsage: 'تسبحة الفرح في التقدمة والمزامير والتوزيع'),
-    CopticFlashcardItem(coptic: 'Ⲭ̀ⲣⲓⲥⲧⲟⲥ ⲁ̀ⲛⲉⲥⲧⲏ', arabized: 'إخرستوس آنستي', meaning: 'المسيح قام', liturgicalUsage: 'تحية عيد القيامة طوال الخماسين المقدسة'),
-    CopticFlashcardItem(coptic: 'Ⲁⲗⲏⲑⲱⲥ ⲁ̀ⲛⲉⲥⲧⲏ', arabized: 'أليثوس آنستي', meaning: 'بالحقيقة قام', liturgicalUsage: 'الرد على تحية القيامة (إخرستوس آنستي)'),
-    CopticFlashcardItem(coptic: 'Ⲡⲓⲥ̀ⲧⲁⲩⲣⲟⲥ', arabized: 'بي إستافروس', meaning: 'الصليب', liturgicalUsage: 'لحن فاي إيطاف إنف وتذكار عيد الصليب'),
+    CopticFlashcardItem(coptic: 'Ⲉ̀ⲑⲟⲩⲁⲃ', arabized: 'إثؤواب', meaning: 'قدوس / مقدس', liturgicalUsage: 'تتكرر في «بي إبنيڤما إثؤواب» (الروح القدس) و«ثي إثؤواب ماريا» (القديسة مريم)'),
+    CopticFlashcardItem(coptic: 'Ⲛⲁⲓ ⲛⲁⲛ', arabized: 'ناي نان', meaning: 'ارحمنا', liturgicalUsage: 'يا رب ارحمنا (إبشويس ناي نان / إفنوتي ناي نان)'),
+    CopticFlashcardItem(coptic: 'Ⲁ̀ⲙⲏⲛ', arabized: 'آمين', meaning: 'حقاً / ليكن كذلك', liturgicalUsage: 'ختام كل صلاة وأوشية في الكنيسة'),
+    CopticFlashcardItem(coptic: 'Ⲁ̀ⲗⲗⲏⲗⲟⲩⲓⲁ', arabized: 'الليلويا', meaning: 'سبحوا الله', liturgicalUsage: 'تسبحة الفرح في التقدمة والمزامير والتوزيع'),
+    CopticFlashcardItem(coptic: 'Ⲭ̀ⲣⲓⲥⲧⲟⲥ ⲁ̀ⲛⲉⲥⲧⲏ', arabized: 'إخريستوس آنستي', meaning: 'المسيح قام', liturgicalUsage: 'تحية عيد القيامة طوال الخماسين المقدسة'),
+    CopticFlashcardItem(coptic: 'Ⲁ̀ⲗⲏⲑⲱⲥ ⲁ̀ⲛⲉⲥⲧⲏ', arabized: 'أليثوس آنستي', meaning: 'بالحقيقة قام', liturgicalUsage: 'الرد على تحية القيامة (إخريستوس آنستي)'),
+    CopticFlashcardItem(coptic: 'Ⲡⲓⲥ̀ⲧⲁⲩⲣⲟⲥ', arabized: 'بي إسطاڤروس', meaning: 'الصليب', liturgicalUsage: 'لحن فاي إيطاف إنف وتذكار عيد الصليب'),
     CopticFlashcardItem(coptic: 'Ⲧⲁⲓϣⲟⲩⲣⲏ', arabized: 'طاي شوري', meaning: 'هذه المجمرة', liturgicalUsage: 'لحن طاي شوري الشهير في قداس البخور'),
-    CopticFlashcardItem(coptic: 'Ⲧⲓϣⲟⲩⲣⲏ', arabized: 'تي شوري', meaning: 'المجمرة', liturgicalUsage: 'لحن تي شوري في الأيام السنوية والصوم'),
+    CopticFlashcardItem(coptic: 'Ϯϣⲟⲩⲣⲏ', arabized: 'تي شوري', meaning: 'المجمرة', liturgicalUsage: 'لحن تي شوري في الأيام السنوية والصوم (أداة التعريف المؤنثة Ϯ)'),
     CopticFlashcardItem(coptic: 'Ⲅⲟⲗⲅⲟⲑⲁ', arabized: 'غولغوثا', meaning: 'الجلجثة (موضع الجمجمة)', liturgicalUsage: 'أشهر لحن حزائني في ختام الجمعة العظيمة'),
-    CopticFlashcardItem(coptic: 'Ⲑⲱⲕ ⲧⲉ ϯϫⲟⲙ', arabized: 'ثوك تي تي جوم', meaning: 'لك القوة', liturgicalUsage: 'تسبحة أسبوع البصخة المقدسة (لك القوة والمجد والبركة والعزة)'),
-    CopticFlashcardItem(coptic: 'Ⲡ̀ⲱⲟⲩ', arabized: 'إب أوؤو', meaning: 'المجد', liturgicalUsage: 'المجد لك يا رب (بي أوؤو فاك بي)'),
+    CopticFlashcardItem(coptic: 'Ⲑⲱⲕ ⲧⲉ ϯϫⲟⲙ', arabized: 'ثوك تى تي جوم', meaning: 'لك القوة', liturgicalUsage: 'تسبحة أسبوع البصخة المقدسة (لك القوة والمجد والبركة والعزة)'),
+    CopticFlashcardItem(coptic: 'Ⲡⲓⲱ̀ⲟⲩ', arabized: 'بي أوؤ', meaning: 'المجد', liturgicalUsage: 'المجد لك يا رب (بي أوؤ فاك بى)'),
     CopticFlashcardItem(coptic: 'Ⲡⲓⲥ̀ⲙⲟⲩ', arabized: 'بي إسمو', meaning: 'البركة', liturgicalUsage: 'طلب البركة من الله في كل صلاة'),
-    CopticFlashcardItem(coptic: 'Ⲡⲓⲁ̀ⲙⲁϩⲓ', arabized: 'بي أماهي', meaning: 'العزة / القدرة', liturgicalUsage: 'تتكرر في تسبحة البصخة المقدسة'),
-    CopticFlashcardItem(coptic: 'Ⲉⲩⲗⲟⲅⲏⲙⲉⲛⲟⲥ', arabized: 'إفلوجي مينوس', meaning: 'مبارك', liturgicalUsage: 'مبارك الآتي باسم الرب (أحد الشعانين والقداس)'),
+    CopticFlashcardItem(coptic: 'Ⲡⲓⲁ̀ⲙⲁϩⲓ', arabized: 'بي آماهي', meaning: 'العزة / القدرة', liturgicalUsage: 'تتكرر في تسبحة البصخة المقدسة'),
+    CopticFlashcardItem(coptic: 'Ⲉⲩⲗⲟⲅⲏⲙⲉⲛⲟⲥ', arabized: 'إيڤلوجي مينوس', meaning: 'مبارك', liturgicalUsage: 'مبارك الآتي باسم الرب (أحد الشعانين والقداس)'),
     CopticFlashcardItem(coptic: 'Ⲱ̀ⲥⲁⲛⲛⲁ', arabized: 'أوصنا', meaning: 'خلّصنا الآن', liturgicalUsage: 'تسبحة استقبال الملك في أحد الشعانين'),
-    CopticFlashcardItem(coptic: 'Ⲡⲓⲱⲓⲕ ⲛ̀ⲧⲉ ⲡ̀ⲱⲛϧ', arabized: 'بي أويك إنتي إب أونخ', meaning: 'خبز الحياة', liturgicalUsage: 'قراءات الخماسين وسر التناول المقدس'),
+    CopticFlashcardItem(coptic: 'Ⲡⲓⲱⲓⲕ ⲛ̀ⲧⲉ ⲡ̀ⲱⲛϧ', arabized: 'بي أويك إنتى إب أونخ', meaning: 'خبز الحياة', liturgicalUsage: 'قراءات الخماسين وسر التناول المقدس'),
     CopticFlashcardItem(coptic: 'Ⲡ̀ⲱⲛϧ ⲛ̀ⲉ̀ⲛⲉϩ', arabized: 'إب أونخ إن إينيه', meaning: 'الحياة الأبدية', liturgicalUsage: 'الاعتراف الأخير في القداس الإلهي'),
     CopticFlashcardItem(coptic: 'Ⲡⲓⲟⲩⲱⲓⲛⲓ', arabized: 'بي أوؤيني', meaning: 'النور', liturgicalUsage: 'نور من نور — تسبحة باكر وقانون الإيمان'),
-    CopticFlashcardItem(coptic: 'Ⲧⲓϩⲓⲣⲏⲛⲏ', arabized: 'تي هيريني', meaning: 'السلام', liturgicalUsage: 'أوشية السلام والبركة الرسولية'),
+    CopticFlashcardItem(coptic: 'Ϯϩⲓⲣⲏⲛⲏ', arabized: 'تي هيريني', meaning: 'السلام', liturgicalUsage: 'أوشية السلام والبركة الرسولية (بأداة التعريف المؤنثة Ϯ)'),
     CopticFlashcardItem(coptic: 'Ⲡⲓⲛⲁϩϯ', arabized: 'بي ناهتي', meaning: 'الإيمان', liturgicalUsage: 'إيماننا الأرثوذكسي المستقيم'),
-    CopticFlashcardItem(coptic: 'Ⲧⲓϩⲉⲗⲡⲓⲥ', arabized: 'تي هيلبيس', meaning: 'الرجاء', liturgicalUsage: 'الرجاء الحي في قيامة المسيح'),
-    CopticFlashcardItem(coptic: 'Ⲙⲉⲧⲁ̀ⲛⲟⲓⲁ', arabized: 'ميطانيا', meaning: 'توبة / سجدة اتضاع', liturgicalUsage: 'سجدة التوبة والخشوع في الصوم والصلاة'),
-    CopticFlashcardItem(coptic: 'Ⲡ̀ⲣⲟⲥⲉⲩⲝⲁⲥⲑⲉ', arabized: 'إبروس إفكساستي', meaning: 'صلّوا', liturgicalUsage: 'نداء الشماس للشعب قبل الأواشي في القداس'),
-    CopticFlashcardItem(coptic: 'Ⲥ̀ⲧⲁⲑⲏⲧⲉ', arabized: 'إسطاثيتي', meaning: 'قفوا بخوف ورعدة', liturgicalUsage: 'نداء الشماس عند قراءة الإنجيل وحلول الروح القدس'),
-    CopticFlashcardItem(coptic: 'Ⲡ̀ⲣⲟⲥⲭⲱⲙⲉⲛ', arabized: 'إبروس خومين', meaning: 'أنصتوا / انتبهوا', liturgicalUsage: 'نداء الشماس للانتباه عند الأسرار المقدسة'),
-    CopticFlashcardItem(coptic: 'Ⲁⲅⲓⲁ Ⲇⲱⲣⲁ', arabized: 'أجيا ذورا', meaning: 'القرابين المقدسة', liturgicalUsage: 'الإشارة إلى الحمل والأسرار على المذبح'),
+    CopticFlashcardItem(coptic: 'Ϯϩⲉⲗⲡⲓⲥ', arabized: 'تي هيلبيس', meaning: 'الرجاء', liturgicalUsage: 'الرجاء الحي في قيامة المسيح (بأداة التعريف المؤنثة Ϯ)'),
+    CopticFlashcardItem(coptic: 'Ⲙⲉⲧⲁ̀ⲛⲟⲓⲁ̀', arabized: 'ميطانيا', meaning: 'توبة / سجدة اتضاع', liturgicalUsage: 'سجدة التوبة والخشوع في الصوم والصلاة'),
+    CopticFlashcardItem(coptic: 'Ⲡ̀ⲣⲟⲥⲉⲩⲝⲁⲥⲑⲉ', arabized: 'إبروس إڤكساسثى', meaning: 'صلّوا', liturgicalUsage: 'نداء الشماس للشعب قبل الأواشي في القداس'),
+    CopticFlashcardItem(coptic: 'Ⲥ̀ⲧⲁⲑⲏⲧⲉ', arabized: 'إسطاثيتى', meaning: 'قفوا بخوف ورعدة', liturgicalUsage: 'نداء الشماس عند قراءة الإنجيل وحلول الروح القدس'),
+    CopticFlashcardItem(coptic: 'Ⲡ̀ⲣⲟⲥⲭⲱⲙⲉⲛ', arabized: 'إبروسكومين', meaning: 'أنصتوا / انتبهوا', liturgicalUsage: 'نداء الشماس للانتباه عند الأسرار المقدسة'),
+    CopticFlashcardItem(coptic: 'Ⲁ̀ⲅⲓⲁ̀ Ⲇⲱⲣⲁ', arabized: 'آجيا ذورا', meaning: 'القرابين المقدسة', liturgicalUsage: 'الإشارة إلى الحمل والأسرار على المذبح'),
     CopticFlashcardItem(coptic: 'Ⲡⲓⲙⲁⲣⲧⲩⲣⲟⲥ', arabized: 'بي مارتيروس', meaning: 'الشهيد', liturgicalUsage: 'تُرتل في ذكصولوجيات ومدائح الشهداء'),
-    CopticFlashcardItem(coptic: 'Ⲡⲓⲁ̀ⲡⲟⲥⲧⲟⲗⲟⲥ', arabized: 'بي أبوسطولوس', meaning: 'الرسول', liturgicalUsage: 'تذكار الآباء الرسل وقراءة البولس'),
-    CopticFlashcardItem(coptic: 'Ⲡⲓⲁⲅⲅⲉⲗⲟⲥ', arabized: 'بي أنجيلوس', meaning: 'الملاك', liturgicalUsage: 'ذكصولوجية الملائكة ورئيس الملائكة ميخائيل'),
+    CopticFlashcardItem(coptic: 'Ⲡⲓⲁ̀ⲡⲟⲥⲧⲟⲗⲟⲥ', arabized: 'بي آبوسطولوس', meaning: 'الرسول', liturgicalUsage: 'تذكار الآباء الرسل وقراءة البولس'),
+    CopticFlashcardItem(coptic: 'Ⲡⲓⲁⲅⲅⲉⲗⲟⲥ', arabized: 'بي آنجيلوس', meaning: 'الملاك', liturgicalUsage: 'ذكصولوجية الملائكة ورئيس الملائكة ميخائيل'),
     CopticFlashcardItem(coptic: 'Ⲡⲓⲣⲁϣⲓ', arabized: 'بي راشي', meaning: 'الفرح', liturgicalUsage: 'ألحان الأعياد السيدية والفرايحي'),
-    CopticFlashcardItem(coptic: 'Ⲡⲓϩⲏⲧ', arabized: 'بي هيت', meaning: 'القلب', liturgicalUsage: 'ارفعوا قلوبكم (آنيو تين هيت إبسوي)'),
-    CopticFlashcardItem(coptic: 'Ⲧ̀ⲫⲉ', arabized: 'إتفي', meaning: 'السماء', liturgicalUsage: 'أبانا الذي في السماوات (خين ني فيؤوي)'),
+    CopticFlashcardItem(coptic: 'Ⲡⲓϩⲏⲧ', arabized: 'بي هيت', meaning: 'القلب', liturgicalUsage: 'ارفعوا قلوبكم (إبشوي إننيتين هيت / آنو إيمون طاس كارذياس)'),
+    CopticFlashcardItem(coptic: 'Ⲧ̀ⲫⲉ', arabized: 'إتفي', meaning: 'السماء', liturgicalUsage: 'أبانا الذي في السماوات (خين نيفيؤي)'),
     CopticFlashcardItem(coptic: 'Ⲡⲓⲕⲁϩⲓ', arabized: 'بي كاهي', meaning: 'الأرض', liturgicalUsage: 'على الأرض السلام وبالناس المسرة'),
-    CopticFlashcardItem(coptic: 'Ⲡⲓⲙⲱⲟⲩ', arabized: 'بي موؤو', meaning: 'الماء', liturgicalUsage: 'أوشية المياه (مباركة نهر النيل) وصلاة اللقان'),
-    CopticFlashcardItem(coptic: 'Ⲡ̀ⲣⲏ', arabized: 'إفري', meaning: 'الشمس', liturgicalUsage: 'شمس البر ربنا يسوع المسيح في تسبحة كيهك'),
-    CopticFlashcardItem(coptic: 'Ⲛⲟϥⲣⲓ', arabized: 'نوفري', meaning: 'خير / صالح', liturgicalUsage: 'كلمة تحية قبطية جميلة: «أو إيهوؤو إن نوفري» (يوم سعيد)'),
-    CopticFlashcardItem(coptic: 'Ϣⲉⲡϩ̀ⲙⲟⲧ', arabized: 'شيب إهموت', meaning: 'شكراً / شكر', liturgicalUsage: 'الشكر اليومي لله وللآخرين باللغة القبطية'),
-    CopticFlashcardItem(coptic: 'Ⲟⲩϫⲁⲓ', arabized: 'أوجاي', meaning: 'سلامة / خلاص / وداعاً بسلام', liturgicalUsage: 'تحية الوداع القبطية الأصيلة: «أوجاي خين إبشويس»'),
-    CopticFlashcardItem(coptic: 'Ⲁ̀ⲣⲓⲡⲁⲙⲉⲩⲓ', arabized: 'آري باميفئي', meaning: 'اذكرني', liturgicalUsage: 'طلبة اللص اليمين وطلبة الشفاعة من القديسين'),
-    CopticFlashcardItem(coptic: 'Ⲕⲉ ⲛⲩⲛ', arabized: 'كي نين', meaning: 'والآن وكل أوان', liturgicalUsage: 'الذوكصابتري (المجد للآب والابن والروح القدس الآن وكل أوان)'),
-    CopticFlashcardItem(coptic: 'Ⲉⲩⲁⲅⲅⲉⲗⲓⲟⲛ', arabized: 'إيف أنجيليون', meaning: 'البشارة السارة (الإنجيل)', liturgicalUsage: 'مقدمة قراءة الإنجيل المقدس في القداس والأجبية'),
+    CopticFlashcardItem(coptic: 'Ⲡⲓⲙⲱⲟⲩ', arabized: 'بي موؤ', meaning: 'الماء', liturgicalUsage: 'أوشية المياه (مباركة نهر النيل) وصلاة اللقان'),
+    CopticFlashcardItem(coptic: 'Ⲫ̀ⲣⲏ', arabized: 'إفري', meaning: 'الشمس', liturgicalUsage: 'شمس البر ربنا يسوع المسيح في تسبحة كيهك (لاحظ حرف الفاء Ⲫ)'),
+    CopticFlashcardItem(coptic: 'Ⲛⲟϥⲣⲓ', arabized: 'نوفري', meaning: 'خير / صالح', liturgicalUsage: 'تحية قبطية يومية: «نوفري إنتوؤي» (صباح الخير) و«نوفري إنروهي» (مساء الخير)'),
+    CopticFlashcardItem(coptic: 'Ϣⲉⲡϩ̀ⲙⲟⲧ', arabized: 'شيب إهموت', meaning: 'شكراً / شكر', liturgicalUsage: '«تين شيب إهموت إنطوتك» — نشكرك يا الله'),
+    CopticFlashcardItem(coptic: 'Ⲟⲩϫⲁⲓ ϧⲉⲛ Ⲡ̀ϭⲟⲓⲥ', arabized: 'أوجاي خين إبشويس', meaning: 'سلامةً وخلاصاً في الرب', liturgicalUsage: 'تحية الوداع القبطية الأصيلة في الحياة اليومية'),
+    CopticFlashcardItem(coptic: 'Ⲁ̀ⲣⲓⲡⲁⲙⲉⲩⲓ̀', arabized: 'آري باميفئي', meaning: 'اذكرني', liturgicalUsage: '«آري باميفئي أو باشويس» — اذكرني يا سيدي'),
+    CopticFlashcardItem(coptic: 'Ⲕⲉ ⲛⲩⲛ', arabized: 'كى نين', meaning: 'والآن وكل أوان', liturgicalUsage: 'الذوكصابتري (المجد للآب والابن والروح القدس الآن وكل أوان)'),
+    CopticFlashcardItem(coptic: 'Ⲉⲩⲁⲅⲅⲉⲗⲓⲟⲛ', arabized: 'إيڤانجيليون', meaning: 'البشارة السارة (الإنجيل)', liturgicalUsage: 'مقدمة قراءة الإنجيل المقدس في القداس والأجبية'),
+    CopticFlashcardItem(coptic: 'Ⲥ̀ⲙⲟⲩ ⲉ̀ⲣⲟⲓ', arabized: 'إسمو إيروي', meaning: 'بارك عليّ', liturgicalUsage: 'تحية التواضع عند لقاء الآباء الكهنة والرهبان'),
+    CopticFlashcardItem(coptic: 'Ⲭⲱ ⲛⲏⲓ ⲉ̀ⲃⲟⲗ', arabized: 'كو نيي إيڤول', meaning: 'اغفر لي / سامحني', liturgicalUsage: 'صلاة المطانية وطلب السماح في الكنيسة'),
+    CopticFlashcardItem(coptic: 'Ⲡ̀ϭⲟⲓⲥ ⲛⲉⲙⲁⲕ', arabized: 'إبشويس نيماك', meaning: 'الرب معك', liturgicalUsage: 'الرد على السلام والبركة الكنسية'),
+    CopticFlashcardItem(coptic: 'Ⲙⲁϣⲉⲛⲱⲧⲉⲛ ϧⲉⲛ ⲟⲩϩⲓⲣⲏⲛⲏ', arabized: 'ماشينوتين خين أوهيريني', meaning: 'امضوا بسلام', liturgicalUsage: 'تسريح الشعب في ختام القداس الإلهي ورفع البخور'),
   ];
 
   @override
@@ -310,21 +314,29 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
                       children: [
                         Icon(Icons.workspace_premium_rounded, size: 17, color: p.gold),
                         const SizedBox(width: 6),
-                        Text(
-                          'المستوى: $_levelTitle',
-                          style: GoogleFonts.cairo(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: p.ink,
+                        Expanded(
+                          child: Text(
+                            'المستوى: $_levelTitle',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cairo(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: p.ink,
+                            ),
                           ),
                         ),
-                        const Spacer(),
-                        Text(
-                          'حروف ${_masteredLetters.length}/32 • كلمات ${_masteredWords.length}/${CopticAcademyView.flashcards.length} • اختبار $_bestQuizScore/$_quizTotalQuestions',
-                          style: GoogleFonts.cairo(
-                            fontSize: 10.5,
-                            color: p.accent,
-                            fontWeight: FontWeight.bold,
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            'حروف ${_masteredLetters.length}/32 • كلمات ${_masteredWords.length}/${CopticAcademyView.flashcards.length}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cairo(
+                              fontSize: 10.2,
+                              color: p.accent,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ],
@@ -343,25 +355,30 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
                 ),
               ),
 
-              // 3 Interactive Tabs Bar
+              // 4 Interactive Tabs Bar
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                 child: Row(
                   children: [
-                    _buildTabChip(p, 0, 'الأبجدية (٣٢)'),
-                    const SizedBox(width: 6),
-                    _buildTabChip(p, 1, 'الكلمات (${CopticAcademyView.flashcards.length})'),
-                    const SizedBox(width: 6),
-                    _buildTabChip(p, 2, 'اختبار (٢٠ سؤال)'),
+                    _buildTabChip(p, 0, 'الأبجدية'),
+                    const SizedBox(width: 5),
+                    _buildTabChip(p, 1, 'الكلمات'),
+                    const SizedBox(width: 5),
+                    _buildTabChip(p, 2, 'القواعد'),
+                    const SizedBox(width: 5),
+                    _buildTabChip(p, 3, 'اختبار'),
                   ],
                 ),
               ),
               const SizedBox(height: 8),
 
               Expanded(
-                child: _activeTab == 0
-                    ? _buildAlphabetTab(p, letter)
-                    : (_activeTab == 1 ? _buildFlashcardsTab(p) : _buildQuizTab(p)),
+                child: switch (_activeTab) {
+                  0 => _buildAlphabetTab(p, letter),
+                  1 => _buildFlashcardsTab(p),
+                  2 => _buildReadingRulesTab(p),
+                  _ => _buildQuizTab(p),
+                },
               ),
             ],
           ),
@@ -599,7 +616,7 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
               crossAxisCount: 4,
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
-              childAspectRatio: 1.04,
+              childAspectRatio: 0.88,
             ),
             itemCount: CopticAcademyView.alphabet.length,
             itemBuilder: (context, idx) {
@@ -612,6 +629,7 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                   decoration: BoxDecoration(
                     color: sel ? p.accent : p.surface,
                     borderRadius: BorderRadius.circular(14),
@@ -623,12 +641,16 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
                   child: Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           item.symbol,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: 'Coptic',
-                            fontSize: 18.5,
+                            fontSize: 18,
+                            height: 1.1,
                             fontWeight: FontWeight.bold,
                             color: sel ? p.onAccent : (p.isDark ? p.gold : p.accent),
                           ),
@@ -636,16 +658,22 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
                         const SizedBox(height: 2),
                         Text(
                           item.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.cairo(
-                            fontSize: 11,
+                            fontSize: 10.5,
+                            height: 1.15,
                             fontWeight: FontWeight.bold,
                             color: sel ? p.onAccent : p.ink,
                           ),
                         ),
                         Text(
                           item.sound,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.cairo(
-                            fontSize: 9.5,
+                            fontSize: 9,
+                            height: 1.15,
                             color: sel ? p.onAccent.withValues(alpha: 0.85) : p.inkMuted,
                           ),
                         ),
@@ -1133,6 +1161,117 @@ class _CopticAcademyViewState extends State<CopticAcademyView> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildReadingRulesTab(AppPalette p) {
+    final ruleCards = <({String title, String coptic, String body, String examples})>[
+      (
+        title: '١. الجِنكِم ( ◌̀ ) — سر قراءة القبطي',
+        coptic: 'Ⲡ̀ϭⲟⲓⲥ • Ⲫ̀ⲛⲟⲩϯ • Ϣ̀ⲗⲏⲗ',
+        body: 'علامة صغيرة توضع فوق الحرف الساكن فتجعل قبله همزة مكسورة خفيفة «إِ» كأنه مقطع مستقل، وفوق الحرف المتحرك تمنع إدغامه فيما قبله.',
+        examples: 'Ⲡ̀ϭⲟⲓⲥ (إبشويس) • Ⲫ̀ⲓⲱⲧ (إفيوت) • Ⲧ̀ⲫⲉ (إتفي) • Ϣ̀ⲗⲏⲗ (إشليل)',
+      ),
+      (
+        title: '٢. الحروف المتحركة السبعة (٧)',
+        coptic: 'Ⲁ • Ⲉ • Ⲏ • Ⲓ • Ⲟ • Ⲩ • Ⲱ',
+        body: '• للفتح: (Ⲁ) ألف مفتوحة.\n• للكسر (٤ حروف): (Ⲉ) كسر خفيف، (Ⲓ) كسر متوسط، (Ⲏ) كسر طويل ممدود، (Ⲩ) كسر (ي) ما لم يسبقه ⲁ أو ⲉ أو ⲟ.\n• للضم (٢): (Ⲟ) ضم قصير، (Ⲱ) ضم طويل ممدود.',
+        examples: 'Ⲁⲅⲁⲡⲏ (أغابي) • Ⲏⲗⲓⲁⲥ (إيلياس) • Ⲥⲱⲧⲏⲣ (سوتير)',
+      ),
+      (
+        title: '٣. الحروف المركّبة (المقاطع المزدوجة)',
+        coptic: 'ⲞⲨ • ⲀⲨ • ⲈⲨ • ⲞⲒ',
+        body: '• (ⲞⲨ) = واو مد مضمومة (أو) مثل «Ⲛⲟⲩϯ = نوتي».\n• (ⲀⲨ) = آڤ مثل «Ⲁⲩⲓ̀ = آڤ إي».\n• (ⲈⲨ) = إيڤ مثل «Ⲉⲩⲁⲅⲅⲉⲗⲓⲟⲛ = إيڤانجيليون».\n• (ⲞⲒ) = أوي مثل «Ⲡ̀ϭⲟⲓⲥ = إبشويس».',
+        examples: 'Ⲟⲩⲣⲟ (أورو = ملك) • Ⲉⲩⲭⲁⲣⲓⲥⲧⲓⲁ (إيڤخارستيا = شكر)',
+      ),
+      (
+        title: '٤. الاختصارات المقدسة في الخولاجي (Nomina Sacra)',
+        coptic: 'Ⲡ̅ⲥ̅ • Ⲫ̅ϯ̅ • Ⲓⲏ̅ⲥ̅ • Ⲡⲭ̅ⲥ̅ • Ⲡ̅ⲛ̅ⲁ̅ • Ⲉ̅ⲑ̅ⲩ̅',
+        body: 'يكتب النساخ خطاً أفقياً فوق الأسماء الإلهية إكراماً لها، وتُقرأ كاملةً ولا تُنطق بحروفها المختصرة:\n• Ⲡ̅ⲥ̅ = Ⲡ̀ϭⲟⲓⲥ (إبشويس = الرب)\n• Ⲫ̅ϯ̅ = Ⲫ̀ⲛⲟⲩϯ (إفنوتي = الله)\n• Ⲓⲏ̅ⲥ̅ = Ⲓⲏⲥⲟⲩⲥ (إيسوس = يسوع)\n• Ⲡⲭ̅ⲥ̅ = Ⲡⲓⲭ̀ⲣⲓⲥⲧⲟⲥ (بي إخريستوس = المسيح)\n• Ⲡ̅ⲛ̅ⲁ̅ = Ⲡ̀ⲛⲉⲩⲙⲁ (إبنيڤما = الروح)\n• Ⲉ̅ⲑ̅ⲩ̅ = Ⲉⲑⲟⲩⲁⲃ (إثؤواب = القدوس)',
+        examples: 'Ⲓⲏ̅ⲥ̅ Ⲡⲭ̅ⲥ̅ Ⲡ̀ϣⲏⲣⲓ ⲙ̀Ⲫ̅ϯ̅ = يسوع المسيح ابن الله',
+      ),
+      (
+        title: '٥. أدوات التعريف والتنكير في القبطية',
+        coptic: 'Ⲡⲓ / Ⲫ̀ • Ϯ / Ⲑ̀ • Ⲛⲓ • Ⲟⲩ / Ϩⲁⲛ',
+        body: '• للمفرد المذكر: Ⲡⲓ (بي) أو Ⲡ̀ / Ⲫ̀ — مثال: Ⲡⲓⲣⲱⲙⲓ (الإنسان).\n• للمفرد المؤنث: Ϯ (تي) أو Ⲧ̀ / Ⲑ̀ — مثال: Ϯϩⲓⲣⲏⲛⲏ (السلام).\n• للجمع بنوعيه: Ⲛⲓ (ني) — مثال: Ⲛⲓⲁⲅⲅⲉⲗⲟⲥ (الملائكة).\n• للتنكير: Ⲟⲩ (أو) للمفرد، Ϩⲁⲛ (هان) للجمع.',
+        examples: 'Ⲡⲓⲱⲓⲕ (الخبز) • Ϯϣⲟⲩⲣⲏ (المجمرة) • Ⲛⲓⲫⲏⲟⲩⲓ̀ (السموات)',
+      ),
+    ];
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),
+      itemCount: ruleCards.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (ctx, i) {
+        final item = ruleCards[i];
+        return Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: p.goldBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                item.title,
+                style: GoogleFonts.amiri(
+                  fontSize: 19.5,
+                  fontWeight: FontWeight.bold,
+                  color: p.gold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: p.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.border),
+                ),
+                child: Text(
+                  item.coptic,
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontFamily: 'Coptic',
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                item.body,
+                style: GoogleFonts.cairo(
+                  fontSize: 12.8,
+                  color: p.ink,
+                  height: 1.65,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: p.goldSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'أمثلة من الخولاجي: ${item.examples}',
+                  style: GoogleFonts.cairo(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: p.accent,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

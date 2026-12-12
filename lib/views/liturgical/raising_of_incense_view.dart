@@ -10,6 +10,7 @@ import '../../core/widgets/luxe_widgets.dart';
 import '../../providers/liturgy_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../liturgies/liturgy_reader_view.dart';
+import '../liturgies/widgets/kholagy_style_preferences.dart';
 import '../liturgies/widgets/liturgy_seasonal_sheet.dart';
 
 /// Complete Raising of Incense (رفع بخور عشية وباكر) Reader — Modern Calm Sanctuary Style:
@@ -39,6 +40,8 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
   bool _showEnglish = false;
   bool _showSilent = true;
   bool _showRubrics = true;
+  KholagyFontChoice _fontChoice = KholagyFontChoice.amiri;
+  KholagyColorPreset _colorPreset = KholagyColorPreset.appDefault;
 
   List<Map<String, dynamic>> get _visibleSections {
     final target = _isVespers ? 'vespers' : 'matins';
@@ -62,6 +65,9 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
       _dailyReadings = await CopticCalendarService.getResolvedLiturgyReadings();
+      final savedStyle = await KholagyStyleStore.load();
+      _fontChoice = savedStyle.font;
+      _colorPreset = savedStyle.color;
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -94,7 +100,7 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    final p = _colorPreset.resolvePalette(context.palette);
     final fontScale = context.watch<ThemeProvider>().fontScale;
     final copticToday = CopticCalendarService.todayLiturgical();
 
@@ -126,6 +132,25 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'اختيار الخط ولون الخولاجي',
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.palette_outlined, size: 19, color: p.gold),
+            onPressed: () {
+              KholagyStyleStore.showStylePickerSheet(
+                context: context,
+                currentFont: _fontChoice,
+                currentColor: _colorPreset,
+                onChanged: (font, color) {
+                  if (!mounted) return;
+                  setState(() {
+                    _fontChoice = font;
+                    _colorPreset = color;
+                  });
+                },
+              );
+            },
+          ),
           IconButton(
             tooltip: 'أرباع الناقوس الموسمية والأوشية (١٢ مناسبة)',
             visualDensity: VisualDensity.compact,
@@ -581,7 +606,7 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
         cols.add(Expanded(
           child: SelectableText(
             ar,
-            style: GoogleFonts.amiri(
+            style: _fontChoice.buildArabicStyle(
               fontSize: 17 * fontScale,
               height: 1.75,
               color: p.ink,
@@ -676,7 +701,7 @@ class _RaisingOfIncenseViewState extends State<RaisingOfIncenseView> {
             if (_showArabic && ar.isNotEmpty)
               SelectableText(
                 ar,
-                style: GoogleFonts.amiri(
+                style: _fontChoice.buildArabicStyle(
                   fontSize: 19.5 * fontScale,
                   height: 1.85,
                   color: p.ink,

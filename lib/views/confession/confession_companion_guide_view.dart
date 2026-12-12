@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../conscience/conscience_exam_view.dart';
 
 /// 100% OFFLINE Confession Spiritual Companion («رفيق التوبة والاعتراف»):
@@ -69,6 +70,14 @@ class ConfessionCompanionGuideView extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
           children: [
+            const SacredSectionBanner(
+              imageAsset: 'assets/images/banner_laity_confession.jpg',
+              title: 'الاستعداد الهادئ لسر التوبة',
+              subtitle: 'اقرأ المزمور الخمسين وصلاة الخشوع بهدوء قبل الدخول لقدس أبونا',
+              badge: 'قبل الاعتراف',
+              height: 112,
+              margin: EdgeInsets.only(bottom: 12),
+            ),
             _prayerCard(
               p,
               badge: 'صلاة قبل ما تدخل لقدس أبونا',
@@ -120,6 +129,14 @@ class ConfessionCompanionGuideView extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 36),
           children: [
+            const SacredSectionBanner(
+              imageAsset: 'assets/images/banner_confession.jpg',
+              title: 'سلام المصالحة وبداية صفحة بيضا',
+              subtitle: 'اشكر الرب على غفرانه وثبّت تدريبك الروحي بالتناول المقدس',
+              badge: 'بعد الحل',
+              height: 112,
+              margin: EdgeInsets.only(bottom: 12),
+            ),
             _prayerCard(
               p,
               badge: 'صلاة الشكر بعد الحل والمصالحة',

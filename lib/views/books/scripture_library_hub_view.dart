@@ -5,6 +5,7 @@ import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
+import '../../core/widgets/sacred_section_banner.dart';
 import '../bible/bible_explorer_view.dart';
 import '../bible/bible_reading_plans_view.dart';
 import '../search/global_smart_search_view.dart';
@@ -265,6 +266,25 @@ class _ScriptureLibraryHubViewState extends State<ScriptureLibraryHubView> {
               ],
             ),
             const SizedBox(height: 10),
+            // Flagship Illustrated Gateway: 24 Authors & 6 Orthodox Church Centers!
+            PressScale(
+              scale: 0.985,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                Navigator.push(
+                  context,
+                  luxeRoute(const BooksLibraryView(initialTabIndex: 3)),
+                );
+              },
+              child: const SacredSectionBanner(
+                imageAsset: 'assets/images/banner_orthodox_library.jpg',
+                title: 'المؤلفون والمراكز الكنسية',
+                subtitle: '٢٤ مؤلفاً وأباً • باناريون • المركز الآبائي • مدرسة الإسكندرية • إسبورتنج',
+                badge: '٧٥٠+ كتاب',
+                height: 126,
+                margin: EdgeInsets.only(bottom: 12),
+              ),
+            ),
             _libraryCard(
               p,
               icon: Icons.school_rounded,
@@ -272,6 +292,7 @@ class _ScriptureLibraryHubViewState extends State<ScriptureLibraryHubView> {
               subtitle: 'تفسير القمص تادرس يعقوب ملطي والقمص أنطونيوس فكري لكل سفر وإصحاح',
               badge: '٧٣ سفراً',
               accent: p.gold,
+              imageAsset: 'assets/images/home_treasures_manuscript.jpg',
               onTap: () => Navigator.push(
                 context,
                 luxeRoute(const BooksLibraryView(singleTabIndex: 1)),
@@ -282,8 +303,9 @@ class _ScriptureLibraryHubViewState extends State<ScriptureLibraryHubView> {
               icon: Icons.auto_stories_rounded,
               title: 'الكتب القبطية المصوّرة',
               subtitle: 'مكتبة كتب روحية وعقائدية وآبائية بتصفّح مصوّر بصفحاتها وأغلفتها',
-              badge: '٩٨+ كتاب',
+              badge: '٢٤٠+ كتاب',
               accent: const Color(0xFF4C8ED0),
+              imageAsset: 'assets/images/home_bustan_rohban.jpg',
               onTap: () => Navigator.push(
                 context,
                 luxeRoute(const BooksLibraryView(singleTabIndex: 0)),
@@ -293,9 +315,10 @@ class _ScriptureLibraryHubViewState extends State<ScriptureLibraryHubView> {
               p,
               icon: Icons.public_rounded,
               title: 'المكتبة الأرثوذكسية الشاملة',
-              subtitle: 'بحث مباشر في أكثر من ٤٢٠ كتاباً ومرجعاً كنسياً موثّقاً',
-              badge: '٤٢٠+ مرجع',
+              subtitle: 'بحث مباشر في أكثر من ٧٥٠ كتاباً ومرجعاً كنسياً موثّقاً',
+              badge: '٧٥٠+ مرجع',
               accent: const Color(0xFF3E8E63),
+              imageAsset: 'assets/images/home_church_history.jpg',
               onTap: () => Navigator.push(
                 context,
                 luxeRoute(const BooksLibraryView(singleTabIndex: 2)),
@@ -314,6 +337,7 @@ class _ScriptureLibraryHubViewState extends State<ScriptureLibraryHubView> {
     required String subtitle,
     required String badge,
     required Color accent,
+    required String imageAsset,
     required VoidCallback onTap,
   }) {
     return PressScale(
@@ -323,7 +347,7 @@ class _ScriptureLibraryHubViewState extends State<ScriptureLibraryHubView> {
       },
       child: Container(
         margin: const EdgeInsets.only(bottom: 11),
-        padding: const EdgeInsets.all(15),
+        padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
           color: p.surface,
           borderRadius: BorderRadius.circular(18),
@@ -331,14 +355,28 @@ class _ScriptureLibraryHubViewState extends State<ScriptureLibraryHubView> {
         ),
         child: Row(
           children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: p.isDark ? 0.18 : 0.12),
-                borderRadius: BorderRadius.circular(14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(13),
+              child: SizedBox(
+                width: 54,
+                height: 54,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      imageAsset,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => Container(
+                        color: accent.withValues(alpha: p.isDark ? 0.18 : 0.12),
+                      ),
+                    ),
+                    Container(
+                      color: const Color(0xFF0A1226).withValues(alpha: 0.42),
+                    ),
+                    Center(child: Icon(icon, size: 22, color: const Color(0xFFEAC774))),
+                  ],
+                ),
               ),
-              child: Icon(icon, size: 23, color: accent),
             ),
             const SizedBox(width: 13),
             Expanded(

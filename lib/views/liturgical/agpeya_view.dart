@@ -280,13 +280,13 @@ class _AgpeyaViewState extends State<AgpeyaView> {
           constraints: const BoxConstraints(maxWidth: 680),
           child: Column(
             children: [
-              // Handcrafted Sacred Header Banner for Agpeya
+              // Handcrafted Neo-Coptic Sacred Header Banner for Agpeya
               SacredSectionBanner(
-                imageAsset: 'assets/images/thumb_agpeya.jpg',
-                title: 'الأجبية المقدسة',
-                subtitle: 'صلوات السواعي السبع وصلاة الستار وصلوات أخرى',
+                imageAsset: 'assets/images/banner_agpeya_hours.jpg',
+                title: 'الأجبية المقدسة الكاملة',
+                subtitle: 'صلوات السواعي السبع • الستار (٣٠ مزموراً) • ٣ خدمات نصف الليل',
                 badge: 'كتاب السواعي',
-                height: 108,
+                height: 118,
                 margin: const EdgeInsets.fromLTRB(18, 10, 18, 8),
                 trailing: GestureDetector(
                   onTap: _openAgpeyaAlarmsSheet,

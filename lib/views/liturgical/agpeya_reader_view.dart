@@ -13,6 +13,7 @@ import '../../models/agpeya_model.dart';
 import '../../providers/church_mode_provider.dart';
 import '../../providers/spiritual_tracker_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../liturgies/widgets/kholagy_style_preferences.dart';
 import 'widgets/floating_church_bar.dart';
 
 /// Interactive Book-Printed Coptic Agpeya Reader:
@@ -39,6 +40,8 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
   bool _hourLoggedToday = false;
   AppThemeMode? _previousThemeMode;
   int _kyrieCount = 0;
+  KholagyFontChoice _fontChoice = KholagyFontChoice.amiri;
+  KholagyColorPreset _colorPreset = KholagyColorPreset.appDefault;
 
   String get _resumePrefKey => 'agpeya_last_sec_${_currentHour.id}';
 
@@ -47,6 +50,16 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
     super.initState();
     _currentHour = widget.hour;
     _loadSavedResumeIdx();
+    _loadStylePrefs();
+  }
+
+  Future<void> _loadStylePrefs() async {
+    final s = await KholagyStyleStore.load();
+    if (!mounted) return;
+    setState(() {
+      _fontChoice = s.font;
+      _colorPreset = s.color;
+    });
   }
 
   Future<void> _loadSavedResumeIdx() async {
@@ -128,13 +141,22 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
     switch (id) {
       case 'prime':
         return 'assets/images/christ_resurrection.jpg';
+      case 'terce':
+        return 'assets/images/christ_ascension.jpg';
+      case 'sext':
+        return 'assets/images/christ_crucifixion.jpg';
+      case 'none':
+        return 'assets/images/christ_calming_storm.jpg';
       case 'vespers':
+        return 'assets/images/home_liturgies_sanctuary.jpg';
       case 'compline':
+        return 'assets/images/banner_agpeya_hours.jpg';
       case 'veil':
-      case 'midnight':
         return 'assets/images/banner_tasbeha.jpg';
+      case 'midnight':
+        return 'assets/images/banner_agpeya_hours.jpg';
       default:
-        return 'assets/images/thumb_agpeya.jpg';
+        return 'assets/images/banner_agpeya_hours.jpg';
     }
   }
 
@@ -376,7 +398,7 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
+    final p = _colorPreset.resolvePalette(context.palette);
     final themeProv = Provider.of<ThemeProvider>(context);
     ChurchModeProvider? churchProv;
     try {
@@ -413,6 +435,24 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'اختيار الخط ولون الصفحة',
+            icon: Icon(Icons.palette_outlined, size: 20, color: p.gold),
+            onPressed: () {
+              KholagyStyleStore.showStylePickerSheet(
+                context: context,
+                currentFont: _fontChoice,
+                currentColor: _colorPreset,
+                onChanged: (font, color) {
+                  if (!mounted) return;
+                  setState(() {
+                    _fontChoice = font;
+                    _colorPreset = color;
+                  });
+                },
+              );
+            },
+          ),
           if (churchProv != null)
             IconButton(
               tooltip: isChurchNight ? 'إيقاف وضع الكنيسة الليلي' : 'وضع الكنيسة الليلي',
@@ -682,7 +722,7 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
                                         : null,
                                     child: SelectableText(
                                       section.content!,
-                                      style: GoogleFonts.amiri(
+                                      style: _fontChoice.buildArabicStyle(
                                         fontSize: 19 * fontScale,
                                         color: p.ink,
                                         height: 1.9,
@@ -705,7 +745,7 @@ class _AgpeyaReaderViewState extends State<AgpeyaReaderView> {
                                     ),
                                     SelectableText(
                                       psalm.text,
-                                      style: GoogleFonts.amiri(
+                                      style: _fontChoice.buildArabicStyle(
                                         fontSize: 18.5 * fontScale,
                                         color: p.ink,
                                         height: 1.85,

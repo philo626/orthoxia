@@ -8,6 +8,7 @@ import '../../core/services/online_coptic_library_service.dart';
 import '../../core/services/security_guard_service.dart';
 import '../../core/services/speech_pronunciation_service.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/widgets/coptic_cross.dart';
 import '../../providers/theme_provider.dart';
 import '../liturgical/widgets/floating_church_bar.dart';
 import 'visual_book_pages_reader_view.dart';
@@ -58,6 +59,19 @@ class _OnlineBookReaderViewState extends State<OnlineBookReaderView> {
       _loading = true;
       _error = null;
     });
+
+    if (widget.book.isCatalogGuide) {
+      setState(() {
+        _detail = OnlineBookDetail(
+          title: widget.book.title,
+          bodyText: widget.book.description,
+          downloadLinks: const [],
+          webUrl: widget.book.url,
+        );
+        _loading = false;
+      });
+      return;
+    }
 
     if (widget.book.readerType == 'in_app_chapters') {
       try {
@@ -246,7 +260,7 @@ class _OnlineBookReaderViewState extends State<OnlineBookReaderView> {
             Expanded(
               child: ListView.separated(
                 itemCount: _chapters.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 6),
+                separatorBuilder: (_, _) => const SizedBox(height: 6),
                 itemBuilder: (_, i) {
                   final sel = i == _chapterIdx;
                   return ListTile(
@@ -378,6 +392,8 @@ class _OnlineBookReaderViewState extends State<OnlineBookReaderView> {
                 ),
               ),
             )
+          else if (widget.book.isCatalogGuide)
+            _buildCatalogGuideView(p, fontScale)
           else if (widget.book.readerType == 'in_app_chapters')
             _buildChaptersReader(p, fontScale)
           else
@@ -535,6 +551,349 @@ class _OnlineBookReaderViewState extends State<OnlineBookReaderView> {
               const SizedBox.shrink(),
           ],
         ),
+      ],
+    );
+  }
+
+  Widget _buildCatalogGuideView(AppPalette p, double fontScale) {
+    final b = widget.book;
+    final copyrightText = b.copyrightNote.isNotEmpty
+        ? b.copyrightNote
+        : 'حقوق النشر محفوظة للمؤلف والدار الناشرة. نعرض هنا بطاقة تعريفية أصلية ومحاور الدراسة ورابطاً للمصدر الرسمي المعتمد.';
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 118),
+      children: [
+        // Illuminated Hardcover Book Showcase Header
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [Color(0xFF15254A), Color(0xFF0C152B)],
+            ),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: const Color(0xFFEAC774).withValues(alpha: 0.65),
+              width: 1.3,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0A1124).withValues(alpha: 0.35),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Mini 3D Illuminated Book Spine Emblem
+                  Container(
+                    width: 66,
+                    height: 94,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFF7B2832), Color(0xFF4A151D)],
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: const Color(0xFFEAC774).withValues(alpha: 0.7),
+                      ),
+                    ),
+                    child: const Center(
+                      child: CopticCross(size: 26, color: Color(0xFFEAC774)),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (b.publisher.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            margin: const EdgeInsets.only(bottom: 7),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEAC774).withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: const Color(0xFFEAC774).withValues(alpha: 0.5),
+                              ),
+                            ),
+                            child: Text(
+                              b.publisher,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.cairo(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                                color: const Color(0xFFEAC774),
+                              ),
+                            ),
+                          ),
+                        Text(
+                          b.title,
+                          style: GoogleFonts.amiri(
+                            fontSize: 22 * fontScale,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFFFFFAF0),
+                            height: 1.3,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          b.author,
+                          style: GoogleFonts.cairo(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFFF3D591),
+                          ),
+                        ),
+                        if (b.source.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            b.source,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cairo(
+                              fontSize: 11,
+                              color: const Color(0xFFCBD5E8),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => _openExternal(b.url),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFEAC774),
+                        foregroundColor: const Color(0xFF141008),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                          horizontal: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.open_in_new_rounded, size: 16),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'زيارة المصدر الرسمي المعتمد',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.cairo(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    tooltip: 'مشاركة بطاقة الكتاب',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.12),
+                      foregroundColor: const Color(0xFFEAC774),
+                    ),
+                    onPressed: () {
+                      SharePlus.instance.share(
+                        ShareParams(
+                          text:
+                              '${b.title}\nالمؤلف: ${b.author}\n${b.description}\nالمصدر الرسمي: ${b.url}\n\nمن المكتبة الأرثوذكسية — تطبيق أرثوذكسيا',
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.share_rounded, size: 19),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Copyright & Publisher Protection Shield
+        Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: p.sage.withValues(alpha: p.isDark ? 0.16 : 0.09),
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: p.sage.withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.verified_user_outlined, size: 19, color: p.sage),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'احترام حقوق النشر والملكية الكنسية',
+                      style: GoogleFonts.cairo(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: p.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      copyrightText,
+                      style: GoogleFonts.cairo(
+                        fontSize: 11.5,
+                        color: p.inkSecondary,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        if (b.description.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: p.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.auto_stories_rounded, size: 18, color: p.gold),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        'نبذة عن الكتاب وقيمته الروحية والعلمية',
+                        style: GoogleFonts.cairo(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: p.ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SelectableText(
+                  b.description,
+                  style: GoogleFonts.amiri(
+                    fontSize: 19 * fontScale,
+                    height: 1.85,
+                    color: p.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        if (b.keyThemes.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: p.goldBorder),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CopticCross(size: 15, color: p.gold),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'أبرز محاور وموضوعات الكتاب',
+                        style: GoogleFonts.cairo(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: p.ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ...List.generate(b.keyThemes.length, (i) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 22,
+                          height: 22,
+                          margin: const EdgeInsets.only(top: 2),
+                          decoration: BoxDecoration(
+                            color: p.goldSoft,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: p.goldBorder),
+                          ),
+                          child: Center(
+                            child: Text(
+                              '${i + 1}',
+                              style: GoogleFonts.cairo(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: p.gold,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            b.keyThemes[i],
+                            style: GoogleFonts.cairo(
+                              fontSize: 13 * fontScale,
+                              color: p.ink,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }

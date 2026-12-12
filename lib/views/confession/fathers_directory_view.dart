@@ -9,6 +9,8 @@ import '../../core/widgets/coptic_cross.dart';
 import '../../core/widgets/luxe_widgets.dart';
 import '../../core/widgets/sacred_section_banner.dart';
 import '../../models/confession_models.dart';
+import 'confession_companion_guide_view.dart';
+import '../conscience/conscience_exam_view.dart';
 import 'my_father_schedule_view.dart';
 
 /// Private Confession Father Linking Screen («الارتباط بأب اعترافي»):
@@ -242,13 +244,126 @@ class _FathersDirectoryViewState extends State<FathersDirectoryView> {
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 36),
             children: [
               const SacredSectionBanner(
-                imageAsset: 'assets/images/banner_confession.jpg',
+                imageAsset: 'assets/images/banner_laity_confession.jpg',
                 title: 'مواعيد أب اعترافك بخصوصية تامة',
-                subtitle: 'الربط يتم فقط بالكود الخاص من أبونا — بدون أي قوائم عامة',
-                badge: 'خصوصية الكنيسة',
-                height: 108,
+                subtitle: 'الربط يتم فقط بالكود الخاص من قدس أبونا — بدون أي قوائم عامة',
+                badge: 'سر التوبة والاعتراف',
+                height: 146,
                 margin: EdgeInsets.only(bottom: 14),
               ),
+
+              // Offline Spiritual Sanctuary Quick Access (works even before linking!)
+              Row(
+                children: [
+                  Expanded(
+                    child: PressScale(
+                      scale: 0.97,
+                      onTap: () => Navigator.push(context, luxeRoute(const ConscienceExamView())),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: p.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: p.goldBorder),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: p.goldSoft,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(Icons.lock_outline_rounded, size: 18, color: p.gold),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'فحص الضمير',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: p.ink,
+                                    ),
+                                  ),
+                                  Text(
+                                    'مشفّر على جهازك',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.cairo(fontSize: 10, color: p.inkMuted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: PressScale(
+                      scale: 0.97,
+                      onTap: () => Navigator.push(
+                        context,
+                        luxeRoute(const ConfessionCompanionGuideView(initialTab: 0)),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: p.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: p.goldBorder),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: p.goldSoft,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(Icons.auto_stories_rounded, size: 18, color: p.gold),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'رفيق التوبة',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.cairo(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: p.ink,
+                                    ),
+                                  ),
+                                  Text(
+                                    'صلوات قبل وبعد',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.cairo(fontSize: 10, color: p.inkMuted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
 
               // 1. Currently Linked Confession Father (if any)
               if (currentFatherUid.isNotEmpty && currentFatherName.isNotEmpty) ...[

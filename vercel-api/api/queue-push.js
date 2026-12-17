@@ -219,6 +219,7 @@ function buildFcmV1Payload(deviceToken, sessionId, reason, options = {}) {
         channel_id: channelId,
         visibility: 'PUBLIC',
         sound: 'default',
+        ...(options.messageId ? { tag: options.messageId } : {}),
       },
     },
     apns: {
@@ -233,6 +234,8 @@ function buildFcmV1Payload(deviceToken, sessionId, reason, options = {}) {
       sessionId: String(sessionId || ''),
       reason: String(reason || ''),
       event: String(options.event || ''),
+      ...(options.messageId ? { messageId: options.messageId } : {}),
+      ...(options.conversationKey ? { conversationKey: options.conversationKey } : {}),
     },
   };
 
@@ -270,6 +273,75 @@ async function sendPushToUserTokens({ projectId, fsBase, authHeaders, targetUid,
   return sent;
 }
 
+async function notifyPastoralReply({ req, res, callerUid, projectId, fsBase, authHeaders }) {
+  const memberUid = String(req.body?.memberUid || '');
+  const messageId = String(req.body?.messageId || '');
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(memberUid) ||
+      memberUid === callerUid ||
+      !/^[A-Za-z0-9]{20}$/.test(messageId)) {
+    return res.status(400).json({ error: 'Invalid reply reference' });
+  }
+
+  const priestPath = fsBase + '/priests/' + encodeURIComponent(callerUid);
+  const replyPath = priestPath + '/pastoral_chats/' + memberUid + '/messages/' + messageId;
+  const [priest, member, link, reply] = await Promise.all([
+    fetch(priestPath, { headers: authHeaders }),
+    fetch(fsBase + '/users/' + memberUid, { headers: authHeaders }),
+    fetch(priestPath + '/confession_children/' + memberUid, { headers: authHeaders }),
+    fetch(replyPath, { headers: authHeaders }),
+  ]);
+  if (![priest, member, link, reply].every((response) => response.ok)) {
+    return res.status(403).json({ error: 'Reply unavailable' });
+  }
+
+  const [memberDoc, linkDoc, replyDoc] = await Promise.all([
+    member.json(), link.json(), reply.json(),
+  ]);
+  const message = decodeDoc(replyDoc);
+  if (decodeDoc(memberDoc).confessionFatherUid !== callerUid ||
+      decodeDoc(linkDoc).attendeeUid !== memberUid ||
+      message.senderUid !== callerUid || message.senderRole !== 'priest') {
+    return res.status(403).json({ error: 'Reply unavailable' });
+  }
+  const ageMs = Date.now() - Date.parse(replyDoc.createTime);
+  if (!Number.isFinite(ageMs) || ageMs > 10 * 60 * 1000) {
+    return res.status(410).json({ error: 'Reply expired for notification' });
+  }
+  if (message.pastoralReplyPushClaimed === true) {
+    return res.status(200).json({ ok: true, sentCount: 0 });
+  }
+
+  // A Firestore precondition lets only one request claim this message.
+  const claimUrl = new URL(replyPath);
+  claimUrl.searchParams.set('updateMask.fieldPaths', 'pastoralReplyPushClaimed');
+  claimUrl.searchParams.set('currentDocument.updateTime', replyDoc.updateTime);
+  const claim = await fetch(claimUrl, {
+    method: 'PATCH',
+    headers: authHeaders,
+    body: JSON.stringify({ fields: { pastoralReplyPushClaimed: { booleanValue: true } } }),
+  });
+  if (claim.status === 409 || claim.status === 412) {
+    return res.status(200).json({ ok: true, sentCount: 0 });
+  }
+  if (!claim.ok) return res.status(502).json({ error: 'Could not claim reply alert' });
+
+  const sentCount = await sendPushToUserTokens({
+    projectId,
+    fsBase,
+    authHeaders,
+    targetUid: memberUid,
+    sessionId: '',
+    reason: 'pastoral_reply',
+    options: {
+      body: 'عندك رسالة جديدة في التطبيق',
+      type: 'pastoral_message',
+      messageId,
+      conversationKey: priestBroadcastTopic(callerUid),
+    },
+  });
+  return res.status(200).json({ ok: true, sentCount });
+}
+
 async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -278,6 +350,7 @@ async function handler(req, res) {
       ok: true,
       service: 'orthoxia-fcm-push',
       configured: Boolean(process.env.FIREBASE_SERVICE_ACCOUNT_JSON),
+      supportsPastoralReply: true,
     });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
@@ -312,6 +385,10 @@ async function handler(req, res) {
       Authorization: `Bearer ${accessToken}`,
       'Content-Type': 'application/json',
     };
+
+    if (mode === 'pastoral_reply') {
+      return await notifyPastoralReply({ req, res, callerUid, projectId, fsBase, authHeaders });
+    }
 
     // -------------------------------------------------------------------------
     // MODE 1: PRIEST ALTAR PRAYER REQUEST ALERT (Member -> Abouna's Locked Phone)

@@ -54,3 +54,58 @@ flutter pub get
 flutter test
 flutter build apk --release
 ```
+## English overview: Orthodoxia (Orthoxia) — Coptic Orthodox Companion
+
+> **English overview.** An English summary of the Arabic documentation above.
+
+Orthodoxia is an offline-first Coptic Orthodox companion app built with Flutter. It brings the Divine Liturgies (Kholagy), the Synaxarium, the Agpeya, hymns, and church community features — including online competitions — together in one Arabic-first app, with optional cloud sync through Firebase.
+
+## Features
+
+- **Divine Liturgies (Kholagy):** the Basilian, Gregorian, and Cyrillian liturgies in a continuous flow, with role-based coloring (priest, deacon, congregation, rubrics) and Arabic, transliterated Coptic, and Coptic text.
+- **Synaxarium:** daily commemorations of saints, martyrs, and feasts across the Coptic year, placed in their liturgical position.
+- **Personal patron saint:** choose a patron saint and receive a daily saying and prayer on the home screen.
+- **Daily verse and family prayer reminders:** optional, user-controlled notifications.
+- **Coptic hymns:** online hymns with playback controls for deacon training, including speed control and repeat.
+- **Tasbeha (Psalmodia), Holy Pascha, and a movable-feasts calculator** (Easter, Great Lent, Jonah's Fast, Palm Sunday, Pentecost), plus finding the nearest Coptic church.
+- **Church community and online competitions** for parish groups.
+- **Privacy-minded local storage:** sensitive personal notes are encrypted locally, and Firebase Auth / Cloud Firestore provide optional account sync.
+
+## Tech stack
+
+- Flutter / Dart (Android, iOS, web, Windows, Linux, and macOS project folders are included)
+- Firebase Auth, Cloud Firestore, Storage, and Messaging
+- Provider for state management; local storage for offline-first use
+
+## Getting started
+
+Prerequisites: the Flutter SDK. The app runs locally without Firebase; to enable cloud sync, create your own Firebase project and add your own configuration files (for example `android/app/google-services.json`). Configuration files and secrets are gitignored — never commit them.
+
+```bash
+git clone https://github.com/philo626/orthoxia.git
+cd orthoxia
+flutter pub get
+flutter run
+```
+
+Run the tests and build a release APK with:
+
+```bash
+flutter test
+flutter build apk --release
+```
+
+## Project structure
+
+- `lib/` — app code (`core/`, `models/`, `providers/`, `views/`)
+- `assets/` — bundled texts, fonts, and media
+- `functions/`, `cloudflare-worker/`, `vercel-api/`, `otp_server/` — backend helpers
+- `docs/` and `scripts/` — documentation and utility scripts
+- `test/` — Flutter tests
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+---
+
